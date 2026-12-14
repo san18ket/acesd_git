@@ -111,10 +111,11 @@ function createCourseModule(int $courseId, array $data, ?int $adminId = null): a
     if ($courseId <= 0 || !getCourseById($courseId)) {
         return ['success' => false, 'message' => 'Parent course not found.'];
     }
-    $title  = normalizeText($data['title'] ?? '', 255);
-    $desc   = trim((string)($data['description'] ?? ''));
-    $order  = max(1, (int)($data['sort_order'] ?? 1));
-    $status = in_array((string)($data['status'] ?? 'published'), VALID_LMS_STATUSES, true) ? (string)$data['status'] : 'published';
+    $title     = normalizeText($data['title'] ?? '', 255);
+    $desc      = trim((string)($data['description'] ?? ''));
+    $order     = max(1, (int)($data['sort_order'] ?? 1));
+    $rawStatus = (string)($data['status'] ?? 'published');
+    $status    = in_array($rawStatus, VALID_LMS_STATUSES, true) ? $rawStatus : 'published';
     if ($title === '') {
         return ['success' => false, 'message' => 'Module title is required.'];
     }

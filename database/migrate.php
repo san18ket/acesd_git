@@ -26,13 +26,26 @@ require_once CONFIG_PATH . DIRECTORY_SEPARATOR . 'db.php';
 require_once FUNCTIONS_PATH . DIRECTORY_SEPARATOR . 'helpers.php';
 require_once __DIR__ . '/initializer.php';
 
+$verifyOnly = in_array('--verify', $argv ?? [], true);
+
 try {
-    ensureDatabaseInitialized(true);
-    $pdo   = getPdo();
-    $state = inspectSchemaState($pdo);
+    if (!$verifyOnly) {
+        ensureDatabaseInitialized(true);
+    }
+    $pdo    = getPdo();
+    $state  = inspectSchemaState($pdo);
+    $compat = verifyDatabaseCompatibility($pdo, true);
+    if (!$compat['ok']) {
+        $errSummary = implode(' ', $compat['errors']);
+        logAppError('CLI database readiness check failed: ' . $errSummary, 'error');
+        fwrite(STDERR, "Compatibility verification failed: " . $errSummary . "\n");
+        exit(1);
+    }
+
     echo sprintf(
-        "Database '%s' synchronized. Missing tables: %d | Schema version: %d (latest: %d)\n",
+        "Database '%s' %s. Missing tables: %d | Schema version: %d (latest: %d) | Triggers: OK\n",
         DB_NAME,
+        $verifyOnly ? 'verified' : 'synchronized',
         count($state['missing_tables']),
         $state['version'],
         LATEST_SCHEMA_VERSION
@@ -40,6 +53,6 @@ try {
     exit(0);
 } catch (Throwable $e) {
     logAppError('CLI migration failed: ' . $e->getMessage(), 'error');
-    fwrite(STDERR, "Migration failed. Check storage/logs/app.log for details.\n");
+    fwrite(STDERR, "Migration failed: " . $e->getMessage() . " Check storage/logs/app.log for details.\n");
     exit(1);
 }

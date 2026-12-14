@@ -231,29 +231,51 @@ if ($searchQuery !== '') {
     $certData = verifyCertificateCode($searchQuery);
     if (!empty($certData['valid'])) {
         $isValid = true;
-    } else {
+    } elseif (($certData['message'] ?? '') !== 'Certificate Revoked') {
         $student = getStudentByStudentCode($searchQuery)
-                ?? getStudentByRegistrationNo($searchQuery)
-                ?? getStudentByEnrollmentNo($searchQuery);
+                ?? getStudentByEnrollmentNo($searchQuery)
+                ?? getStudentByRegistrationNo($searchQuery);
 
         if ($student) {
             $studentCerts = getStudentCoursesCertStatus((int)$student['id']);
+            $qLower       = strtolower($searchQuery);
+            $isStuMatch   = strtolower((string)($student['student_id'] ?? '')) === $qLower;
             foreach ($studentCerts as $sc) {
-                if (!empty($sc['is_certified']) && !empty($sc['certificate_id'])) {
-                    $certData = [
-                        'valid'           => true,
-                        'certificate_id'  => $sc['certificate_id'],
-                        'student_name'    => $student['full_name'],
-                        'student_code'    => $student['student_id'] ?? '',
-                        'registration_no' => $student['registration_no'] ?? '',
-                        'enrollment_no'   => $student['enrollment_no'] ?? '',
-                        'course_name'     => $sc['course_name'] ?? '',
-                        'grade'           => $sc['grade'] ?? '',
-                        'issue_date'      => $sc['issue_date'] ?? '',
-                        'status'          => 'Valid',
-                    ];
-                    $isValid = true;
-                    break;
+                if (empty($sc['is_certified']) || empty($sc['certificate_id'])) {
+                    continue;
+                }
+                if (!$isStuMatch) {
+                    $scEnr  = strtolower((string)($sc['enrollment_no'] ?? ''));
+                    $scReg  = strtolower((string)($sc['registration_no'] ?? ''));
+                    $stuEnr = strtolower((string)($student['enrollment_no'] ?? ''));
+                    $stuReg = strtolower((string)($student['registration_no'] ?? ''));
+                    $courseMatches  = ($scEnr !== '' && $scEnr === $qLower) || ($scReg !== '' && $scReg === $qLower);
+                    $studentMatches = ($stuEnr !== '' && $stuEnr === $qLower) || ($stuReg !== '' && $stuReg === $qLower);
+                    if (!$courseMatches && !$studentMatches) {
+                        continue;
+                    }
+                }
+                $certData = [
+                    'valid'           => true,
+                    'certificate_id'  => $sc['certificate_id'],
+                    'student_name'    => $student['full_name'],
+                    'student_code'    => $student['student_id'] ?? '',
+                    'registration_no' => $sc['registration_no'] ?: ($student['registration_no'] ?? ''),
+                    'enrollment_no'   => $sc['enrollment_no'] ?: ($student['enrollment_no'] ?? ''),
+                    'course_name'     => $sc['course_name'] ?? '',
+                    'grade'           => $sc['grade'] ?? '',
+                    'issue_date'      => $sc['issue_date'] ?? '',
+                    'status'          => 'Valid',
+                ];
+                $isValid = true;
+                break;
+            }
+            if (!$isValid) {
+                $revStmt = getPdo()->prepare('SELECT `certificate_id` FROM `certificates` WHERE `student_id` = :sid AND `status` = "revoked" ORDER BY `id` DESC LIMIT 1');
+                $revStmt->execute([':sid' => (int)$student['id']]);
+                $revCertId = $revStmt->fetchColumn();
+                if ($revCertId) {
+                    $certData = ['valid' => false, 'message' => 'Certificate Revoked', 'certificate_id' => (string)$revCertId];
                 }
             }
         }

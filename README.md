@@ -47,10 +47,10 @@ acesd-project/
 ├── database/
 │   ├── initializer.php         # Lock-protected DB, table & migration initializer (Modes A-D)
 │   ├── migrate.php             # CLI migration runner for least-privilege production (Mode D)
-│   ├── migrations.php          # Schema version tracker (`LATEST_SCHEMA_VERSION = 6`)
-│   ├── migrations/             # 001..006 versioned additive migrations (27 tables)
-│   ├── tables/                 # Modular schema builders incl. `lms.php`
-│   └── schema.sql              # Full database schema reference
+│   ├── migrations.php          # Schema version tracker (`LATEST_SCHEMA_VERSION = 7`)
+│   ├── migrations/             # 001..007 versioned additive migrations (28 tables)
+│   ├── tables/                 # Modular schema builders incl. `import_batches.php` & `lms.php`
+│   └── schema.sql              # Full database schema + compatibility triggers reference
 ├── functions/                  # Modular domain & security helpers
 ├── storage/private/resources/  # Protected opaque `.res` files (HTTP 403 via .htaccess)
 ├── docs/FRONTEND_INTEGRATION.md # Frontend integration specification (HTTP 403 via .htaccess)
@@ -72,7 +72,7 @@ Copy `.env.example` to `.env` (prefer out-of-docroot `../.env.acesd` or `SetEnv 
 - **Database Modes:**
   - **Localhost XAMPP (Mode A):** `DB_AUTO_CREATE=true`, `DB_AUTO_MIGRATE=true`
   - **Shared Hosting Initial Setup (Mode B):** `DB_AUTO_CREATE=false`, `DB_AUTO_MIGRATE=true`
-  - **Least-Privilege Production (Mode D):** `DB_AUTO_CREATE=false`, `DB_AUTO_MIGRATE=false` with runtime DB user granted strictly `SELECT, INSERT, UPDATE, DELETE`. Run schema upgrades via `php database/migrate.php` using `DB_INIT_USER`/`DB_INIT_PASS`.
+  - **Least-Privilege Production (Mode D):** `DB_AUTO_CREATE=false`, `DB_AUTO_MIGRATE=false` with runtime DB user granted `SELECT, INSERT, UPDATE, DELETE` (plus `TRIGGER` for schema/compatibility migrations via `php database/migrate.php` and `php database/migrate.php --verify` using `DB_INIT_USER`/`DB_INIT_PASS`).
 - **Checkout & Sandbox Configuration:**
   ```env
   PAYMENT_MODE=test
@@ -91,7 +91,8 @@ Copy `.env.example` to `.env` (prefer out-of-docroot `../.env.acesd` or `SetEnv 
 
 ## 4. Database Migrations, Backup & Recovery
 
-- **Current Schema (`v6`):** `27` InnoDB tables, `270` columns (`001`–`006` migrations).
+- **Current Schema (`v7`):** `28` InnoDB tables, `317` columns (`001`–`007` migrations on fresh/upgraded original `abcoedtech_acesd`; `314` columns when upgrading an existing v6 dev DB whose `schema_migrations` omits legacy log columns), plus `trg_courses_bi_compat` and `trg_courses_bu_compat` triggers for direct ACETECH writes.
+- **Verify Schema & Triggers:** `php database/migrate.php --verify`
 - **Backup Before Any Upgrade:**
   ```bash
   mysqldump -u <db_user> -p --single-transaction --routines --triggers <db_name> > backup_pre_upgrade.sql

@@ -173,8 +173,8 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 LEFT JOIN `orders` o ON o.`id` = sc.`order_id`
             ';
             if ($search !== '') {
-                $where[] = '(s.`full_name` LIKE :s1 OR s.`student_id` LIKE :s2 OR co.`title` LIKE :s3 OR co.`course_code` LIKE :s4)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = '%' . $search . '%';
+                $where[] = '(s.`full_name` LIKE :s1 OR s.`name` LIKE :s2 OR s.`student_id` LIKE :s3 OR co.`title` LIKE :s4 OR co.`name` LIKE :s5 OR co.`course_code` LIKE :s6)';
+                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = $params[':s5'] = $params[':s6'] = '%' . $search . '%';
             }
             if ($status !== '' && $status !== 'all') {
                 $where[] = 'sc.`status` = :st';
@@ -192,7 +192,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 $where[] = 'DATE(sc.`created_at`) <= :dt';
                 $params[':dt'] = $dateTo;
             }
-            $selectSql = 's.`student_id`, s.`full_name`, co.`course_code`, co.`title` AS course_title, sc.`enrollment_source`, sc.`status`, sc.`certification_status`, COALESCE(o.`order_ref`, "-") AS order_ref, DATE_FORMAT(sc.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
+            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_title, sc.`enrollment_source`, sc.`status`, sc.`certification_status`, COALESCE(o.`order_ref`, "-") AS order_ref, DATE_FORMAT(sc.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
             $orderSql = 'sc.`id` DESC';
             break;
 
@@ -202,19 +202,20 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 FROM `certificates` c
                 INNER JOIN `students` s ON s.`id` = c.`student_id`
                 LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-                LEFT JOIN `courses` co ON co.`id` = cc.`course_id`
+                LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
             ';
             if ($search !== '') {
-                $where[] = '(c.`certificate_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`student_id` LIKE :s3)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = '%' . $search . '%';
+                $where[] = '(c.`certificate_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`name` LIKE :s3 OR s.`student_id` LIKE :s4)';
+                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = '%' . $search . '%';
             }
             if ($status !== '' && $status !== 'all') {
                 $where[] = 'c.`status` = :st';
                 $params[':st'] = $status;
             }
             if ($courseId > 0) {
-                $where[] = 'EXISTS (SELECT 1 FROM `certificate_courses` ccx WHERE ccx.`certificate_id` = c.`id` AND ccx.`course_id` = :cid)';
+                $where[] = '(EXISTS (SELECT 1 FROM `certificate_courses` ccx WHERE ccx.`certificate_id` = c.`id` AND ccx.`course_id` = :cid) OR c.`course_id` = :cid2)';
                 $params[':cid'] = $courseId;
+                $params[':cid2'] = $courseId;
             }
             if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
                 $where[] = 'c.`issue_date` >= :df';
@@ -224,7 +225,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 $where[] = 'c.`issue_date` <= :dt';
                 $params[':dt'] = $dateTo;
             }
-            $selectSql = 'c.`certificate_id`, s.`student_id`, s.`full_name`, COALESCE(GROUP_CONCAT(DISTINCT co.`title` ORDER BY co.`title` SEPARATOR ", "), "") AS courses, COALESCE(c.`grade`, "-") AS grade, c.`issue_date`, c.`status`, c.`issued_by`';
+            $selectSql = 'c.`certificate_id`, s.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ""), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ""), co.`name`) SEPARATOR ", "), "") AS courses, COALESCE(c.`grade`, "-") AS grade, c.`issue_date`, c.`status`, c.`issued_by`';
             $orderSql = 'c.`id` DESC';
             break;
 
@@ -317,14 +318,14 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 ) prog_agg ON prog_agg.`account_id` = sa.`id` AND prog_agg.`course_id` = sc.`course_id`
             ';
             if ($search !== '') {
-                $where[] = '(s.`full_name` LIKE :s1 OR s.`student_id` LIKE :s2 OR co.`title` LIKE :s3)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = '%' . $search . '%';
+                $where[] = '(s.`full_name` LIKE :s1 OR s.`name` LIKE :s2 OR s.`student_id` LIKE :s3 OR co.`title` LIKE :s4 OR co.`name` LIKE :s5)';
+                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = $params[':s5'] = '%' . $search . '%';
             }
             if ($courseId > 0) {
                 $where[] = 'sc.`course_id` = :cid';
                 $params[':cid'] = $courseId;
             }
-            $selectSql = 's.`student_id`, s.`full_name`, COALESCE(sa.`account_code`, "-") AS account_code, co.`course_code`, co.`title`, COALESCE(prog_agg.`completed_count`, 0) AS completed_required, COALESCE(req_agg.`required_count`, 0) AS total_required, CASE WHEN COALESCE(req_agg.`required_count`, 0) > 0 THEN ROUND(LEAST(100, (COALESCE(prog_agg.`completed_count`, 0) / req_agg.`required_count`) * 100)) ELSE 0 END AS progress_pct, COALESCE(DATE_FORMAT(prog_agg.`last_activity_at`, "%Y-%m-%d %H:%i"), "-") AS last_activity_at';
+            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(sa.`account_code`, "-") AS account_code, COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, COALESCE(prog_agg.`completed_count`, 0) AS completed_required, COALESCE(req_agg.`required_count`, 0) AS total_required, CASE WHEN COALESCE(req_agg.`required_count`, 0) > 0 THEN ROUND(LEAST(100, (COALESCE(prog_agg.`completed_count`, 0) / req_agg.`required_count`) * 100)) ELSE 0 END AS progress_pct, COALESCE(DATE_FORMAT(prog_agg.`last_activity_at`, "%Y-%m-%d %H:%i"), "-") AS last_activity_at';
             $orderSql = 'sc.`id` DESC';
             break;
 
@@ -336,14 +337,14 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 LEFT JOIN (SELECT `course_id`, COUNT(*) AS stu_count FROM `student_courses` WHERE `status` = "active" GROUP BY `course_id`) e_agg ON e_agg.`course_id` = co.`id`
             ';
             if ($search !== '') {
-                $where[] = '(co.`title` LIKE :s1 OR co.`course_code` LIKE :s2)';
-                $params[':s1'] = $params[':s2'] = '%' . $search . '%';
+                $where[] = '(co.`title` LIKE :s1 OR co.`name` LIKE :s2 OR co.`course_code` LIKE :s3)';
+                $params[':s1'] = $params[':s2'] = $params[':s3'] = '%' . $search . '%';
             }
             if ($status === '1' || $status === '0') {
                 $where[] = 'co.`status` = :st';
                 $params[':st'] = (int)$status;
             }
-            $selectSql = 'co.`course_code`, co.`title`, co.`duration`, co.`original_price`, co.`discount_price`, COALESCE(m_agg.`mod_count`, 0) AS modules_count, COALESCE(e_agg.`stu_count`, 0) AS enrolled_count, CASE WHEN co.`status` = 1 THEN "Published" ELSE "Draft/Hidden" END AS status_label';
+            $selectSql = 'COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, co.`duration`, co.`original_price`, co.`discount_price`, COALESCE(m_agg.`mod_count`, 0) AS modules_count, COALESCE(e_agg.`stu_count`, 0) AS enrolled_count, CASE WHEN co.`status` = 1 THEN "Published" ELSE "Draft/Hidden" END AS status_label';
             $orderSql = 'co.`display_order` ASC, co.`id` DESC';
             break;
 
@@ -367,8 +368,8 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
             $columns = ['Student Code', 'Full Name', 'Email', 'Mobile', 'Admission Date', 'Status', 'Created'];
             $fromSql = 'FROM `students` s';
             if ($search !== '') {
-                $where[] = '(s.`full_name` LIKE :s1 OR s.`student_id` LIKE :s2 OR s.`email` LIKE :s3 OR s.`mobile` LIKE :s4)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = '%' . $search . '%';
+                $where[] = '(s.`full_name` LIKE :s1 OR s.`name` LIKE :s2 OR s.`student_id` LIKE :s3 OR s.`email` LIKE :s4 OR s.`mobile` LIKE :s5)';
+                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = $params[':s5'] = '%' . $search . '%';
             }
             if ($status !== '' && $status !== 'all') {
                 $where[] = 's.`status` = :st';
@@ -382,7 +383,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 $where[] = 's.`registration_date` <= :dt';
                 $params[':dt'] = $dateTo;
             }
-            $selectSql = 's.`student_id`, s.`full_name`, s.`email`, s.`mobile`, COALESCE(s.`registration_date`, "-") AS registration_date, s.`status`, DATE_FORMAT(s.`created_at`, "%Y-%m-%d") AS created_at';
+            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, s.`email`, s.`mobile`, COALESCE(s.`registration_date`, "-") AS registration_date, s.`status`, DATE_FORMAT(s.`created_at`, "%Y-%m-%d") AS created_at';
             $orderSql = 's.`id` DESC';
             break;
     }
@@ -392,7 +393,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
         $countStmt = $pdo->prepare("SELECT COUNT(DISTINCT c.`id`) {$fromSql} WHERE {$whereSql}");
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
-        $groupSql = 'GROUP BY c.`id`, s.`student_id`, s.`full_name`, c.`certificate_id`, c.`grade`, c.`issue_date`, c.`status`, c.`issued_by`';
+        $groupSql = 'GROUP BY c.`id`, s.`student_id`, s.`full_name`, s.`name`, c.`certificate_id`, c.`grade`, c.`issue_date`, c.`status`, c.`issued_by`';
     } else {
         $countStmt = $pdo->prepare("SELECT COUNT(*) {$fromSql} WHERE {$whereSql}");
         $countStmt->execute($params);
