@@ -7,8 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 8;
-const LATEST_SCHEMA_VERSION = 7;
+const LATEST_SCHEMA_VERSION = 9;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -387,7 +386,7 @@ function verifyDatabaseCompatibility(PDO $pdo, bool $checkMigrationRecords = tru
 
     $requiredCols = [
         'students'        => ['id', 'student_id', 'name', 'pfp', 'age', 'mobile', 'school_name', 'email', 'city', 'state', 'course_name', 'course_fees', 'balance_fees', 'aadhar', 'date_of_joining', 'batch', 'CID', 'registration_no', 'enrollment_no', 'full_name', 'profile_photo', 'father_name', 'mother_name', 'alt_mobile', 'date_of_birth', 'gender', 'address', 'pincode', 'registration_date', 'status', 'source_system', 'source_student_id', 'import_batch_id', 'imported_at', 'created_at', 'updated_at'],
-        'courses'         => ['id', 'name', 'description', 'thumb', 'students', 'start_date', 'duration', 'original_price', 'discount_price', 'includes', 'syllabus', 'is_active', 'course_code', 'title', 'slug', 'short_description', 'full_syllabus', 'eligibility', 'thumbnail_path', 'display_order', 'status', 'category_id', 'created_at', 'updated_at'],
+        'courses'         => ['id', 'name', 'description', 'thumb', 'students', 'start_date', 'duration', 'original_price', 'discount_price', 'show_fees', 'includes', 'roadmap', 'syllabus', 'is_active', 'course_code', 'title', 'slug', 'short_description', 'full_syllabus', 'eligibility', 'thumbnail_path', 'display_order', 'status', 'category_id', 'created_at', 'updated_at'],
         'student_courses' => ['id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'order_id', 'created_at', 'updated_at'],
         'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'grade', 'issued_by', 'created_at', 'updated_at'],
         'certificate_courses' => ['id', 'certificate_id', 'course_id', 'created_at'],
@@ -518,8 +517,10 @@ function getAvailableMigrations(): array
         8 => [
             'name' => '008_course_show_fees_column',
             'file' => __DIR__ . '/migrations/008_course_show_fees_column.php',
-            'name' => '007_legacy_compatibility_restoration',
-            'file' => __DIR__ . '/migrations/007_legacy_compatibility_restoration.php',
+        ],
+        9 => [
+            'name' => '009_legacy_compatibility_restoration',
+            'file' => __DIR__ . '/migrations/009_legacy_compatibility_restoration.php',
         ],
     ];
 }

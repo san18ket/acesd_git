@@ -155,6 +155,12 @@ return static function (PDO $pdo): void {
     if ($addedIsActive) {
         $pdo->exec("ALTER TABLE `courses` ADD COLUMN `is_active` TINYINT(1) NOT NULL DEFAULT 1 AFTER `status`");
     }
+    if (!isset($courseCols['show_fees'])) {
+        $pdo->exec("ALTER TABLE `courses` ADD COLUMN `show_fees` TINYINT(1) NOT NULL DEFAULT 1 AFTER `discount_price`");
+    }
+    if (!isset($courseCols['roadmap'])) {
+        $pdo->exec("ALTER TABLE `courses` ADD COLUMN `roadmap` JSON NULL AFTER `includes`");
+    }
 
     // Ensure legacy INSERTs omitting new fields never fail with Error 1364 or Error 1062
     $pdo->exec("ALTER TABLE `courses` MODIFY COLUMN `course_code` VARCHAR(50) NULL DEFAULT NULL");

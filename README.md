@@ -47,8 +47,8 @@ acesd-project/
 ├── database/
 │   ├── initializer.php         # Lock-protected DB, table & migration initializer (Modes A-D)
 │   ├── migrate.php             # CLI migration runner for least-privilege production (Mode D)
-│   ├── migrations.php          # Schema version tracker (`LATEST_SCHEMA_VERSION = 7`)
-│   ├── migrations/             # 001..007 versioned additive migrations (28 tables)
+│   ├── migrations.php          # Schema version tracker (`LATEST_SCHEMA_VERSION = 9`)
+│   ├── migrations/             # 001..009 versioned additive migrations (28 tables)
 │   ├── tables/                 # Modular schema builders incl. `import_batches.php` & `lms.php`
 │   └── schema.sql              # Full database schema + compatibility triggers reference
 ├── functions/                  # Modular domain & security helpers
@@ -91,7 +91,7 @@ Copy `.env.example` to `.env` (prefer out-of-docroot `../.env.acesd` or `SetEnv 
 
 ## 4. Database Migrations, Backup & Recovery
 
-- **Current Schema (`v7`):** `28` InnoDB tables, `317` columns (`001`–`007` migrations on fresh/upgraded original `abcoedtech_acesd`; `314` columns when upgrading an existing v6 dev DB whose `schema_migrations` omits legacy log columns), plus `trg_courses_bi_compat` and `trg_courses_bu_compat` triggers for direct ACETECH writes.
+- **Current Schema (`v9`):** `28` InnoDB tables, `319` columns (`001`–`009` migrations on fresh/upgraded original `abcoedtech_acesd`, including `courses.roadmap` & `courses.show_fees`; `316` columns when upgrading an existing v6 dev DB whose `schema_migrations` omits legacy log columns), plus `trg_courses_bi_compat` and `trg_courses_bu_compat` triggers for direct ACETECH writes.
 - **Verify Schema & Triggers:** `php database/migrate.php --verify`
 - **Backup Before Any Upgrade:**
   ```bash

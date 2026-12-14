@@ -21,7 +21,7 @@ Ensure these extensions are checked/enabled in **Select PHP Version**:
 - `zlib` / `zip`
 
 ## 3. Existing vs. New MySQL Database (`abcoedtech_acesd`)
-- **Upgrading Existing Live ACESD + ACETECH Integration (Recommended Production Path):** Keep the existing live database **`abcoedtech_acesd`** intact! Do **NOT** delete `abcoedtech_acesd`, overwrite it with a local dev database, or import historical SQL backups over live records. Follow **Section 18** below to apply the additive v7 compatibility upgrade safely in place.
+- **Upgrading Existing Live ACESD + ACETECH Integration (Recommended Production Path):** Keep the existing live database **`abcoedtech_acesd`** intact! Do **NOT** delete `abcoedtech_acesd`, overwrite it with a local dev database, or import historical SQL backups over live records. Follow **Section 18** below to apply the additive v9 compatibility upgrade safely in place.
 - **Fresh Clean Installation (Staging / Empty Environment Only):** Open **cPanel** -> **MySQL Databases**, create the target database, create a dedicated non-`root` MySQL user with a strong random password (20+ chars), and assign privileges below.
 
 ## 4. Database User & Coordinate ACETECH Credentials
@@ -153,10 +153,10 @@ Do **NOT** overwrite `abcoedtech_acesd` with an empty local database or re-impor
      ACESD_ENV_FILE=/home/<cpanel_user>/.env.acesd php /home/<cpanel_user>/public_html/database/migrate.php
      ```
    - **Without SSH / Terminal (cPanel Shared Hosting Safe Alternative)**:
-     Configure a temporary **one-time cPanel Cron Job** running `php /home/<cpanel_user>/public_html/database/migrate.php` once, inspect its completion output/email (`Missing tables: 0 | Schema version: 7`), and **delete the cron job immediately afterwards**. Do **NOT** create any public HTTP migration script.
+     Configure a temporary **one-time cPanel Cron Job** running `php /home/<cpanel_user>/public_html/database/migrate.php` once, inspect its completion output/email (`Missing tables: 0 | Schema version: 9 | Triggers: OK`), and **delete the cron job immediately afterwards**. Do **NOT** create any public HTTP migration script.
 5. **Verify Migration Postconditions**:
-   - Confirm `schema_migrations` still preserves original legacy row(s) (`id=1`) plus version rows `1..7`.
-   - Confirm historical counts (`students`, `courses`, `certificates`, `student_courses`, `certificate_courses`, `users`) match pre-migration counts identically and legacy columns (`students` 36 cols, `courses.students`, `student_courses.enrolled_at`, `certificates.course_id`, `import_batches`, `hero_section.btn_text`/`btn_link`) exist.
+   - Confirm `schema_migrations` still preserves original legacy row(s) (`id=1`) plus version rows `1..9`.
+   - Confirm historical counts (`students`, `courses`, `certificates`, `student_courses`, `certificate_courses`, `users`) match pre-migration counts identically and legacy columns (`students` 36 cols, `courses.students`, `courses.roadmap`, `courses.show_fees`, `student_courses.enrolled_at`, `certificates.course_id`, `import_batches`, `hero_section.btn_text`/`btn_link`) exist.
    - Confirm `trg_courses_bi_compat` and `trg_courses_bu_compat` exist on `courses` (`SHOW TRIGGERS LIKE 'courses'`). (If shared hosting lacks `TRIGGER` privilege, PHP fallback hydration keeps `courses` readable; plan MySQL `TRIGGER` privilege for seamless direct ACETECH course creation.)
 
 ## 19. Migrating Original Uploaded Assets Safely
@@ -185,7 +185,7 @@ Database upgrades preserve filename references only; image/PDF binaries must be 
 
 ## 23. Comprehensive Rollback Procedure
 - **Failed Database Migration (Before App Cutover):** Keep old live ACESD code offline; if partial DDL occurred, restore the fresh pre-migration dump into a clean DB swap (`abcoedtech_acesd`), verify row counts match pre-migration baseline, and keep writes paused until verified.
-- **Failed Application Deployment (Safe Additive Schema Already Applied):** Restore the previous ACESD PHP docroot files while preserving `.env`, `uploads/`, and `storage/private/`. Because Migration `007` is strictly additive and preserves all 12 original tables and columns, the original ACESD & ACETECH code can resume while investigating—**never** blindly overwrite newer post-backup DB records.
+- **Failed Application Deployment (Safe Additive Schema Already Applied):** Restore the previous ACESD PHP docroot files while preserving `.env`, `uploads/`, and `storage/private/`. Because Migration `009` is strictly additive and preserves all 12 original tables and columns, the original ACESD & ACETECH code can resume while investigating—**never** blindly overwrite newer post-backup DB records.
 - **ACETECH Transfer Failure:** Check `abcoedtech_acesd` MySQL user grants, `courses` defaults/triggers, and `students` unique constraints (`student_id`, `uniq_source_student`); verify original credentials used by ACETECH `acesd_config.php` were not altered.
 - **Admin Login / Certificate Generation / Verification Failure:** Check `storage/logs/app.log`, verify `.env` `APP_KEY` and DB connectivity, verify original `users`, `certificates`, and `certificate_courses` records remain untouched, and roll back PHP files if an application regression occurred.
 - **Missing Uploaded Assets:** Restore missing files cleanly from the pre-deployment `uploads/` archive without overwriting newly uploaded files.

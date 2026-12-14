@@ -7,15 +7,13 @@ declare(strict_types=1);
 
 function hydrateCourseRow(array $row): array
 {
-    $row['includes']  = json_decode((string)($row['includes'] ?? '[]'), true) ?: [];
-    $row['roadmap']   = json_decode((string)($row['roadmap'] ?? '[]'), true) ?: [];
+    $row['includes']  = is_array($row['includes'] ?? null)
+        ? $row['includes']
+        : (json_decode((string)($row['includes'] ?? '[]'), true) ?: []);
+    $row['roadmap']   = is_array($row['roadmap'] ?? null)
+        ? $row['roadmap']
+        : (json_decode((string)($row['roadmap'] ?? '[]'), true) ?: []);
     $row['show_fees'] = isset($row['show_fees']) ? (int)$row['show_fees'] : 1;
-    // Backward-compatible aliases for templates if any read legacy keys
-    $row['name']        = $row['title'] ?? ($row['name'] ?? '');
-    $row['is_active']   = isset($row['status']) ? (int)$row['status'] : (int)($row['is_active'] ?? 1);
-    $row['thumb']       = $row['thumbnail_path'] ?? ($row['thumb'] ?? '');
-    $row['description'] = $row['full_syllabus'] ?? ($row['short_description'] ?? ($row['description'] ?? ''));
-    $row['includes'] = json_decode((string)($row['includes'] ?? '[]'), true) ?: [];
 
     $id = (int)($row['id'] ?? 0);
     $title = trim((string)($row['title'] ?? ''));
@@ -263,8 +261,7 @@ function getAllActiveCourses(): array
 {
     $pdo  = getPdo();
     $stmt = $pdo->prepare(
-        'SELECT c.id, c.course_code, c.title, c.category_id, c.slug, c.short_description, c.full_syllabus, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
-        'SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus, c.created_at, c.updated_at,
+        'SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
                 cc.`name` AS category_name, cc.`slug` AS category_slug,
                 (SELECT COUNT(*) FROM `student_courses` sc WHERE sc.`course_id` = c.`id`) AS enrolled_students_count
          FROM `courses` c
@@ -310,8 +307,7 @@ function listCoursesAdmin(array $filters = [], int $page = 1, int $limit = 15): 
 
     if (!empty($filters['search'])) {
         $q = '%' . trim((string)$filters['search']) . '%';
-        $where[] = '(c.`title` LIKE :q1 OR c.`course_code` LIKE :q2 OR c.`short_description` LIKE :q3)';
-        $where[] = '(`title` LIKE :q1 OR `name` LIKE :q2 OR `course_code` LIKE :q3 OR `short_description` LIKE :q4)';
+        $where[] = '(c.`title` LIKE :q1 OR c.`name` LIKE :q2 OR c.`course_code` LIKE :q3 OR c.`short_description` LIKE :q4)';
         $params[':q1'] = $q;
         $params[':q2'] = $q;
         $params[':q3'] = $q;
@@ -520,12 +516,9 @@ function addCourse(array $data, ?string $thumbPath = null, ?string $syllabusFile
 
     $stmt = $pdo->prepare('
         INSERT INTO `courses`
-        (`course_code`, `title`, `category_id`, `slug`, `short_description`, `full_syllabus`, `duration`, `eligibility`, `thumbnail_path`, `display_order`, `status`, `start_date`, `original_price`, `discount_price`, `show_fees`, `includes`, `roadmap`, `syllabus`)
+        (`course_code`, `title`, `name`, `category_id`, `slug`, `short_description`, `description`, `full_syllabus`, `duration`, `eligibility`, `thumb`, `thumbnail_path`, `display_order`, `status`, `is_active`, `start_date`, `original_price`, `discount_price`, `show_fees`, `includes`, `roadmap`, `syllabus`)
         VALUES
-        (:course_code, :title, :category_id, :slug, :short_description, :full_syllabus, :duration, :eligibility, :thumbnail_path, :display_order, :status, :start_date, :original_price, :discount_price, :show_fees, :includes, :roadmap, :syllabus)
-        (`course_code`, `title`, `name`, `category_id`, `slug`, `short_description`, `description`, `full_syllabus`, `duration`, `eligibility`, `thumb`, `thumbnail_path`, `display_order`, `status`, `is_active`, `start_date`, `original_price`, `discount_price`, `includes`, `syllabus`)
-        VALUES
-        (:course_code, :title, :name, :category_id, :slug, :short_description, :description, :full_syllabus, :duration, :eligibility, :thumb, :thumbnail_path, :display_order, :status, :is_active, :start_date, :original_price, :discount_price, :includes, :syllabus)
+        (:course_code, :title, :name, :category_id, :slug, :short_description, :description, :full_syllabus, :duration, :eligibility, :thumb, :thumbnail_path, :display_order, :status, :is_active, :start_date, :original_price, :discount_price, :show_fees, :includes, :roadmap, :syllabus)
     ');
 
     $stmt->execute([
@@ -1192,8 +1185,7 @@ function listPublicActiveCourses(array $filters = [], string $sort = 'featured',
     }
     $offset = ($page - 1) * $perPage;
 
-    $sql = "SELECT c.id, c.course_code, c.title, c.category_id, c.slug, c.short_description, c.full_syllabus, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
-    $sql = "SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus, c.created_at, c.updated_at,
+    $sql = "SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
                    cc.`name` AS category_name, cc.`slug` AS category_slug
             FROM `courses` c
             LEFT JOIN `course_categories` cc ON cc.`id` = c.`category_id` AND cc.`status` = 1
@@ -1234,8 +1226,7 @@ function getRelatedActiveCourses(int $excludeId, int $limit = 3): array
     $pdo   = getPdo();
     $limit = max(1, min(6, $limit));
     $stmt  = $pdo->prepare(
-        'SELECT c.id, c.course_code, c.title, c.slug, c.short_description, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.syllabus
-        'SELECT c.id, c.course_code, c.title, c.name, c.slug, c.short_description, c.description, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus
+        'SELECT c.id, c.course_code, c.title, c.name, c.slug, c.short_description, c.description, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus
          FROM `courses` c
          WHERE c.`status` = 1 AND c.`is_active` = 1 AND c.`id` != :exclude_id
          ORDER BY c.`display_order` ASC, c.`id` DESC
