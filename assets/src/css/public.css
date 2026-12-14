@@ -113,19 +113,21 @@ body {
     var(--color-n3-page);
 }
 
+.n3-hero-glow {
+  background:
+    radial-gradient(ellipse 60% 70% at 74% 52%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0) 70%),
+    radial-gradient(ellipse 40% 45% at 78% 58%, rgb(255 122 47 / 0.07) 0%, rgb(255 122 47 / 0) 70%),
+    radial-gradient(ellipse 50% 40% at 100% 0%, rgb(28 89 115 / 0.06) 0%, rgb(28 89 115 / 0) 70%);
+}
+
 .n3-halo {
   border-radius: 9999px;
   background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0));
 }
 
-.n3-floor,
-.n3-floor-lit {
-  --n3-floor-area: radial-gradient(ellipse 75% 80% at 72% 70%, #000 20%, transparent 100%);
-  --n3-floor-edges: linear-gradient(to left, transparent 0%, #000 22%), linear-gradient(to top, transparent 0%, #000 28%);
-  -webkit-mask-image: var(--n3-floor-area), var(--n3-floor-edges);
-  mask-image: var(--n3-floor-area), var(--n3-floor-edges);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+.n3-floor-wrap {
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 72px);
+  mask-image: linear-gradient(to top, transparent 0%, #000 72px);
 }
 
 .n3-floor {
@@ -136,22 +138,27 @@ body {
   position: absolute;
   top: 0;
   left: 0;
+  overflow: hidden;
   opacity: 0;
   transition: opacity 400ms ease;
   will-change: transform, opacity;
   -webkit-mask-image: radial-gradient(closest-side, #000 0%, transparent 100%);
   mask-image: radial-gradient(closest-side, #000 0%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 .n3-floor-lit {
   position: absolute;
   top: 0;
   left: 0;
+  width: 424px;
+  height: 388px;
   will-change: transform;
 }
 
 [data-spot='on'] > .n3-floor-spot {
-  opacity: 0.7;
+  opacity: 0.72;
 }
 
 .n3-nav-bar {
@@ -246,6 +253,10 @@ body {
 
 .n3-float {
   animation: n3-float var(--n3-float-seconds, 6.5s) ease-in-out infinite alternate;
+}
+
+.n3-core-svg {
+  shape-rendering: geometricPrecision;
 }
 
 @keyframes n3-seam {

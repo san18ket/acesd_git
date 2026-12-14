@@ -35,7 +35,9 @@ const LUCIDE_ICONS = {
   "download": [["path", { "d": "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "key": "ih7n3h" }], ["polyline", { "points": "7 10 12 15 17 10", "key": "2ggqvy" }], ["line", { "x1": "12", "x2": "12", "y1": "15", "y2": "3", "key": "1vk2je" }]],
   "file-text": [["path", { "d": "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "key": "1rqfz7" }], ["path", { "d": "M14 2v4a2 2 0 0 0 2 2h4", "key": "tnqrlb" }], ["path", { "d": "M10 9H8", "key": "b1mrlr" }], ["path", { "d": "M16 13H8", "key": "t4e002" }], ["path", { "d": "M16 17H8", "key": "z1uh3a" }]],
   "alert-circle": [["circle", { "cx": "12", "cy": "12", "r": "10", "key": "1mglay" }], ["line", { "x1": "12", "x2": "12", "y1": "8", "y2": "12", "key": "1pkeuh" }], ["line", { "x1": "12", "x2": "12.01", "y1": "16", "y2": "16", "key": "4dfq90" }]],
-  "calendar": [["path", { "d": "M8 2v4", "key": "1cmpym" }], ["path", { "d": "M16 2v4", "key": "4m81vk" }], ["rect", { "width": "18", "height": "18", "x": "3", "y": "4", "rx": "2", "key": "1hopcy" }], ["path", { "d": "M3 10h18", "key": "8toen8" }]]
+  "calendar": [["path", { "d": "M8 2v4", "key": "1cmpym" }], ["path", { "d": "M16 2v4", "key": "4m81vk" }], ["rect", { "width": "18", "height": "18", "x": "3", "y": "4", "rx": "2", "key": "1hopcy" }], ["path", { "d": "M3 10h18", "key": "8toen8" }]],
+  "phone": [["path", { "d": "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384", "key": "9njp5v" }]],
+  "building-2": [["path", { "d": "M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z", "key": "1jfh8a" }], ["path", { "d": "M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2", "key": "i9z2i6" }], ["path", { "d": "M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2", "key": "17q6b8" }], ["path", { "d": "M10 6h4", "key": "1it30g" }], ["path", { "d": "M10 10h4", "key": "t1v7a2" }], ["path", { "d": "M10 14h4", "key": "17w71w" }], ["path", { "d": "M10 18h4", "key": "12g8s0" }]]
 };
 
 export function createIcons(root = document) {

@@ -94,36 +94,68 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ───── Hero Floor Spotlight ─────
+  // ───── Page Floor Spotlight ─────
   const floor = document.getElementById('hero-floor');
   const floorSpot = document.getElementById('hero-floor-spot');
   const floorLit = document.getElementById('hero-floor-lit');
-  const heroSection = floor?.parentElement;
+  const floorHost = floor?.parentElement;
 
-  if (floor && floorSpot && floorLit && heroSection) {
+  if (floor && floorSpot && floorLit && floorHost) {
     const SPOT = 340;
-    new ResizeObserver(([entry]) => {
-      floorLit.style.width = `${entry.contentRect.width}px`;
-      floorLit.style.height = `${entry.contentRect.height}px`;
-    }).observe(heroSection);
-
+    const TILE_W = 84;
+    const TILE_H = 48;
     let frame = 0;
-    heroSection.addEventListener('pointermove', (e) => {
+    let active = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    const renderSpot = () => {
+      frame = 0;
+      if (!active) return;
+      const box = floorHost.getBoundingClientRect();
+      if (lastX < box.left || lastX > box.right || lastY < box.top || lastY > box.bottom) {
+        floor.dataset.spot = 'off';
+        return;
+      }
+      const x = lastX - box.left - SPOT / 2;
+      const y = lastY - box.top - SPOT / 2;
+      const ox = ((x % TILE_W) + TILE_W) % TILE_W;
+      const oy = ((y % TILE_H) + TILE_H) % TILE_H;
+      floorSpot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      floorLit.style.transform = `translate3d(${-ox}px, ${-oy}px, 0)`;
+      floor.dataset.spot = 'on';
+    };
+
+    const scheduleSpot = () => {
+      if (!frame) {
+        frame = requestAnimationFrame(renderSpot);
+      }
+    };
+
+    floorHost.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const box = heroSection.getBoundingClientRect();
-        const x = e.clientX - box.left - SPOT / 2;
-        const y = e.clientY - box.top - SPOT / 2;
-        floorSpot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        floorLit.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
-        floor.dataset.spot = 'on';
-      });
+      lastX = e.clientX;
+      lastY = e.clientY;
+      active = true;
+      scheduleSpot();
     });
-    heroSection.addEventListener('pointerleave', () => {
-      cancelAnimationFrame(frame);
+
+    floorHost.addEventListener('pointerleave', () => {
+      active = false;
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
       floor.dataset.spot = 'off';
     });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (active) scheduleSpot();
+      },
+      { passive: true },
+    );
   }
 
   // ───── Interactive Isometric Core (Pointer-Aware Desktop Hover + Touch Tap) ─────
@@ -182,10 +214,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const box = coreVisual.getBoundingClientRect();
       const nx = ((e.clientX - box.left) / box.width - 0.5) * 2;
       const ny = ((e.clientY - box.top) / box.height - 0.5) * 2;
-      coreTilt.style.transform = `rotateX(${(-ny * 3.5).toFixed(2)}deg) rotateY(${(nx * 3.5).toFixed(2)}deg)`;
+      coreTilt.style.transform = `translate3d(${(nx * 6).toFixed(1)}px, ${(ny * 6).toFixed(1)}px, 0)`;
     });
     coreVisual.addEventListener('pointerleave', (e) => {
-      if (coreTilt) coreTilt.style.transform = 'rotateX(0deg) rotateY(0deg)';
+      if (coreTilt) coreTilt.style.transform = 'translate3d(0px, 0px, 0)';
       if (e.pointerType === 'mouse' && hoverCapable.matches && !pinnedOpen) {
         setCoreOpen(false);
       }
@@ -606,6 +638,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  const normalizeMobileValue = (raw) => {
+    let digits = String(raw || '').replace(/[\s\-()]/g, '');
+    if (digits.startsWith('+91') && digits.length === 13) digits = digits.slice(3);
+    else if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+    else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+    return digits;
+  };
+
   // ───── Dedicated Enrollment Page Form ─────
   const enrollPageForm = document.getElementById('enroll-page-form');
   if (enrollPageForm) {
@@ -629,14 +669,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const formErrorEl = document.getElementById('enroll-form-error');
     const formCardEl = document.getElementById('enroll-form-card');
     const successPanelEl = document.getElementById('enroll-success-panel');
-
-    const normalizeMobileValue = (raw) => {
-      let digits = String(raw || '').replace(/[\s\-()]/g, '');
-      if (digits.startsWith('+91') && digits.length === 13) digits = digits.slice(3);
-      else if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
-      else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
-      return digits;
-    };
 
     const syncSummaryCard = () => {
       if (!courseInput) return;
@@ -1147,6 +1179,119 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } finally {
         if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // ───── Home Page Contact Inquiry Form ─────
+  const contactForm = document.getElementById('contact-inquiry-form');
+  if (contactForm) {
+    const nameInput = document.getElementById('contact-full-name');
+    const mobileInput = document.getElementById('contact-mobile');
+    const emailInput = document.getElementById('contact-email');
+    const courseSelect = document.getElementById('contact-course-id');
+    const messageInput = document.getElementById('contact-message');
+    const submitBtn = document.getElementById('contact-submit-btn');
+    const submitLabel = document.getElementById('contact-submit-label');
+    const statusBox = document.getElementById('contact-form-status');
+    const successBox = document.getElementById('contact-success-box');
+    const successRef = document.getElementById('contact-success-ref');
+    const resetBtn = document.getElementById('contact-reset-btn');
+
+    const makeIdemKey = () => {
+      if (window.crypto?.getRandomValues) {
+        const bytes = new Uint8Array(12);
+        window.crypto.getRandomValues(bytes);
+        return `cnt_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+      }
+      return `cnt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    };
+
+    let idemKey = makeIdemKey();
+    let submittingContact = false;
+
+    const showContactStatus = (msg, isError = true) => {
+      if (!statusBox) return;
+      statusBox.textContent = msg;
+      statusBox.classList.toggle('hidden', !msg);
+      statusBox.classList.toggle('text-[#b45309]', isError);
+      statusBox.classList.toggle('text-[#1C5973]', !isError);
+    };
+
+    [nameInput, mobileInput, emailInput, courseSelect, messageInput].forEach((el) => {
+      el?.addEventListener('input', () => showContactStatus(''));
+      el?.addEventListener('change', () => showContactStatus(''));
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      idemKey = makeIdemKey();
+      contactForm.reset();
+      showContactStatus('');
+      successBox?.classList.add('hidden');
+      contactForm.classList.remove('hidden');
+      nameInput?.focus();
+    });
+
+    contactForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submittingContact) return;
+      showContactStatus('');
+
+      const fullName = String(nameInput?.value || '').trim();
+      const normMobile = normalizeMobileValue(mobileInput?.value || '');
+      const email = String(emailInput?.value || '').trim();
+      const courseId = Number(courseSelect?.value || 0);
+      const address = String(messageInput?.value || '').trim();
+
+      if (fullName.length < 2) {
+        showContactStatus('Please enter your full name (at least 2 characters).');
+        nameInput?.focus();
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(normMobile)) {
+        showContactStatus('Enter a valid 10-digit Indian mobile number starting with 6–9.');
+        mobileInput?.focus();
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showContactStatus('Please enter a valid email address.');
+        emailInput?.focus();
+        return;
+      }
+      if (!courseId || courseId <= 0) {
+        showContactStatus('Please select a course or batch you are inquiring about.');
+        courseSelect?.focus();
+        return;
+      }
+
+      submittingContact = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) submitLabel.textContent = 'Sending...';
+
+      try {
+        const { ok, body } = await apiPost('student_inquiry', {
+          full_name: fullName,
+          email,
+          mobile: normMobile,
+          address,
+          idempotency_key: idemKey,
+          course_ids: [courseId],
+        });
+
+        if (!ok || !body?.success || !body?.data?.application_no) {
+          showContactStatus(body?.message || 'Unable to submit your inquiry right now. Please try again.');
+          return;
+        }
+
+        if (successRef) successRef.textContent = String(body.data.application_no);
+        contactForm.classList.add('hidden');
+        successBox?.classList.remove('hidden');
+      } catch {
+        showContactStatus('Network error while sending your inquiry. Please try again.');
+      } finally {
+        submittingContact = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = 'Send Inquiry';
       }
     });
   }
