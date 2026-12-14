@@ -12,6 +12,7 @@ $homeBase     = $isHomePage ? '' : appUrl('');
 $topHref      = $isHomePage ? '#top' : appUrl('');
 $coursesHref  = $homeBase . '#courses';
 $certHref     = $homeBase . '#certificate';
+$contactHref  = $homeBase . '#contact';
 $verifyHref   = appUrl('verify-certificate.php');
 $loginHref    = appUrl('student-login.php');
 $headerSite   = (string)($publicShell['siteName'] ?? 'ACESD');
@@ -56,6 +57,12 @@ $isEnrollActive  = $activePage === 'enroll';
               <?= $isVerifyActive ? 'aria-current="page"' : '' ?>
               class="inline-flex items-center py-2 text-[15.5px] transition-colors duration-200 <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'font-medium text-[#171717] hover:text-[#1C5973]' ?>"
             >Verify Certificate</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($contactHref) ?>"
+              class="inline-flex items-center py-2 text-[15.5px] font-medium text-[#171717] transition-colors duration-200 hover:text-[#1C5973]"
+            >Contact</a>
           </li>
         </ul>
 
@@ -113,6 +120,12 @@ $isEnrollActive  = $activePage === 'enroll';
               <?= $isVerifyActive ? 'aria-current="page"' : '' ?>
               class="mobile-nav-link flex h-12 items-center text-[16px] <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
             >Verify Certificate</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($contactHref) ?>"
+              class="mobile-nav-link flex h-12 items-center text-[16px] text-[#171717]"
+            >Contact</a>
           </li>
           <li>
             <a

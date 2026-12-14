@@ -12,6 +12,7 @@ $topHref       = $isHomePage ? '#top' : appUrl('');
 $coursesHref   = $homeBase . '#courses';
 $certHref      = $homeBase . '#certificate';
 $howHref       = $homeBase . '#how-it-works';
+$contactHref   = $homeBase . '#contact';
 $verifyHref    = appUrl('verify-certificate.php');
 $loginHref     = appUrl('student-login.php');
 $footerSite    = (string)($publicShell['siteName'] ?? 'ACESD');
@@ -185,7 +186,7 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
         <a href="<?= e($topHref) ?>" aria-label="Website" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="globe" class="size-4"></i></a>
         <a href="<?= e($coursesHref) ?>" aria-label="CSE Courses" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="code-2" class="size-4"></i></a>
         <a href="<?= e($certHref) ?>" aria-label="Certification" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="graduation-cap" class="size-4"></i></a>
-        <a href="#df-email" aria-label="Contact" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="mail" class="size-4"></i></a>
+        <a href="<?= e($contactHref) ?>" aria-label="Contact" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="mail" class="size-4"></i></a>
         <span class="mx-2 h-4 w-px bg-border" aria-hidden="true"></span>
         <button type="button" id="back-to-top-btn" class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1 transition-colors hover:text-foreground">
           Back to top
