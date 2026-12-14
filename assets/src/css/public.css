@@ -100,8 +100,8 @@ body {
 }
 
 .n3-h1 {
-  font-size: clamp(2.4rem, 1.05rem + 3.4vw, 4.15rem);
-  line-height: 1.06;
+  font-size: clamp(2.1rem, 1rem + 2.5vw, 3.55rem);
+  line-height: 1.05;
   letter-spacing: -0.035em;
 }
 
@@ -157,7 +157,7 @@ body {
   will-change: transform;
 }
 
-[data-spot='on'] > .n3-floor-spot {
+[data-spot='on']>.n3-floor-spot {
   opacity: 0.72;
 }
 
@@ -246,6 +246,7 @@ body {
   from {
     transform: translateY(0);
   }
+
   to {
     transform: translateY(calc(var(--n3-float, 6) * -1px));
   }
@@ -263,6 +264,7 @@ body {
   from {
     opacity: 0.78;
   }
+
   to {
     opacity: 1;
   }
@@ -292,16 +294,31 @@ body {
     0 14px 34px -18px rgb(90 78 62 / 0.25);
 }
 
-@media (hover: none), (pointer: coarse) {
+/* Orbit cards are revealed together with the exploded stack (desktop + mobile) */
+#core-visual[data-open='false'] #stage-cards .n3-stage-card {
+  pointer-events: none;
+}
+
+/* Enlarge the isometric model on phones so it carries the same presence as desktop */
+@media (max-width: 639px) {
+  #core-tilt-inner {
+    scale: 1.1;
+  }
+}
+
+@media (hover: none),
+(pointer: coarse) {
   #stage-cards {
     padding-inline: 0.75rem;
   }
+
   .n3-flip:hover .n3-flip-box {
     transform: translateZ(calc(var(--d) * -1)) rotateX(0deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .n3-float,
   .n3-seam-pulse,
   .n3-rise,
@@ -349,10 +366,12 @@ body {
   .df-dots {
     animation: df-drift 40s linear infinite;
   }
+
   @supports (animation-timeline: view()) {
     .df-band {
       view-timeline: --df-band;
     }
+
     .df-mark {
       animation: df-rise linear both;
       animation-timeline: --df-band;
@@ -394,4 +413,37 @@ body {
 
 [aria-expanded='true'] .n3-accordion-chevron {
   transform: rotate(180deg);
+}
+
+/* Blueprint Flowchart Canvas */
+.acesd-blueprint-canvas {
+  background-color: #f8f7f3;
+  background-image:
+    radial-gradient(rgba(28, 89, 115, 0.13) 1px, transparent 1px),
+    linear-gradient(to right, rgba(28, 89, 115, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(28, 89, 115, 0.035) 1px, transparent 1px);
+  background-size: 20px 20px, 80px 80px, 80px 80px;
+}
+
+.acesd-roadmap-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(28, 89, 115, 0.35) rgba(217, 214, 208, 0.45);
+}
+
+.acesd-roadmap-scroll::-webkit-scrollbar {
+  height: 7px;
+}
+
+.acesd-roadmap-scroll::-webkit-scrollbar-track {
+  background: rgba(217, 214, 208, 0.45);
+  border-radius: 9999px;
+}
+
+.acesd-roadmap-scroll::-webkit-scrollbar-thumb {
+  background: rgba(28, 89, 115, 0.38);
+  border-radius: 9999px;
+}
+
+.acesd-roadmap-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(28, 89, 115, 0.62);
 }

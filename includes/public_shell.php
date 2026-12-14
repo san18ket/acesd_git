@@ -12,7 +12,7 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
 function getPublicShellState(?int $enrollCourseId = null): array
 {
     if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'");
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.google.com https://maps.google.com; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'");
     }
 
     $company  = function_exists('getCompanyDetails') ? getCompanyDetails() : [];

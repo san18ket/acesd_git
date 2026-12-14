@@ -2,6 +2,12 @@
 
 All notable production-readiness, security, database, API, and functional fixes applied to ACESD.
 
+## [Unreleased]
+- **Hero Buttons (`index.php`):** Removed the `Explore CSE Courses` and `View Sample Certificate` buttons from the homepage hero section.
+- **Mobile Hero Model (`index.php`, `assets/src/css/public.css`, `assets/src/js/public.js`):** Unified the isometric hero model across viewports — the floating 5-step orbit cards now render on mobile/tablet exactly like desktop (revealed when the stack is tapped/hovered, enlarged model and edge-anchored readable cards on phones), replacing the separate always-visible stacked mobile card grid. Tapping a floating card highlights its stage and pins the exploded stack open.
+- **Institutional Governance Section (`index.php`):** Redesigned `Academic Heritage & Institutional Governance` into a compact professional masthead with a single divided pillar strip, tighter Academic Directorate/Standards panels, and a dark key-facts assurance strip (registration, Trust Act, MCA, headquarters, QR registry + Verify Certificate action) — all existing copy retained in ~25–28% less vertical space with no horizontal overflow.
+- **Contact & Admissions Desk Section (`index.php`):** Redesigned `Contact & Admissions Desk` with the same compact system — slim masthead, denser 2-column head-office details, centres as a compact 2-column card grid, tighter inquiry form spacing, and a reduced-height jurisdiction map — retaining all contact data, centre/branch logic, map embed, and inquiry-form IDs/behaviour in ~16–20% less vertical space.
+- **Admin Courses List (`admin/courses/index.php`, `functions/courses.php`):** Redesigned into a compact professional panel — slim header with overall total/active/hidden stats and Categories shortcut, search/filter merged into the table toolbar with a `Showing X–Y of Z` range, and dense 49px rows now showing thumbnail, title, code, category, duration, last-updated, payable fee with strike/discount %, enrolled count, display order, status toggle, and view/roadmap/edit/archive actions. `listCoursesAdmin()` now also returns category name, enrolled-students count, and overall status stats. Content height reduced ~31% (desktop) / ~39% (laptop) with no horizontal overflow.
 ## [2.8.0] - 2026-12-14 — Legacy `abcoedtech_acesd` & ACETECH Compatibility (`v7`, 28 Tables)
 
 ### Database Compatibility & Non-Destructive Migrations

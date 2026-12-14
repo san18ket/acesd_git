@@ -138,10 +138,10 @@ foreach ($activeCourses as $course) {
 
   <section id="top" aria-labelledby="n3-title" class="n3-hero relative isolate overflow-x-clip">
 
-    <div class="n3-frame mx-auto grid max-w-360 items-center gap-6 pt-4 pb-12 lg:min-h-[inherit] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-8 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] xl:gap-20">
-      <!-- Hero Copy -->
+    <div class="n3-frame mx-auto grid max-w-360 items-center gap-5 pt-3 pb-8 lg:min-h-[inherit] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-10 lg:py-4 xl:gap-16 xl:py-5">
+      <!-- Hero Copy + Fast-Track Verification (Left) -->
       <div class="flex flex-col justify-center">
-        <p class="n3-rise flex items-center gap-3 text-[12px] font-medium tracking-[0.18em] text-[#74716c] uppercase" style="animation-delay: 0.1s;">
+        <p class="n3-rise flex items-center gap-2.5 text-[11.5px] font-medium tracking-[0.18em] text-[#74716c] uppercase" style="animation-delay: 0.1s;">
           <span aria-hidden="true" class="n3-dot size-2 rounded-full bg-[#1C5973]"></span>
           <?= e($heroBadge !== '' ? $heroBadge : 'Reg. No. E-3864 · MCA Govt. of India') ?>
         </p>
@@ -151,77 +151,98 @@ foreach ($activeCourses as $course) {
           $heroLast  = count($heroWords) > 1 ? array_pop($heroWords) : '';
           $heroLead  = implode(' ', $heroWords);
         ?>
-        <h1 id="n3-title" class="n3-rise n3-h1 mt-6 font-normal text-[#171717]" style="animation-delay: 0.18s;">
+        <h1 id="n3-title" class="n3-rise n3-h1 mt-3.5 font-normal text-[#171717]" style="animation-delay: 0.18s;">
           <?= e($heroLead) ?><?php if ($heroLast !== ''): ?> <span class="text-[#ff7a2f]"><?= e($heroLast) ?></span><?php endif; ?>
         </h1>
         <?php else: ?>
-        <h1 id="n3-title" class="n3-rise n3-h1 mt-6 font-normal text-[#171717]" style="animation-delay: 0.18s;">
+        <h1 id="n3-title" class="n3-rise n3-h1 mt-3.5 font-normal text-[#171717]" style="animation-delay: 0.18s;">
           <span class="block">Master CSE skills,</span>
           <span class="block">crack exams &amp; earn</span>
           <span class="block">accredited <span class="text-[#ff7a2f]">Certificates.</span></span>
         </h1>
         <?php endif; ?>
 
-        <p class="n3-rise mt-6 max-w-[32rem] text-[17px] leading-[1.6] text-[#74716c] lg:text-[18.5px]" style="animation-delay: 0.3s;">
-          <?= e($heroDesc !== '' ? $heroDesc : 'Online tuition classes for B.Tech, BCA, MCA & Diploma students — live coding batches, recorded lectures, practical projects, and an official ACESD Diploma/Certificate.') ?>
+        <?php if ($heroDesc !== ''): ?>
+        <p class="n3-rise mt-3.5 max-w-[32rem] text-[15px] leading-[1.55] text-[#74716c] lg:text-[16.5px]" style="animation-delay: 0.3s;">
+          <?= e($heroDesc) ?>
         </p>
+        <?php endif; ?>
 
-        <div class="n3-rise mt-8 flex flex-wrap items-center gap-3" style="animation-delay: 0.4s;">
-          <a href="#courses" class="n3-flip inline-flex h-13 items-center rounded-full bg-[#1C5973] px-7 text-[16px] font-medium text-white shadow-sm sm:h-14">
-            <span class="n3-flip-box">
-              <span class="n3-flip-face gap-2.5">Explore CSE Courses <i data-lucide="arrow-right" class="size-4"></i></span>
-              <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2.5">Explore CSE Courses <i data-lucide="arrow-right" class="size-4"></i></span>
-            </span>
-          </a>
-          <a href="#certificate" class="n3-flip inline-flex h-13 items-center rounded-full border border-[#d9d6d0] bg-white/70 px-6 text-[16px] text-[#171717] sm:h-14">
-            <span class="n3-flip-box">
-              <span class="n3-flip-face gap-3">
-                <span class="grid size-5 place-items-center rounded-full border border-[#171717]">
-                  <i data-lucide="play" class="size-2.5 fill-current"></i>
-                </span>
-                View Sample Certificate
-              </span>
-              <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-3">
-                <span class="grid size-5 place-items-center rounded-full border border-[#171717]">
-                  <i data-lucide="play" class="size-2.5 fill-current"></i>
-                </span>
-                View Sample Certificate
-              </span>
-            </span>
-          </a>
-        </div>
+        <!-- Fast-Track Credential Verification -->
+        <aside aria-labelledby="hero-verify-heading" class="n3-rise mt-5 max-w-[33rem]" style="animation-delay: 0.48s;">
+          <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-3.5 shadow-[0_12px_28px_-18px_rgba(23,23,23,0.18)] backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="hero-verify-heading" class="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.07em] text-[#171717] uppercase">
+                <i data-lucide="shield-check" class="size-3.5 text-[#1C5973]"></i>
+                Fast-Track Credential Verification
+              </h2>
+              <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="text-[11px] font-semibold text-[#1C5973] transition-colors hover:text-[#ff7a2f]">
+                Full Verifier &rarr;
+              </a>
+            </div>
 
-        <dl class="n3-rise mt-10 grid grid-cols-3 sm:flex sm:items-stretch lg:mt-16" style="animation-delay: 0.58s;">
-          <div class="flex flex-col items-start gap-2 pr-3 sm:flex-row sm:items-center sm:gap-3 sm:pr-8">
-            <i data-lucide="users" class="size-8 shrink-0 text-[#1C5973]"></i>
+            <form id="hero-verify-form" method="GET" action="<?= e(appUrl('verify-certificate.php')) ?>" novalidate class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label for="hero-verify-input" class="sr-only">Certificate ID, Student ID, Enrollment No., or Registration No.</label>
+              <div class="relative flex-1">
+                <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[#74716c]"></i>
+                <input
+                  id="hero-verify-input"
+                  name="query"
+                  type="text"
+                  placeholder="Certificate ID, Student ID or Enrollment No."
+                  autocomplete="off"
+                  required
+                  class="h-9.5 w-full rounded-full border border-[#d9d6d0] bg-[#f8f7f3]/80 pr-3.5 pl-9 text-xs text-[#171717] placeholder:text-[#74716c]/80 transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                id="hero-verify-submit"
+                class="n3-flip inline-flex h-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-4.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span class="n3-flip-box">
+                  <span class="n3-flip-face gap-1.5"><span id="hero-verify-submit-label">Verify Credential</span> <i data-lucide="arrow-right" class="size-3.5"></i></span>
+                  <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-1.5">Verify Credential <i data-lucide="arrow-right" class="size-3.5"></i></span>
+                </span>
+              </button>
+            </form>
+
+            <!-- Inline Verification Output -->
+            <div id="hero-verify-result" aria-live="polite" class="mt-2 hidden"></div>
+          </div>
+        </aside>
+
+        <dl class="n3-rise mt-5 grid grid-cols-3 sm:flex sm:items-stretch lg:mt-6" style="animation-delay: 0.58s;">
+          <div class="flex flex-col items-start gap-1.5 pr-3 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6">
+            <i data-lucide="users" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
             <div>
-              <dd class="text-[14px] leading-5 font-semibold text-[#171717] sm:whitespace-nowrap"><?= (int)$heroStats['published_courses'] ?></dd>
-              <dt class="text-[13px] leading-5 text-[#74716c] sm:whitespace-nowrap">Published <?= (int)$heroStats['published_courses'] === 1 ? 'Course' : 'Courses' ?></dt>
+              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap"><?= (int)$heroStats['published_courses'] ?></dd>
+              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">Published <?= (int)$heroStats['published_courses'] === 1 ? 'Course' : 'Courses' ?></dt>
             </div>
           </div>
-          <div class="flex flex-col items-start gap-2 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-3 sm:pr-8 sm:pl-8">
-            <i data-lucide="star" class="size-8 shrink-0 text-[#1C5973]"></i>
+          <div class="flex flex-col items-start gap-1.5 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6 sm:pl-6">
+            <i data-lucide="star" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
             <div>
-              <dd class="text-[14px] leading-5 font-semibold text-[#171717] sm:whitespace-nowrap"><?= number_format((int)$heroStats['valid_certificates']) ?></dd>
-              <dt class="text-[13px] leading-5 text-[#74716c] sm:whitespace-nowrap">Verified <?= (int)$heroStats['valid_certificates'] === 1 ? 'Certificate' : 'Certificates' ?></dt>
+              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap"><?= number_format((int)$heroStats['valid_certificates']) ?></dd>
+              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">Verified <?= (int)$heroStats['valid_certificates'] === 1 ? 'Certificate' : 'Certificates' ?></dt>
             </div>
           </div>
-          <div class="flex flex-col items-start gap-2 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-3 sm:pr-8 sm:pl-8">
-            <i data-lucide="shield-check" class="size-8 shrink-0 text-[#1C5973]"></i>
+          <div class="flex flex-col items-start gap-1.5 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6 sm:pl-6">
+            <i data-lucide="shield-check" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
             <div>
-              <dd class="text-[14px] leading-5 font-semibold text-[#171717] sm:whitespace-nowrap">Reg. E-3864</dd>
-              <dt class="text-[13px] leading-5 text-[#74716c] sm:whitespace-nowrap">ACESD Certified</dt>
+              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap">Reg. E-3864</dd>
+              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">ACESD Certified</dt>
             </div>
           </div>
         </dl>
       </div>
 
-      <!-- Interactive Isometric Core Visual -->
-      <div class="min-w-0">
+      <!-- Interactive Isometric Core Visual (Right, Vertically Centered Only Model) -->
+      <div class="min-w-0 lg:flex lg:items-center lg:justify-center">
         <div
           id="core-visual"
           data-open="false"
-          class="n3-enter @container relative mx-auto my-0 aspect-square w-full max-w-[440px] md:max-w-[540px] lg:mx-0 lg:w-[104%] lg:max-w-none"
+          class="n3-enter @container relative mx-auto my-0 aspect-square w-full max-w-[440px] sm:max-w-[500px] lg:max-w-[min(560px,calc(100dvh-var(--n3-nav-space)-2.5rem))]"
         >
           <div class="absolute inset-0">
             <div aria-hidden="true" class="n3-halo pointer-events-none absolute inset-[6%]"></div>
@@ -362,10 +383,10 @@ foreach ($activeCourses as $course) {
               </div>
             </div>
 
-            <!-- Floating Stage Cards (lg+ Desktop Orbit) -->
-            <ul id="stage-cards" aria-label="How ACESD CSE tuition works" class="pointer-events-none absolute inset-0 m-0 hidden list-none p-0 text-[clamp(10px,1.7cqw,14px)] opacity-0 transition-opacity duration-400 lg:block">
-              <li style="top: 61.45%; left: 71%; width: 29%;" class="absolute -translate-y-1/2">
-                <div class="n3-stage-card pointer-events-auto px-[0.9em] py-[0.8em]">
+            <!-- Floating Stage Cards (Desktop + Mobile Orbit, Revealed On Hover/Tap) -->
+            <ul id="stage-cards" aria-label="How ACESD CSE tuition works" class="pointer-events-none absolute inset-0 m-0 block list-none p-0 text-[clamp(11px,3.2cqw,12.5px)] opacity-0 transition-opacity duration-400 sm:text-[clamp(10px,1.7cqw,14px)]">
+              <li class="absolute top-[79%] right-0 w-[47%] -translate-y-1/2 sm:top-[61.45%] sm:right-auto sm:left-[71%] sm:w-[29%]">
+                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="0">
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">01</span>
                     <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">CSE Core Foundation</p>
@@ -373,8 +394,8 @@ foreach ($activeCourses as $course) {
                   <p class="mt-1 text-[0.86em] text-[#74716c]">C / C++ · Data Structures · OOP &amp; DBMS</p>
                 </div>
               </li>
-              <li style="top: 52.05%; left: -2%; width: 31%;" class="absolute -translate-y-1/2">
-                <div class="n3-stage-card pointer-events-auto px-[0.9em] py-[0.8em]">
+              <li class="absolute top-[62%] left-0 w-[47%] -translate-y-1/2 sm:top-[52.05%] sm:left-[-2%] sm:w-[31%]">
+                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="1">
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">02</span>
                     <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Live &amp; Recorded Tuition</p>
@@ -382,8 +403,8 @@ foreach ($activeCourses as $course) {
                   <p class="mt-1 text-[0.86em] text-[#74716c]">Daily Doubt Labs · Notes · University Prep</p>
                 </div>
               </li>
-              <li style="top: 42.00%; left: 71%; width: 29%;" class="absolute -translate-y-1/2">
-                <div class="n3-stage-card pointer-events-auto px-[0.9em] py-[0.8em]">
+              <li class="absolute top-[45%] right-0 w-[47%] -translate-y-1/2 sm:top-[42%] sm:right-auto sm:left-[71%] sm:w-[29%]">
+                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="2">
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">03</span>
                     <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Practical Coding Lab</p>
@@ -392,8 +413,8 @@ foreach ($activeCourses as $course) {
                   <p class="mt-1 text-[0.86em] text-[#74716c]">DSA Sheets · Full-Stack Apps · AI Workflows</p>
                 </div>
               </li>
-              <li style="top: 32.75%; left: -2%; width: 31%;" class="absolute -translate-y-1/2">
-                <div class="n3-stage-card pointer-events-auto px-[0.9em] py-[0.8em]">
+              <li class="absolute top-[29%] left-0 w-[47%] -translate-y-1/2 sm:top-[32.75%] sm:left-[-2%] sm:w-[31%]">
+                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="3">
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">04</span>
                     <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Exams &amp; Evaluation</p>
@@ -401,8 +422,8 @@ foreach ($activeCourses as $course) {
                   <p class="mt-1 text-[0.86em] text-[#74716c]">Proctored Tests · Capstone Viva · A+/A Grades</p>
                 </div>
               </li>
-              <li style="top: 23.35%; left: 71%; width: 29%;" class="absolute -translate-y-1/2">
-                <div class="n3-stage-card pointer-events-auto px-[0.9em] py-[0.8em]">
+              <li class="absolute top-[13%] right-0 w-[47%] -translate-y-1/2 sm:top-[23.35%] sm:right-auto sm:left-[71%] sm:w-[29%]">
+                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="4">
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">05</span>
                     <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">ACESD Certificate</p>
@@ -413,7 +434,7 @@ foreach ($activeCourses as $course) {
             </ul>
           </div>
 
-          <p id="core-hint" aria-hidden="true" class="pointer-events-none absolute top-[86%] left-1/2 m-0 flex max-w-[92%] -translate-x-1/2 items-center justify-center gap-1.5 text-center text-[12px] leading-snug text-[#74716c] transition-opacity duration-300 sm:top-[84%] sm:text-[12.5px] sm:whitespace-nowrap">
+          <p id="core-hint" aria-hidden="true" class="pointer-events-none absolute top-[91%] left-1/2 m-0 flex max-w-[92%] -translate-x-1/2 items-center justify-center gap-1.5 text-center text-[12px] leading-snug text-[#74716c] transition-opacity duration-300 sm:top-[84%] sm:text-[12.5px] sm:whitespace-nowrap">
             <i data-lucide="mouse-pointer-2" class="size-3.5 shrink-0 text-[#ff7a2f]"></i>
             <span id="core-hint-text">Hover or tap stack to explore ACESD 5-step CSE pathway</span>
           </p>
@@ -426,46 +447,6 @@ foreach ($activeCourses as $course) {
             class="absolute top-[24%] left-[16%] h-[54%] w-[68%] cursor-pointer rounded-[3rem] focus-visible:outline-2 focus-visible:outline-offset-4 lg:top-[30%] lg:left-[22%] lg:h-[44%] lg:w-[56%]"
           ></button>
         </div>
-
-        <!-- Mobile & Tablet Responsive Pathway Cards (< 1024px, Touch-First Visible Grid) -->
-        <ul id="mobile-stage-cards" aria-label="How ACESD CSE tuition works" class="m-0 mt-3 grid list-none grid-cols-1 gap-3 p-0 text-[13px] sm:grid-cols-2 lg:hidden">
-          <li class="n3-stage-card cursor-pointer px-[1.05em] py-[0.95em]" data-mobile-stage="0" role="button" tabindex="0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">01</span>
-              <p class="flex-1 font-semibold text-[#171717]">CSE Core Foundation</p>
-            </div>
-            <p class="mt-1 text-[#74716c]">C / C++ · Data Structures · OOP &amp; DBMS</p>
-          </li>
-          <li class="n3-stage-card cursor-pointer px-[1.05em] py-[0.95em]" data-mobile-stage="1" role="button" tabindex="0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">02</span>
-              <p class="flex-1 font-semibold text-[#171717]">Live &amp; Recorded Tuition</p>
-            </div>
-            <p class="mt-1 text-[#74716c]">Daily Doubt Labs · Notes · University Prep</p>
-          </li>
-          <li class="n3-stage-card cursor-pointer px-[1.05em] py-[0.95em]" data-mobile-stage="2" role="button" tabindex="0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">03</span>
-              <p class="flex-1 font-semibold text-[#171717]">Practical Coding Lab</p>
-              <span class="text-[0.7em] font-semibold tracking-[0.12em] text-[#ff7a2f] uppercase">Core Lab</span>
-            </div>
-            <p class="mt-1 text-[#74716c]">DSA Sheets · Full-Stack Apps · AI Workflows</p>
-          </li>
-          <li class="n3-stage-card cursor-pointer px-[1.05em] py-[0.95em]" data-mobile-stage="3" role="button" tabindex="0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">04</span>
-              <p class="flex-1 font-semibold text-[#171717]">Exams &amp; Evaluation</p>
-            </div>
-            <p class="mt-1 text-[#74716c]">Proctored Tests · Capstone Viva · A+/A Grades</p>
-          </li>
-          <li class="n3-stage-card cursor-pointer px-[1.05em] py-[0.95em] sm:col-span-2" data-mobile-stage="4" role="button" tabindex="0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">05</span>
-              <p class="flex-1 font-semibold text-[#171717]">ACESD Certificate</p>
-            </div>
-            <p class="mt-1 text-[#74716c]">Reg. E-3864 · Director Signed · Verified ID</p>
-          </li>
-        </ul>
       </div>
     </div>
   </section>
@@ -526,7 +507,7 @@ foreach ($activeCourses as $course) {
           type="button"
           id="carousel-prev"
           aria-label="Previous courses"
-          class="hidden size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40 lg:grid"
+          class="grid size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <i data-lucide="chevron-left" class="size-4"></i>
         </button>
@@ -534,7 +515,7 @@ foreach ($activeCourses as $course) {
           type="button"
           id="carousel-next"
           aria-label="Next courses"
-          class="hidden size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40 lg:grid"
+          class="grid size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <i data-lucide="chevron-right" class="size-4"></i>
         </button>
@@ -550,25 +531,25 @@ foreach ($activeCourses as $course) {
       </button>
     </div>
 
-    <!-- Mobile/Tablet Responsive Grid (<1024px) & Desktop Horizontal Carousel (>=1024px) -->
-    <div id="courses-carousel" class="mt-7 <?= $courseCount === 0 ? 'hidden' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:snap-x lg:snap-mandatory lg:overflow-x-auto lg:pb-3' ?> [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <!-- Responsive Horizontal Carousel (Mobile, Tablet & Desktop) -->
+    <div id="courses-carousel" class="mt-7 <?= $courseCount === 0 ? 'hidden' : 'flex gap-4 snap-x snap-mandatory overflow-x-auto pb-3' ?> [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <?php foreach ($courseViewItems as $item): ?>
         <article
           data-course-card
           data-category="<?= e($item['category_slug']) ?>"
           data-search="<?= e($item['search_blob']) ?>"
-          class="group flex w-full flex-col overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 backdrop-blur-xs shadow-[0_4px_16px_-12px_rgba(23,23,23,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1C5973]/45 hover:shadow-[0_14px_28px_-14px_rgba(28,89,115,0.22)] lg:w-[270px] lg:shrink-0 lg:snap-start"
+          class="group grid w-[82vw] max-w-[310px] shrink-0 snap-start grid-rows-2 overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 backdrop-blur-xs shadow-[0_4px_16px_-12px_rgba(23,23,23,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1C5973]/45 hover:shadow-[0_14px_28px_-14px_rgba(28,89,115,0.22)] sm:w-[290px] lg:w-[285px]"
         >
-          <div class="relative h-40 overflow-hidden bg-[#142630] sm:h-36 lg:h-32">
+          <div class="relative flex h-full min-h-[188px] items-center justify-center overflow-hidden bg-[#142630] p-2">
             <?php if ($item['thumb_url'] !== ''): ?>
               <img
                 src="<?= e($item['thumb_url']) ?>"
                 alt="<?= e($item['title']) ?>"
                 loading="lazy"
-                class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                class="size-full object-contain transition-transform duration-500 group-hover:scale-105"
               />
             <?php endif; ?>
-            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15"></div>
             <?php if ($item['course_code'] !== ''): ?>
               <span class="absolute top-2.5 left-2.5 rounded-full bg-white/92 px-2.5 py-0.5 text-[11px] font-semibold text-[#171717] backdrop-blur-xs">
                 <?= e($item['course_code']) ?>
@@ -582,56 +563,63 @@ foreach ($activeCourses as $course) {
             </div>
           </div>
 
-          <div class="flex flex-1 flex-col p-4">
-            <div class="flex items-center justify-between gap-2 text-[11px] font-medium text-[#74716c]">
-              <span class="truncate"><?= e($item['eligibility'] !== '' ? 'Eligibility: ' . $item['eligibility'] : 'Open Eligibility') ?></span>
-              <span class="inline-flex shrink-0 items-center gap-1">
-                <i data-lucide="clock" class="size-3 text-[#ff7a2f]"></i>
-                <?= e($item['duration'] !== '' ? $item['duration'] : 'Flexible') ?>
-              </span>
-            </div>
-
-            <h3 class="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-snug font-semibold text-[#171717]">
-              <?= e($item['title']) ?>
-            </h3>
-
-            <ul class="mt-2.5 space-y-1 text-xs text-[#4a4845]">
-              <?php foreach ($item['bullets'] as $bullet): ?>
-                <li class="flex items-start gap-1.5">
-                  <i data-lucide="check-circle-2" class="mt-0.5 size-3.5 shrink-0 text-[#1C5973]"></i>
-                  <span class="line-clamp-1"><?= e($bullet) ?></span>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-
-            <div class="mt-3 flex items-center justify-between border-t border-[#efede7] pt-2.5 text-[11px] text-[#74716c]">
-              <span class="inline-flex items-center gap-1">
-                <i data-lucide="users" class="size-3 text-[#1C5973]"></i>
-                <?= $item['enrolled'] ?> enrolled
-              </span>
-              <span class="truncate pl-2"><?= e($item['start_date'] !== '' ? $item['start_date'] : 'Active Course') ?></span>
-            </div>
-
-            <div class="mt-3 flex items-center justify-between gap-2">
-              <div class="leading-none">
-                <span class="text-lg font-semibold tracking-tight text-[#171717]"><?= e($item['pricing']['payable_formatted']) ?></span>
-                <?php if (!empty($item['pricing']['has_valid_discount']) && $item['pricing']['original_formatted'] !== ''): ?>
-                  <span class="ml-1.5 text-[11px] text-[#74716c] line-through"><?= e($item['pricing']['original_formatted']) ?></span>
-                <?php endif; ?>
+          <div class="flex h-full flex-col justify-between p-3.5">
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[11px] font-medium text-[#74716c]">
+                <span class="truncate"><?= e($item['eligibility'] !== '' ? 'Eligibility: ' . $item['eligibility'] : 'Open Eligibility') ?></span>
+                <span class="inline-flex shrink-0 items-center gap-1">
+                  <i data-lucide="clock" class="size-3 text-[#ff7a2f]"></i>
+                  <?= e($item['duration'] !== '' ? $item['duration'] : 'Flexible') ?>
+                </span>
               </div>
-              <div class="flex items-center gap-1.5">
-                <a
-                  href="<?= e(appUrl('syllabus.php?id=' . $item['id'])) ?>"
-                  class="inline-flex min-h-[38px] items-center justify-center rounded-full border border-[#d9d6d0] px-3.5 py-2 text-xs font-medium text-[#171717] transition-colors hover:border-[#171717] lg:min-h-0 lg:px-2.5 lg:py-1.5 lg:text-[11px]"
-                >
-                  Syllabus
-                </a>
-                <a
-                  href="<?= e(appUrl('enroll.php?id=' . $item['id'])) ?>"
-                  class="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#ff7a2f] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#e86920] lg:min-h-0 lg:px-3 lg:py-1.5 lg:text-[11px]"
-                >
-                  Enroll
-                </a>
+
+              <h3 class="mt-1 line-clamp-2 min-h-[2.4rem] text-sm leading-snug font-semibold text-[#171717]">
+                <?= e($item['title']) ?>
+              </h3>
+
+              <ul class="mt-1.5 space-y-1 text-xs text-[#4a4845]">
+                <?php foreach ($item['bullets'] as $bullet): ?>
+                  <li class="flex items-start gap-1.5">
+                    <i data-lucide="check-circle-2" class="mt-0.5 size-3.5 shrink-0 text-[#1C5973]"></i>
+                    <span class="line-clamp-1"><?= e($bullet) ?></span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+
+            <div>
+              <div class="mt-2 flex items-center justify-between border-t border-[#efede7] pt-2 text-[11px] text-[#74716c]">
+                <span class="inline-flex items-center gap-1">
+                  <i data-lucide="users" class="size-3 text-[#1C5973]"></i>
+                  <?= $item['enrolled'] ?> enrolled
+                </span>
+                <span class="truncate pl-2"><?= e($item['start_date'] !== '' ? $item['start_date'] : 'Active Course') ?></span>
+              </div>
+
+              <?php $showCardFees = !empty($item['pricing']['show_fees']); ?>
+              <div class="mt-2.5 flex items-center <?= $showCardFees ? 'justify-between' : 'justify-end' ?> gap-2">
+                <?php if ($showCardFees): ?>
+                <div class="leading-none">
+                  <span class="text-base font-semibold tracking-tight text-[#171717] sm:text-lg"><?= e($item['pricing']['payable_formatted']) ?></span>
+                  <?php if (!empty($item['pricing']['has_valid_discount']) && $item['pricing']['original_formatted'] !== ''): ?>
+                    <span class="ml-1 text-[11px] text-[#74716c] line-through"><?= e($item['pricing']['original_formatted']) ?></span>
+                  <?php endif; ?>
+                </div>
+                <?php endif; ?>
+                <div class="flex items-center gap-1.5 <?= $showCardFees ? '' : 'w-full [&>a]:flex-1' ?>">
+                  <a
+                    href="<?= e(appUrl('syllabus.php?id=' . $item['id'])) ?>"
+                    class="inline-flex min-h-[34px] items-center justify-center rounded-full border border-[#d9d6d0] px-3 py-1.5 text-[11px] font-medium text-[#171717] transition-colors hover:border-[#171717]"
+                  >
+                    Syllabus
+                  </a>
+                  <a
+                    href="<?= e(appUrl('enroll.php?id=' . $item['id'])) ?>"
+                    class="inline-flex min-h-[34px] items-center justify-center rounded-full bg-[#ff7a2f] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#e86920]"
+                  >
+                    Enroll
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -885,57 +873,245 @@ foreach ($activeCourses as $course) {
   </div>
 </section>
 
-<section id="contact" class="border-t border-[#d9d6d0] py-14 sm:py-20">
+<section id="governance" aria-labelledby="governance-title" class="border-t border-[#d9d6d0] py-8 sm:py-12">
   <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-    <div class="max-w-2xl">
-      <p class="inline-flex items-center gap-2 rounded-full border border-[#ff7a2f]/25 bg-[#ff7a2f]/10 px-3.5 py-1 text-xs font-semibold tracking-[0.12em] text-[#ff7a2f] uppercase">
-        <i data-lucide="phone" class="size-3.5"></i>
-        Contact &amp; Admissions Desk
+
+    <!-- Section Masthead: Title + Institutional Identity -->
+    <div class="flex flex-col gap-3 border-b border-[#d9d6d0] pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+      <div class="max-w-2xl">
+        <p class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#1C5973] uppercase">
+          <span aria-hidden="true" class="h-px w-7 bg-[#ff7a2f]"></span>
+          <i data-lucide="building-2" class="size-3.5"></i>
+          Academic Heritage &amp; Institutional Governance
+        </p>
+        <h2 id="governance-title" class="mt-2 text-2xl leading-tight font-medium tracking-[-0.02em] text-[#171717] sm:text-3xl">
+          Statutory trust governance &amp; rigorous engineering standards
+        </h2>
+      </div>
+      <p class="max-w-xl text-[13px] leading-relaxed text-[#74716c] sm:text-sm lg:border-l lg:border-[#d9d6d0] lg:pl-6">
+        Association for Computer Education and Skill Development (<span class="font-medium text-[#171717]">संगणक शिक्षा एवं कौशल विकास समिति</span>) is governed as a registered educational trust dedicated to structured, verifiable Computer Science &amp; Engineering education.
       </p>
-      <h2 class="mt-3 text-3xl font-medium tracking-[-0.03em] text-[#171717] sm:text-4xl">
-        Questions about CSE batches, syllabus, or centres?
-      </h2>
-      <p class="mt-2.5 text-sm leading-relaxed text-[#74716c] sm:text-base">
+    </div>
+
+    <!-- Institutional Pillars: Single Divided Strip -->
+    <div class="mt-4 grid divide-y divide-[#e9e6de] overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/90 shadow-xs backdrop-blur-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
+          <i data-lucide="shield-check" class="size-4.5"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 class="text-sm font-semibold text-[#171717]">Statutory Trust Mandate</h3>
+            <span class="hidden rounded-full bg-[#1C5973]/8 px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">Reg. No. E-3864</span>
+          </div>
+          <p class="mt-1 text-xs leading-snug text-[#74716c]">
+            Registered under the Indian Trust Act 1950 (Article 29) and incorporated under the Ministry of Corporate Affairs (MCA), Govt. of India.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
+          <i data-lucide="map-pin" class="size-4.5"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 class="text-sm font-semibold text-[#171717]">Centralised Heritage &amp; Reach</h3>
+            <span class="hidden rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#74716c] min-[480px]:inline-flex">Nagpur, MH</span>
+          </div>
+          <p class="mt-1 text-xs leading-snug text-[#74716c]">
+            Headquartered in Nagpur, Maharashtra, governing live nationwide online CSE tuition cohorts alongside authorised regional offices and centres.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
+          <i data-lucide="badge-check" class="size-4.5"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 class="text-sm font-semibold text-[#171717]">Accountable Credential Audit</h3>
+            <span class="hidden rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">Public Registry</span>
+          </div>
+          <p class="mt-1 text-xs leading-snug text-[#74716c]">
+            Every diploma and certificate binds a permanent Registration No., Enrollment No., Student ID, and QR-linked Certificate ID in our verification ledger.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Central Academic Directorate & Academic & Industry Standards -->
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <!-- Central Academic Directorate -->
+      <article class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#1C5973]/45 sm:p-5">
+        <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
+          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#1C5973] text-white shadow-xs">
+            <i data-lucide="book-open" class="size-4.5"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[10px] font-semibold tracking-[0.12em] text-[#1C5973] uppercase">Academic Governance</p>
+            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Central Academic Directorate</h3>
+          </div>
+          <span class="hidden shrink-0 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#1C5973] sm:inline-flex">
+            Directorate Oversight
+          </span>
+        </div>
+
+        <p class="mt-3 text-xs leading-relaxed text-[#74716c] sm:text-[13px]">
+          The Central Academic Directorate sets curriculum policy, mentor review protocols, examination scheduling, and official credential authentication across every <?= e($siteName) ?> batch.
+        </p>
+
+        <ul class="mt-3 grid gap-2 text-xs leading-snug text-[#4a4845] sm:text-[13px]">
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+            <span><strong class="font-semibold text-[#171717]">Curriculum &amp; Syllabus Board:</strong> Standardises structured module outlines, coding assignments, and downloadable official syllabuses per track.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+            <span><strong class="font-semibold text-[#171717]">Examination &amp; Evaluation Cell:</strong> Conducts proctored assessments, practical evaluations, and viva grading strictly on the <strong class="font-semibold text-[#171717]">A+ to C</strong> performance scale.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+            <span><strong class="font-semibold text-[#171717]">Signatory &amp; Issuance Control:</strong> Validates final student progress before issuing sealed transcripts endorsed by the Director of ACESD.</span>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Academic & Industry Standards -->
+      <article class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#ff7a2f]/45 sm:p-5">
+        <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
+          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ff7a2f] text-white shadow-xs">
+            <i data-lucide="code-2" class="size-4.5"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[10px] font-semibold tracking-[0.12em] text-[#c25418] uppercase">Benchmark &amp; Outcomes</p>
+            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Academic &amp; Industry Standards</h3>
+          </div>
+          <span class="hidden shrink-0 rounded-full border border-[#ff7a2f]/25 bg-[#ff7a2f]/10 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#c25418] sm:inline-flex">
+            Engineering Aligned
+          </span>
+        </div>
+
+        <p class="mt-3 text-xs leading-relaxed text-[#74716c] sm:text-[13px]">
+          Every course aligns university semester theory for B.Tech, BCA, MCA &amp; Diploma students with hands-on software engineering expectations.
+        </p>
+
+        <ul class="mt-3 grid gap-2 text-xs leading-snug text-[#4a4845] sm:text-[13px]">
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
+            <span><strong class="font-semibold text-[#171717]">Core CSE Depth:</strong> Balances Operating Systems, DBMS, Computer Networks, and OOP alongside Data Structures, Algorithms, Java, C++, and Python.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
+            <span><strong class="font-semibold text-[#171717]">Practical &amp; Capstone Rigour:</strong> Mandates supervised lab coding, code-quality checkpoints, and applied system builds instead of rote theory alone.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
+            <span><strong class="font-semibold text-[#171717]">Employer &amp; Academic Portability:</strong> Produces clean technical portfolios and publicly verifiable ACESD credentials accepted for internships and placements.</span>
+          </li>
+        </ul>
+      </article>
+    </div>
+
+    <!-- Key Institutional Facts: Single-Line Assurance Strip -->
+    <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-[#d9d6d0] bg-[#1C5973] px-4 py-3.5 text-white shadow-xs sm:px-5 lg:flex lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2">
+      <div class="flex items-start gap-2">
+        <i data-lucide="shield-check" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
+        <div class="min-w-0">
+          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Registration</dt>
+          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Reg. No. E-3864</dd>
+        </div>
+      </div>
+      <div class="flex items-start gap-2">
+        <i data-lucide="file-text" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
+        <div class="min-w-0">
+          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Legal Framework</dt>
+          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Indian Trust Act 1950 · Art. 29</dd>
+        </div>
+      </div>
+      <div class="flex items-start gap-2">
+        <i data-lucide="building-2" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
+        <div class="min-w-0">
+          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Incorporated</dt>
+          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">MCA, Govt. of India</dd>
+        </div>
+      </div>
+      <div class="flex items-start gap-2">
+        <i data-lucide="map-pin" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
+        <div class="min-w-0">
+          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Headquarters</dt>
+          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Nagpur, Maharashtra</dd>
+        </div>
+      </div>
+      <div class="flex items-start gap-2">
+        <i data-lucide="file-badge" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
+        <div class="min-w-0">
+          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Credentials</dt>
+          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">QR-Verified Registry</dd>
+        </div>
+      </div>
+      <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20 lg:col-span-1 lg:ml-auto lg:justify-start">
+        Verify Certificate <i data-lucide="arrow-right" class="size-3.5"></i>
+      </a>
+    </dl>
+  </div>
+</section>
+
+<section id="contact" aria-labelledby="contact-title" class="border-t border-[#d9d6d0] py-8 sm:py-12">
+  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
+
+    <!-- Section Masthead: Title + Admissions Summary -->
+    <div class="flex flex-col gap-3 border-b border-[#d9d6d0] pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+      <div class="max-w-2xl">
+        <p class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#c25418] uppercase">
+          <span aria-hidden="true" class="h-px w-7 bg-[#ff7a2f]"></span>
+          <i data-lucide="phone" class="size-3.5"></i>
+          Contact &amp; Admissions Desk
+        </p>
+        <h2 id="contact-title" class="mt-2 text-2xl leading-tight font-medium tracking-[-0.02em] text-[#171717] sm:text-3xl">
+          Questions about CSE batches, syllabus, or centres?
+        </h2>
+      </div>
+      <p class="max-w-xl text-[13px] leading-relaxed text-[#74716c] sm:text-sm lg:border-l lg:border-[#d9d6d0] lg:pl-6">
         Connect directly with the <?= e($siteName) ?> academic desk for batch timings, fee details, or authorised examination centre guidance.
       </p>
     </div>
 
-    <div class="mt-9 grid gap-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-8">
+    <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
       <!-- Left: Official Contact Details & Centres -->
-      <div class="space-y-4">
-        <div class="rounded-3xl border border-[#d9d6d0] bg-white/90 p-6 shadow-xs backdrop-blur-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff7a2f]/45 hover:shadow-[0_14px_28px_-14px_rgba(255,122,47,0.16)]">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#efede7] pb-4">
-            <div class="flex items-center gap-3">
-              <span class="grid size-10 place-items-center rounded-2xl bg-[#1C5973]/10 text-[#1C5973]">
-                <i data-lucide="building-2" class="size-5"></i>
-              </span>
-              <div>
-                <h3 class="text-base font-semibold text-[#171717]"><?= e($siteName) ?> Head Office</h3>
-                <p class="text-xs text-[#74716c]">Official Academic &amp; Examination Desk</p>
-              </div>
+      <div class="flex flex-col gap-4">
+        <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#ff7a2f]/45 sm:p-5">
+          <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973] sm:size-10">
+              <i data-lucide="building-2" class="size-4.5"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-base font-semibold text-[#171717]"><?= e($siteName) ?> Head Office</h3>
+              <p class="text-[11px] text-[#74716c]">Official Academic &amp; Examination Desk</p>
             </div>
-            <span class="rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#1C5973]">
+            <span class="hidden shrink-0 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">
               Reg. E-3864
             </span>
           </div>
 
-          <dl class="mt-4 space-y-3.5 text-sm">
-            <div class="flex items-start gap-3">
-              <i data-lucide="map-pin" class="mt-0.5 size-4 shrink-0 text-[#ff7a2f]"></i>
-              <div>
-                <dt class="text-xs font-medium text-[#74716c]">Address</dt>
-                <dd class="mt-0.5 text-[#171717]">
+          <dl class="mt-3 grid gap-2.5 text-[13px] sm:grid-cols-2">
+            <div class="flex items-start gap-2.5 sm:col-span-2">
+              <i data-lucide="map-pin" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
+              <div class="min-w-0">
+                <dt class="text-[11px] font-medium text-[#74716c]">Address</dt>
+                <dd class="mt-px leading-snug text-[#171717]">
                   <?= e($contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra · Registered under Indian Trust Act 1950 Art. 29 & MCA Govt. of India') ?>
                 </dd>
               </div>
             </div>
 
             <?php if ($contactMobile !== ''): ?>
-            <div class="flex items-start gap-3">
-              <i data-lucide="phone" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-              <div>
-                <dt class="text-xs font-medium text-[#74716c]">Phone / Helpline</dt>
-                <dd class="mt-0.5">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="phone" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+              <div class="min-w-0">
+                <dt class="text-[11px] font-medium text-[#74716c]">Phone / Helpline</dt>
+                <dd class="mt-px">
                   <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $contactMobile)) ?>" class="font-medium text-[#171717] transition-colors hover:text-[#1C5973]">
                     <?= e($contactMobile) ?>
                   </a>
@@ -945,12 +1121,12 @@ foreach ($activeCourses as $course) {
             <?php endif; ?>
 
             <?php if ($contactEmail !== ''): ?>
-            <div class="flex items-start gap-3">
-              <i data-lucide="mail" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-              <div>
-                <dt class="text-xs font-medium text-[#74716c]">Official Email</dt>
-                <dd class="mt-0.5">
-                  <a href="mailto:<?= e($contactEmail) ?>" class="font-medium text-[#171717] transition-colors hover:text-[#1C5973]">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="mail" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+              <div class="min-w-0">
+                <dt class="text-[11px] font-medium text-[#74716c]">Official Email</dt>
+                <dd class="mt-px">
+                  <a href="mailto:<?= e($contactEmail) ?>" class="font-medium break-all text-[#171717] transition-colors hover:text-[#1C5973]">
                     <?= e($contactEmail) ?>
                   </a>
                 </dd>
@@ -959,11 +1135,11 @@ foreach ($activeCourses as $course) {
             <?php endif; ?>
 
             <?php if (!empty($contactSites)): ?>
-            <div class="flex items-start gap-3">
-              <i data-lucide="globe" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-              <div>
-                <dt class="text-xs font-medium text-[#74716c]">Official Portal</dt>
-                <dd class="mt-0.5 flex flex-wrap gap-x-3 gap-y-1">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="globe" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
+              <div class="min-w-0">
+                <dt class="text-[11px] font-medium text-[#74716c]">Official Portal</dt>
+                <dd class="mt-px flex flex-wrap gap-x-3 gap-y-1">
                   <?php foreach ($contactSites as $siteUrl): ?>
                     <a href="<?= e($siteUrl) ?>" target="_blank" rel="noopener noreferrer" class="font-medium text-[#1C5973] underline-offset-2 hover:underline">
                       <?= e(preg_replace('#^https?://#i', '', $siteUrl)) ?>
@@ -974,37 +1150,37 @@ foreach ($activeCourses as $course) {
             </div>
             <?php endif; ?>
 
-            <div class="flex items-start gap-3">
-              <i data-lucide="clock" class="mt-0.5 size-4 shrink-0 text-[#ff7a2f]"></i>
-              <div>
-                <dt class="text-xs font-medium text-[#74716c]">Counselling Hours</dt>
-                <dd class="mt-0.5 text-[#171717]">Mon – Sat · 10:00 AM – 7:00 PM IST</dd>
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="clock" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
+              <div class="min-w-0">
+                <dt class="text-[11px] font-medium text-[#74716c]">Counselling Hours</dt>
+                <dd class="mt-px leading-snug text-[#171717]">Mon – Sat · 10:00 AM – 7:00 PM IST</dd>
               </div>
             </div>
           </dl>
         </div>
 
         <?php if (!empty($activeCentres)): ?>
-        <div class="rounded-3xl border border-[#d9d6d0] bg-white/90 p-5 shadow-xs backdrop-blur-xs">
-          <div class="mb-3 flex items-center justify-between gap-2">
+        <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs">
+          <div class="mb-2.5 flex items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-[#171717]">Official Offices &amp; Authorised Centres</h3>
-            <span class="text-[11px] font-medium text-[#74716c]"><?= count($activeCentres) ?> active</span>
+            <span class="shrink-0 rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#74716c]"><?= count($activeCentres) ?> active</span>
           </div>
-          <div class="space-y-2.5">
+          <div class="grid gap-2 sm:grid-cols-2">
             <?php foreach ($activeCentres as $ce):
               $isOffice = ($ce['centre_type'] ?? '') === 'enrollment_office';
             ?>
-            <div class="rounded-2xl border border-[#e5e2dc] bg-[#f8f7f3]/80 p-3.5 transition-colors hover:border-[#1C5973]/40 hover:bg-white">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="rounded-xl border border-[#e5e2dc] bg-[#f8f7f3]/80 p-3 transition-colors hover:border-[#1C5973]/40 hover:bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <p class="text-xs font-semibold text-[#171717]"><?= e((string)$ce['centre_name']) ?></p>
-                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold <?= $isOffice ? 'bg-[#1C5973]/10 text-[#1C5973]' : 'bg-[#ff7a2f]/12 text-[#c25418]' ?>">
+                <span class="rounded-full px-1.5 py-px text-[10px] font-semibold whitespace-nowrap <?= $isOffice ? 'bg-[#1C5973]/10 text-[#1C5973]' : 'bg-[#ff7a2f]/12 text-[#c25418]' ?>">
                   <?= $isOffice ? 'Enrollment Office' : 'Authorised Centre' ?>
                 </span>
               </div>
               <p class="mt-1 text-[11px] leading-snug text-[#74716c]">
                 <?= e((string)$ce['address_line']) ?>, <?= e((string)$ce['city']) ?>, <?= e((string)$ce['state']) ?> – <?= e((string)$ce['pincode']) ?>
               </p>
-              <div class="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
                 <?php if (!empty($ce['phone'])): ?>
                   <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string)$ce['phone'])) ?>" class="inline-flex items-center gap-1 font-medium text-[#1C5973] hover:underline">
                     <i data-lucide="phone" class="size-3"></i>
@@ -1023,19 +1199,19 @@ foreach ($activeCourses as $course) {
           </div>
         </div>
         <?php else: ?>
-        <div class="flex flex-col justify-between gap-4 rounded-3xl border border-[#d9d6d0] bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:flex-row sm:items-center">
+        <div class="flex flex-col justify-between gap-3 rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs sm:flex-row sm:items-center">
           <div class="flex items-start gap-3">
-            <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
-              <i data-lucide="laptop" class="size-5"></i>
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
+              <i data-lucide="laptop" class="size-4.5"></i>
             </span>
             <div>
               <h3 class="text-sm font-semibold text-[#171717]">Live Online CSE Batches Across India</h3>
-              <p class="mt-0.5 text-xs text-[#74716c]">Attend live coding tuition &amp; proctored assessments from anywhere.</p>
+              <p class="mt-0.5 text-xs leading-snug text-[#74716c]">Attend live coding tuition &amp; proctored assessments from anywhere.</p>
             </div>
           </div>
           <a
             href="<?= e(appUrl('enroll.php')) ?>"
-            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-4 py-2 text-xs font-semibold text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+            class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] sm:self-center"
           >
             Direct Enroll <i data-lucide="arrow-right" class="size-3.5"></i>
           </a>
@@ -1044,20 +1220,20 @@ foreach ($activeCourses as $course) {
       </div>
 
       <!-- Right: Quick Inquiry / Callback Form -->
-      <div class="rounded-3xl border border-[#d9d6d0] bg-white/92 p-6 shadow-[0_12px_32px_-20px_rgba(23,23,23,0.22)] backdrop-blur-xs sm:p-7">
-        <div class="flex items-start justify-between gap-3 border-b border-[#efede7] pb-4">
-          <div>
-            <h3 class="text-lg font-semibold text-[#171717]">Request a Callback or Batch Inquiry</h3>
-            <p class="mt-1 text-xs text-[#74716c]">Submit your details and our admissions team will share batch schedules &amp; syllabus info.</p>
+      <div class="rounded-2xl border border-[#d9d6d0] bg-white/92 p-4 shadow-xs backdrop-blur-xs sm:p-5">
+        <div class="flex items-start justify-between gap-3 border-b border-[#efede7] pb-3.5">
+          <div class="min-w-0">
+            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Request a Callback or Batch Inquiry</h3>
+            <p class="mt-1 text-xs leading-snug text-[#74716c]">Submit your details and our admissions team will share batch schedules &amp; syllabus info.</p>
           </div>
-          <span class="hidden rounded-full bg-[#f8f7f3] px-3 py-1 text-[11px] font-medium text-[#74716c] sm:inline-flex">
+          <span class="hidden shrink-0 rounded-full bg-[#f8f7f3] px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#74716c] sm:inline-flex">
             Fast Response
           </span>
         </div>
 
         <?php if (!empty($courseViewItems)): ?>
-        <form id="contact-inquiry-form" novalidate class="mt-5 space-y-4">
-          <div class="grid gap-4 sm:grid-cols-2">
+        <form id="contact-inquiry-form" novalidate class="mt-4 space-y-3.5">
+          <div class="grid gap-3 sm:grid-cols-2">
             <div>
               <label for="contact-full-name" class="block text-xs font-semibold text-[#171717]">Full Name <span class="text-[#ff7a2f]">*</span></label>
               <input
@@ -1083,7 +1259,7 @@ foreach ($activeCourses as $course) {
             </div>
           </div>
 
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-3 sm:grid-cols-2">
             <div>
               <label for="contact-email" class="block text-xs font-semibold text-[#171717]">Email Address <span class="text-[#ff7a2f]">*</span></label>
               <input
@@ -1116,18 +1292,18 @@ foreach ($activeCourses as $course) {
               rows="3"
               maxlength="480"
               placeholder="Share your city, college/semester, preferred morning or evening batch, or any question..."
-              class="mt-1.5 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
+              class="mt-1.5 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 py-2 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
             ></textarea>
           </div>
 
           <p id="contact-form-status" role="alert" class="hidden rounded-xl bg-[#f8f7f3] px-3.5 py-2 text-xs font-medium"></p>
 
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p class="text-[11px] text-[#74716c]">Generates an official admissions reference ID immediately.</p>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-[11px] leading-snug text-[#74716c]">Generates an official admissions reference ID immediately.</p>
             <button
               type="submit"
               id="contact-submit-btn"
-              class="n3-flip inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-6 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60"
+              class="n3-flip inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-5 text-[13px] font-medium text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span class="n3-flip-box">
                 <span class="n3-flip-face gap-2"><span id="contact-submit-label">Send Inquiry</span> <i data-lucide="arrow-right" class="size-4"></i></span>
@@ -1137,11 +1313,11 @@ foreach ($activeCourses as $course) {
           </div>
         </form>
 
-        <div id="contact-success-box" class="mt-5 hidden rounded-2xl border border-[#1C5973]/25 bg-[#f8f7f3] p-5 text-center">
-          <span class="mx-auto grid size-11 place-items-center rounded-full bg-[#1C5973]/10 text-[#1C5973]">
+        <div id="contact-success-box" class="mt-4 hidden rounded-2xl border border-[#1C5973]/25 bg-[#f8f7f3] p-4 text-center">
+          <span class="mx-auto grid size-10 place-items-center rounded-full bg-[#1C5973]/10 text-[#1C5973]">
             <i data-lucide="check-circle-2" class="size-5"></i>
           </span>
-          <h4 class="mt-3 text-base font-semibold text-[#171717]">Inquiry Received</h4>
+          <h4 class="mt-2 text-sm font-semibold text-[#171717] sm:text-base">Inquiry Received</h4>
           <p class="mt-1 text-xs text-[#74716c]">
             Your admissions reference number is
             <strong id="contact-success-ref" class="font-mono text-[#1C5973]"></strong>.
@@ -1150,20 +1326,61 @@ foreach ($activeCourses as $course) {
           <button
             type="button"
             id="contact-reset-btn"
-            class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-white px-4 py-1.5 text-xs font-semibold text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+            class="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-white px-4 py-1.5 text-xs font-semibold text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
           >
             Send Another Inquiry
           </button>
         </div>
         <?php else: ?>
-        <div class="mt-5 rounded-2xl border border-dashed border-[#d9d6d0] bg-[#f8f7f3] p-5 text-sm text-[#74716c]">
+        <div class="mt-4 rounded-xl border border-dashed border-[#d9d6d0] bg-[#f8f7f3] p-4 text-[13px] leading-relaxed text-[#74716c]">
           Course inquiry submissions open automatically as soon as batches are published. In the meantime, please reach out using the official head office details on the left.
         </div>
         <?php endif; ?>
       </div>
     </div>
+
+    <?php
+      $mapQuery    = $contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra, India';
+      $mapEmbedUrl = 'https://www.google.com/maps?q=' . rawurlencode($mapQuery) . '&output=embed';
+      $mapExtUrl   = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery);
+    ?>
+    <div class="mt-4 rounded-2xl border border-[#d9d6d0] bg-white/92 p-3.5 shadow-xs backdrop-blur-xs sm:p-4">
+      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2.5 px-0.5 sm:px-1">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
+            <i data-lucide="map-pin" class="size-4.5"></i>
+          </span>
+          <div class="min-w-0">
+            <h3 class="text-sm leading-tight font-semibold text-[#171717] sm:text-base"><?= e($siteName) ?> Head Office &amp; Jurisdiction Map</h3>
+            <p class="text-[11px] leading-tight text-[#74716c]"><?= e($mapQuery) ?></p>
+          </div>
+        </div>
+        <a
+          href="<?= e($mapExtUrl) ?>"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+        >
+          <i data-lucide="globe" class="size-3 text-[#1C5973]"></i>
+          Open in Google Maps
+          <i data-lucide="arrow-right" class="size-3"></i>
+        </a>
+      </div>
+
+      <div class="overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#efede7]">
+        <iframe
+          title="<?= e($siteName) ?> Head Office Map — <?= e($mapQuery) ?>"
+          src="<?= e($mapEmbedUrl) ?>"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen
+          class="block h-[220px] w-full border-0 sm:h-[260px] lg:h-[280px]"
+        ></iframe>
+      </div>
+    </div>
   </div>
 </section>
+
 </main>
 </div>
 <?php require INCLUDES_PATH . '/public_footer.php'; ?>

@@ -73,6 +73,7 @@ $__logoSrc  = $__logoUrl;
                 <div class="nav-submenu-inner">
                     <a href="<?= e(adminUrl('courses/add.php')) ?>" class="nav-sub-item" id="navAddCourse"><span class="sub-icon sub-icon-1"><i class="fas fa-plus"></i></span><span class="sub-label">Add Course</span></a>
                     <a href="<?= e(adminUrl('courses/index.php')) ?>" class="nav-sub-item" id="navCourses"><span class="sub-icon sub-icon-2"><i class="fas fa-list"></i></span><span class="sub-label">All Courses</span></a>
+                    <a href="<?= e(adminUrl('courses/roadmap.php')) ?>" class="nav-sub-item" id="navCourseRoadmap"><span class="sub-icon sub-icon-3"><i class="fas fa-sitemap"></i></span><span class="sub-label">Roadmap Flowchart</span></a>
                     <a href="<?= e(adminUrl('categories/index.php')) ?>" class="nav-sub-item" id="navCategories"><span class="sub-icon sub-icon-4"><i class="fas fa-tags"></i></span><span class="sub-label">Categories</span></a>
                     <?php if (userCanAccess('lms_content_manage')): ?>
                     <a href="<?= e(adminUrl('course-content/index.php')) ?>" class="nav-sub-item" id="navLmsContent"><span class="sub-icon sub-icon-3"><i class="fas fa-layer-group"></i></span><span class="sub-label">Course Content (LMS)</span></a>

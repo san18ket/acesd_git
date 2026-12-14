@@ -7,6 +7,14 @@ declare(strict_types=1);
 
 function hydrateCourseRow(array $row): array
 {
+    $row['includes']  = json_decode((string)($row['includes'] ?? '[]'), true) ?: [];
+    $row['roadmap']   = json_decode((string)($row['roadmap'] ?? '[]'), true) ?: [];
+    $row['show_fees'] = isset($row['show_fees']) ? (int)$row['show_fees'] : 1;
+    // Backward-compatible aliases for templates if any read legacy keys
+    $row['name']        = $row['title'] ?? ($row['name'] ?? '');
+    $row['is_active']   = isset($row['status']) ? (int)$row['status'] : (int)($row['is_active'] ?? 1);
+    $row['thumb']       = $row['thumbnail_path'] ?? ($row['thumb'] ?? '');
+    $row['description'] = $row['full_syllabus'] ?? ($row['short_description'] ?? ($row['description'] ?? ''));
     $row['includes'] = json_decode((string)($row['includes'] ?? '[]'), true) ?: [];
 
     $id = (int)($row['id'] ?? 0);
@@ -255,6 +263,7 @@ function getAllActiveCourses(): array
 {
     $pdo  = getPdo();
     $stmt = $pdo->prepare(
+        'SELECT c.id, c.course_code, c.title, c.category_id, c.slug, c.short_description, c.full_syllabus, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
         'SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus, c.created_at, c.updated_at,
                 cc.`name` AS category_name, cc.`slug` AS category_slug,
                 (SELECT COUNT(*) FROM `student_courses` sc WHERE sc.`course_id` = c.`id`) AS enrolled_students_count
@@ -301,6 +310,7 @@ function listCoursesAdmin(array $filters = [], int $page = 1, int $limit = 15): 
 
     if (!empty($filters['search'])) {
         $q = '%' . trim((string)$filters['search']) . '%';
+        $where[] = '(c.`title` LIKE :q1 OR c.`course_code` LIKE :q2 OR c.`short_description` LIKE :q3)';
         $where[] = '(`title` LIKE :q1 OR `name` LIKE :q2 OR `course_code` LIKE :q3 OR `short_description` LIKE :q4)';
         $params[':q1'] = $q;
         $params[':q2'] = $q;
@@ -309,17 +319,23 @@ function listCoursesAdmin(array $filters = [], int $page = 1, int $limit = 15): 
     }
 
     if (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== 'all') {
-        $where[] = '`status` = :status';
+        $where[] = 'c.`status` = :status';
         $params[':status'] = ((string)$filters['status'] === '1' || $filters['status'] === 'active') ? 1 : 0;
     }
 
     $whereSql = implode(' AND ', $where);
 
-    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `courses` WHERE {$whereSql}");
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `courses` c WHERE {$whereSql}");
     $countStmt->execute($params);
     $total = (int)$countStmt->fetchColumn();
 
-    $sql = "SELECT * FROM `courses` WHERE {$whereSql} ORDER BY `display_order` ASC, `id` DESC LIMIT :limit OFFSET :offset";
+    $sql = "SELECT c.*, cc.`name` AS category_name,
+                   (SELECT COUNT(*) FROM `student_courses` sc WHERE sc.`course_id` = c.`id`) AS enrolled_students_count
+            FROM `courses` c
+            LEFT JOIN `course_categories` cc ON cc.`id` = c.`category_id`
+            WHERE {$whereSql}
+            ORDER BY c.`display_order` ASC, c.`id` DESC
+            LIMIT :limit OFFSET :offset";
     $stmt = $pdo->prepare($sql);
     foreach ($params as $k => $v) {
         $stmt->bindValue($k, $v);
@@ -333,7 +349,19 @@ function listCoursesAdmin(array $filters = [], int $page = 1, int $limit = 15): 
         $rows[] = hydrateCourseRow($r);
     }
 
-    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'limit' => $limit];
+    $stats    = ['total' => 0, 'active' => 0, 'hidden' => 0];
+    $statsStmt = $pdo->query('SELECT `status`, COUNT(*) AS cnt FROM `courses` GROUP BY `status`');
+    foreach ($statsStmt->fetchAll() as $sRow) {
+        $cnt = (int)$sRow['cnt'];
+        $stats['total'] += $cnt;
+        if ((int)$sRow['status'] === 1) {
+            $stats['active'] += $cnt;
+        } else {
+            $stats['hidden'] += $cnt;
+        }
+    }
+
+    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'limit' => $limit, 'stats' => $stats];
 }
 
 function validateCoursePayload(array $data, int $excludeId = 0): array
@@ -446,6 +474,14 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
     ));
     $includesJson = json_encode($includesArr, JSON_UNESCAPED_SLASHES) ?: '[]';
 
+    $roadmapArr  = normalizeSubmittedCourseRoadmap($data['roadmap'] ?? []);
+    $roadmapJson = json_encode($roadmapArr, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+
+    $showFeesVal = array_key_exists('show_fees', $data) ? parseStrictStatus($data['show_fees']) : 1;
+    if ($showFeesVal === null) {
+        $showFeesVal = 1;
+    }
+
     $clean = [
         'course_code'       => $courseCode,
         'title'             => $title,
@@ -459,7 +495,9 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
         'start_date'        => $startDate !== '' ? $startDate : null,
         'original_price'    => $originalPrice ?? 0.0,
         'discount_price'    => $discountPrice ?? 0.0,
+        'show_fees'         => $showFeesVal,
         'includes'          => $includesJson,
+        'roadmap'           => $roadmapJson,
     ];
 
     return ['errors' => $errors, 'data' => $clean];
@@ -482,6 +520,9 @@ function addCourse(array $data, ?string $thumbPath = null, ?string $syllabusFile
 
     $stmt = $pdo->prepare('
         INSERT INTO `courses`
+        (`course_code`, `title`, `category_id`, `slug`, `short_description`, `full_syllabus`, `duration`, `eligibility`, `thumbnail_path`, `display_order`, `status`, `start_date`, `original_price`, `discount_price`, `show_fees`, `includes`, `roadmap`, `syllabus`)
+        VALUES
+        (:course_code, :title, :category_id, :slug, :short_description, :full_syllabus, :duration, :eligibility, :thumbnail_path, :display_order, :status, :start_date, :original_price, :discount_price, :show_fees, :includes, :roadmap, :syllabus)
         (`course_code`, `title`, `name`, `category_id`, `slug`, `short_description`, `description`, `full_syllabus`, `duration`, `eligibility`, `thumb`, `thumbnail_path`, `display_order`, `status`, `is_active`, `start_date`, `original_price`, `discount_price`, `includes`, `syllabus`)
         VALUES
         (:course_code, :title, :name, :category_id, :slug, :short_description, :description, :full_syllabus, :duration, :eligibility, :thumb, :thumbnail_path, :display_order, :status, :is_active, :start_date, :original_price, :discount_price, :includes, :syllabus)
@@ -506,7 +547,9 @@ function addCourse(array $data, ?string $thumbPath = null, ?string $syllabusFile
         ':start_date'        => $clean['start_date'],
         ':original_price'    => $clean['original_price'],
         ':discount_price'    => $clean['discount_price'],
+        ':show_fees'         => $clean['show_fees'],
         ':includes'          => $clean['includes'],
+        ':roadmap'           => $clean['roadmap'],
         ':syllabus'          => $syllabusFile ?: '',
     ]);
 
@@ -537,6 +580,7 @@ function updateCourse(int $id, array $data, ?string $thumbPath = null, ?string $
 
     $finalThumb = $thumbPath !== null && $thumbPath !== '' ? $thumbPath : ($oldThumb !== '' ? $oldThumb : null);
     $finalSyl   = $syllabusFile !== null && $syllabusFile !== '' ? $syllabusFile : $oldSyl;
+    $showFees   = array_key_exists('show_fees', $data) ? $clean['show_fees'] : (int)($existing['show_fees'] ?? 1);
 
     $legacyDesc = $clean['full_syllabus'] !== null && $clean['full_syllabus'] !== ''
         ? $clean['full_syllabus']
@@ -563,7 +607,9 @@ function updateCourse(int $id, array $data, ?string $thumbPath = null, ?string $
             `start_date` = :start_date,
             `original_price` = :original_price,
             `discount_price` = :discount_price,
+            `show_fees` = :show_fees,
             `includes` = :includes,
+            `roadmap` = :roadmap,
             `syllabus` = :syllabus
         WHERE `id` = :id
     ');
@@ -587,7 +633,9 @@ function updateCourse(int $id, array $data, ?string $thumbPath = null, ?string $
         ':start_date'        => $clean['start_date'],
         ':original_price'    => $clean['original_price'],
         ':discount_price'    => $clean['discount_price'],
+        ':show_fees'         => $showFees,
         ':includes'          => $clean['includes'],
+        ':roadmap'           => $clean['roadmap'],
         ':syllabus'          => $finalSyl,
         ':id'                => $id,
     ]);
@@ -620,6 +668,35 @@ function toggleCourseStatus(int $id, int $status): bool
     $ok   = $stmt->execute([':st' => $status, ':ia' => $status, ':id' => $id]);
     if ($ok && function_exists('logAdminActivity')) {
         logAdminActivity('course_status_changed', 'course', $id, 'Changed course #' . $id . ' visibility to ' . ($status === 1 ? 'published' : 'draft'));
+    }
+    return $ok;
+}
+
+function toggleCourseFees(int $id, int $showFees): bool
+{
+    if ($id <= 0 || ($showFees !== 0 && $showFees !== 1)) {
+        return false;
+    }
+    $pdo = getPdo();
+    $ok  = $pdo->prepare('UPDATE `courses` SET `show_fees` = :sf WHERE `id` = :id')->execute([
+        ':sf' => $showFees,
+        ':id' => $id,
+    ]);
+    if ($ok && function_exists('logAdminActivity')) {
+        logAdminActivity('course_fees_visibility_changed', 'course', $id, 'Set card fees display for course #' . $id . ' to ' . ($showFees === 1 ? 'shown' : 'hidden'));
+    }
+    return $ok;
+}
+
+function toggleAllCoursesFees(int $showFees): bool
+{
+    if ($showFees !== 0 && $showFees !== 1) {
+        return false;
+    }
+    $pdo = getPdo();
+    $ok  = $pdo->prepare('UPDATE `courses` SET `show_fees` = :sf')->execute([':sf' => $showFees]);
+    if ($ok && function_exists('logAdminActivity')) {
+        logAdminActivity('course_fees_bulk_toggled', 'course', 0, 'Set card fees display for all courses to ' . ($showFees === 1 ? 'shown' : 'hidden'));
     }
     return $ok;
 }
@@ -665,6 +742,263 @@ function deleteOrArchiveCourse(int $id, bool $forceArchiveOnly = true): array
 }
 
 /**
+ * Normalize structured LMS module + lesson rows submitted from admin/courses/form.php.
+ *
+ * @return array<int, array{title: string, description: string, lessons: array<int, array{title: string, content_type: string, duration_minutes: string}>}>
+ */
+function normalizeSubmittedLmsModules(mixed $rawModules): array
+{
+    if (!is_array($rawModules)) {
+        return [];
+    }
+
+    $validTypes = defined('VALID_LESSON_TYPES') ? VALID_LESSON_TYPES : ['text', 'video', 'document', 'resource_only'];
+    $normalized = [];
+
+    foreach ($rawModules as $mod) {
+        if (!is_array($mod)) {
+            continue;
+        }
+        $mTitle = normalizeText($mod['title'] ?? '', 255);
+        $mDesc  = trim((string)($mod['description'] ?? ''));
+
+        $lessons = [];
+        if (!empty($mod['lessons']) && is_array($mod['lessons'])) {
+            foreach ($mod['lessons'] as $lsn) {
+                if (!is_array($lsn)) {
+                    continue;
+                }
+                $lTitle = normalizeText($lsn['title'] ?? '', 255);
+                $lType  = (string)($lsn['content_type'] ?? 'text');
+                if (!in_array($lType, $validTypes, true)) {
+                    $lType = 'text';
+                }
+                $lDurRaw = trim((string)($lsn['duration_minutes'] ?? ''));
+                $lDur    = ($lDurRaw !== '' && ctype_digit($lDurRaw)) ? (string)(int)$lDurRaw : '';
+                if ($lTitle === '' && $lDur === '') {
+                    continue;
+                }
+                $lessons[] = [
+                    'title'            => $lTitle,
+                    'content_type'     => $lType,
+                    'duration_minutes' => $lDur,
+                ];
+            }
+        }
+
+        if ($mTitle === '' && $mDesc === '' && empty($lessons)) {
+            continue;
+        }
+
+        $normalized[] = [
+            'title'       => $mTitle,
+            'description' => $mDesc,
+            'lessons'     => $lessons,
+        ];
+    }
+
+    return $normalized;
+}
+
+/**
+ * Persist structured modules and lessons submitted from admin/courses/form.php.
+ */
+function saveCourseFormLmsModules(int $courseId, array $modules): void
+{
+    if ($courseId <= 0 || empty($modules) || !function_exists('createCourseModule')) {
+        return;
+    }
+
+    $existing = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($courseId, false) : [];
+    $nextModOrder = count($existing) + 1;
+
+    foreach ($modules as $mod) {
+        $mTitle = trim((string)($mod['title'] ?? ''));
+        if ($mTitle === '') {
+            continue;
+        }
+        $mRes = createCourseModule($courseId, [
+            'title'       => $mTitle,
+            'description' => (string)($mod['description'] ?? ''),
+            'sort_order'  => $nextModOrder++,
+            'status'      => 'published',
+        ]);
+        if (empty($mRes['success']) || empty($mRes['module_id'])) {
+            continue;
+        }
+
+        $moduleId     = (int)$mRes['module_id'];
+        $nextLsnOrder = 1;
+        foreach ((array)($mod['lessons'] ?? []) as $lsn) {
+            $lTitle = trim((string)($lsn['title'] ?? ''));
+            if ($lTitle === '' || !function_exists('createCourseLesson')) {
+                continue;
+            }
+            createCourseLesson($moduleId, [
+                'title'            => $lTitle,
+                'content_type'     => (string)($lsn['content_type'] ?? 'text'),
+                'duration_minutes' => (string)($lsn['duration_minutes'] ?? ''),
+                'sort_order'       => $nextLsnOrder++,
+                'status'           => 'published',
+            ]);
+        }
+    }
+}
+
+/**
+ * Normalize course roadmap milestone rows submitted from admin/courses/form.php or stored JSON.
+ *
+ * @return array<int, array{phase: string, title: string, summary: string}>
+ */
+function normalizeSubmittedCourseRoadmap(mixed $rawRoadmap): array
+{
+    if (is_string($rawRoadmap)) {
+        $decoded = json_decode($rawRoadmap, true);
+        $rawRoadmap = is_array($decoded) ? $decoded : [];
+    }
+    if (!is_array($rawRoadmap)) {
+        return [];
+    }
+
+    $normalized = [];
+    foreach ($rawRoadmap as $step) {
+        if (!is_array($step)) {
+            continue;
+        }
+        $phase   = normalizeText($step['phase'] ?? '', 60);
+        $title   = normalizeText($step['title'] ?? '', 160);
+        $summary = normalizeText($step['summary'] ?? '', 400);
+        if ($title === '' && $phase === '' && $summary === '') {
+            continue;
+        }
+        $normalized[] = [
+            'phase'   => $phase !== '' ? $phase : ('Step ' . (count($normalized) + 1)),
+            'title'   => $title !== '' ? $title : $phase,
+            'summary' => $summary,
+        ];
+    }
+    return $normalized;
+}
+
+/**
+ * Save only the course learning roadmap JSON directly from admin/courses/roadmap.php.
+ *
+ * @return array{success: bool, count: int, message: string}
+ */
+function saveCourseRoadmap(int $courseId, mixed $rawRoadmap, ?int $adminId = null): array
+{
+    $existing = getCourseById($courseId);
+    if (!$existing) {
+        return ['success' => false, 'count' => 0, 'message' => 'Course not found.'];
+    }
+
+    $normalized  = normalizeSubmittedCourseRoadmap($rawRoadmap);
+    $roadmapJson = json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('UPDATE `courses` SET `roadmap` = :roadmap WHERE `id` = :id');
+    $ok   = $stmt->execute([
+        ':roadmap' => $roadmapJson,
+        ':id'      => $courseId,
+    ]);
+
+    if ($ok && function_exists('logAdminActivity')) {
+        $count = count($normalized);
+        $note  = $count > 0
+            ? "Updated course roadmap flowchart ({$count} stage" . ($count === 1 ? '' : 's') . ") for {$existing['course_code']}."
+            : "Cleared custom roadmap flowchart (auto-derive mode) for {$existing['course_code']}.";
+        logAdminActivity('course_roadmap_updated', 'course', $courseId, $note, $adminId);
+    }
+
+    return [
+        'success' => $ok,
+        'count'   => count($normalized),
+        'message' => $ok
+            ? (count($normalized) > 0
+                ? 'Course roadmap flowchart saved (' . count($normalized) . ' stages).'
+                : 'Custom roadmap cleared — syllabus.php will auto-derive stages from modules.')
+            : 'Unable to save course roadmap.',
+    ];
+}
+
+/**
+ * Derive initial roadmap stage suggestions for a course from its LMS modules or full_syllabus headings.
+ *
+ * @return array<int, array{phase: string, title: string, summary: string}>
+ */
+function getCourseRoadmapSuggestions(int $courseId, ?array $course = null): array
+{
+    $course = $course ?? getCourseById($courseId);
+    if (!$course) {
+        return [];
+    }
+
+    $lmsModules = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($courseId, false) : [];
+    $steps      = [];
+
+    if (!empty($lmsModules)) {
+        foreach ($lmsModules as $idx => $mod) {
+            $lsns    = (array)($mod['lessons'] ?? []);
+            $summary = trim((string)($mod['description'] ?? ''));
+            if ($summary === '' && !empty($lsns)) {
+                $summary = implode(' · ', array_slice(array_map(static fn($l) => trim((string)($l['title'] ?? '')), $lsns), 0, 2));
+            }
+            $steps[] = [
+                'phase'   => 'Stage ' . str_pad((string)($idx + 1), 2, '0', STR_PAD_LEFT),
+                'title'   => normalizeText($mod['title'] ?? ('Module ' . ($idx + 1)), 160),
+                'summary' => normalizeText($summary, 400),
+            ];
+        }
+        return $steps;
+    }
+
+    $raw = str_replace(["\r\n", "\r"], "\n", trim((string)($course['full_syllabus'] ?? '')));
+    if ($raw === '') {
+        return [];
+    }
+
+    $cur = null;
+    foreach (explode("\n", $raw) as $lineRaw) {
+        $line = trim($lineRaw);
+        if ($line === '') {
+            continue;
+        }
+        if (preg_match('/^#{1,3}\s+(.+)$/', $line, $hm)) {
+            if ($cur !== null) {
+                $steps[] = $cur;
+            }
+            $cur = [
+                'phase'   => 'Stage ' . str_pad((string)(count($steps) + 1), 2, '0', STR_PAD_LEFT),
+                'title'   => normalizeText($hm[1], 160),
+                'summary' => '',
+            ];
+            continue;
+        }
+        if (preg_match('/^(?:Module|Unit|Chapter|Week|Part|Section)\s*\d+\s*[:\-–—]?\s*(.*)$/i', $line)) {
+            if ($cur !== null) {
+                $steps[] = $cur;
+            }
+            $cleanTitle = preg_replace('/^(?:Module|Unit|Chapter|Week|Part|Section)\s*\d+\s*[:\-–—]?\s*/i', '', $line) ?? $line;
+            $cur = [
+                'phase'   => 'Stage ' . str_pad((string)(count($steps) + 1), 2, '0', STR_PAD_LEFT),
+                'title'   => normalizeText(trim($cleanTitle) !== '' ? $cleanTitle : $line, 160),
+                'summary' => '',
+            ];
+            continue;
+        }
+        if ($cur !== null && $cur['summary'] === '') {
+            $cleanLine      = preg_replace('/^(?:[-*•]|(?:\d+[\.\)]))\s+/', '', $line) ?? $line;
+            $cur['summary'] = normalizeText($cleanLine, 400);
+        }
+    }
+    if ($cur !== null) {
+        $steps[] = $cur;
+    }
+
+    return $steps;
+}
+
+/**
  * Extract course fields from a POST submission, preserving raw strings for strict pre-trim length checks.
  */
 function extractCourseFormInput(array $post): array
@@ -686,6 +1020,8 @@ function extractCourseFormInput(array $post): array
             static fn($v) => is_scalar($v) ? trim((string)$v) : '',
             (array)($post['includes'] ?? [])
         ), static fn(string $v): bool => $v !== '')),
+        'roadmap'           => normalizeSubmittedCourseRoadmap($post['roadmap'] ?? []),
+        'lms_modules'       => normalizeSubmittedLmsModules($post['lms_modules'] ?? []),
     ];
 }
 
@@ -732,6 +1068,10 @@ function handleCourseFormRequest(int $courseId, array $initialForm): array
             : addCourse($form, $thumbPath, $syllabusFile);
 
         if (!empty($res['success'])) {
+            $savedCourseId = $courseId > 0 ? $courseId : (int)($res['id'] ?? 0);
+            if ($savedCourseId > 0 && !empty($form['lms_modules'])) {
+                saveCourseFormLmsModules($savedCourseId, (array)$form['lms_modules']);
+            }
             flashSet('courses_success', $courseId > 0 ? 'Course updated successfully.' : 'Course added successfully.');
             redirect('index.php');
         }
@@ -852,6 +1192,7 @@ function listPublicActiveCourses(array $filters = [], string $sort = 'featured',
     }
     $offset = ($page - 1) * $perPage;
 
+    $sql = "SELECT c.id, c.course_code, c.title, c.category_id, c.slug, c.short_description, c.full_syllabus, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.roadmap, c.syllabus, c.created_at, c.updated_at,
     $sql = "SELECT c.id, c.course_code, c.title, c.name, c.category_id, c.slug, c.short_description, c.description, c.full_syllabus, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus, c.created_at, c.updated_at,
                    cc.`name` AS category_name, cc.`slug` AS category_slug
             FROM `courses` c
@@ -893,6 +1234,7 @@ function getRelatedActiveCourses(int $excludeId, int $limit = 3): array
     $pdo   = getPdo();
     $limit = max(1, min(6, $limit));
     $stmt  = $pdo->prepare(
+        'SELECT c.id, c.course_code, c.title, c.slug, c.short_description, c.duration, c.eligibility, c.thumbnail_path, c.display_order, c.status, c.start_date, c.original_price, c.discount_price, c.show_fees, c.includes, c.syllabus
         'SELECT c.id, c.course_code, c.title, c.name, c.slug, c.short_description, c.description, c.duration, c.eligibility, c.thumb, c.thumbnail_path, c.display_order, c.status, c.is_active, c.start_date, c.original_price, c.discount_price, c.includes, c.syllabus
          FROM `courses` c
          WHERE c.`status` = 1 AND c.`is_active` = 1 AND c.`id` != :exclude_id
