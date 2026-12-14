@@ -21,6 +21,8 @@ $initialForm = [
     'original_price'    => '',
     'discount_price'    => '',
     'includes'          => [''],
+    'roadmap'           => [],
+    'lms_modules'       => [],
 ];
 
 $state = handleCourseFormRequest(0, $initialForm);

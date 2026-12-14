@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const coreHint = document.getElementById('core-hint');
   const coreHintText = document.getElementById('core-hint-text');
   const plates = document.querySelectorAll('.core-plate');
-  const mobileStageItems = document.querySelectorAll('[data-mobile-stage]');
+  const stageItems = document.querySelectorAll('#stage-cards [data-stage]');
   const hoverCapable = window.matchMedia('(hover: hover) and (pointer: fine)');
   let pinnedOpen = false;
 
@@ -190,7 +190,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (restSvg) restSvg.classList.toggle('opacity-0', open);
     if (explodedSvg) explodedSvg.classList.toggle('opacity-0', !open);
     if (stageCards) stageCards.classList.toggle('opacity-0', !open);
-    if (coreHint) coreHint.classList.toggle('opacity-0', open && hoverCapable.matches);
+    if (coreHint) coreHint.classList.toggle('opacity-0', open);
+    if (!open) stageItems.forEach((c) => c.classList.remove('is-active'));
     syncHintCopy(open);
 
     plates.forEach((plate) => {
@@ -235,12 +236,12 @@ document.addEventListener('DOMContentLoaded', () => {
       setCoreOpen(nextOpen);
     });
 
-    // Tapping a pathway card below lg toggles/highlights the stack visually
-    mobileStageItems.forEach((card) => {
+    // Tapping a floating stage card highlights that stage and pins the stack open
+    stageItems.forEach((card) => {
       const activateStage = (e) => {
         e.stopPropagation();
         const isAlreadyActive = card.classList.contains('is-active');
-        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        stageItems.forEach((c) => c.classList.remove('is-active'));
         if (isAlreadyActive) {
           pinnedOpen = false;
           setCoreOpen(false);
@@ -251,12 +252,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       };
       card.addEventListener('click', activateStage);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          activateStage(e);
-        }
-      });
     });
 
     // Outside tap or Escape collapses touch-pinned state cleanly
@@ -264,17 +259,17 @@ document.addEventListener('DOMContentLoaded', () => {
       if (
         pinnedOpen &&
         !coreVisual.contains(e.target) &&
-        !e.target.closest('[data-mobile-stage]')
+        !e.target.closest('#stage-cards [data-stage]')
       ) {
         pinnedOpen = false;
-        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        stageItems.forEach((c) => c.classList.remove('is-active'));
         setCoreOpen(false);
       }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && coreVisual.dataset.open === 'true') {
         pinnedOpen = false;
-        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        stageItems.forEach((c) => c.classList.remove('is-active'));
         setCoreOpen(false);
       }
     });
@@ -418,6 +413,168 @@ document.addEventListener('DOMContentLoaded', () => {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
+  const queryCertificateRegistry = async (rawQuery) => {
+    const query = String(rawQuery || '').trim();
+    if (!query) {
+      return {
+        state: 'invalid',
+        query,
+        certs: [],
+        message: 'Please enter a Certificate ID, Student ID, Enrollment Number, or Registration Number.',
+      };
+    }
+    if (query.length > 100 || !/^[A-Za-z0-9/\-\s._]+$/.test(query)) {
+      return {
+        state: 'invalid',
+        query,
+        certs: [],
+        message: 'Invalid verification reference format. Use letters, numbers, hyphens, or slashes only.',
+      };
+    }
+
+    try {
+      const qs = new URLSearchParams({ format: 'json', query });
+      const res = await fetch(`${appConfig.verifyUrl}?${qs.toString()}`, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      const payload = await res.json().catch(() => null);
+
+      if (res.status >= 500 || res.status === 429 || !payload) {
+        return {
+          state: 'error',
+          query,
+          certs: [],
+          message: payload?.message || 'Unable to reach the verification service right now. Please try again shortly.',
+        };
+      }
+
+      if (res.ok && payload.valid) {
+        const list = Array.isArray(payload.certificates) && payload.certificates.length > 0
+          ? payload.certificates
+          : [payload];
+        return { state: 'valid', query, certs: list, message: '' };
+      }
+
+      if (payload.revoked) {
+        const ref = payload.certificate_id ? ` (${payload.certificate_id})` : '';
+        return {
+          state: 'revoked',
+          query,
+          certs: [],
+          message: `Certificate${ref} has been revoked by administration and is no longer valid.`,
+        };
+      }
+
+      return {
+        state: 'invalid',
+        query,
+        certs: [],
+        message: payload.message || `No issued certificate found matching "${query}".`,
+      };
+    } catch {
+      return {
+        state: 'error',
+        query,
+        certs: [],
+        message: 'Network error while contacting the verification service. Please check your connection and try again.',
+      };
+    }
+  };
+
+  // ───── Hero Fast-Track Credential Verification ─────
+  const heroVerifyForm = document.getElementById('hero-verify-form');
+  if (heroVerifyForm) {
+    const heroInput = document.getElementById('hero-verify-input');
+    const heroSubmit = document.getElementById('hero-verify-submit');
+    const heroLabel = document.getElementById('hero-verify-submit-label');
+    const heroResult = document.getElementById('hero-verify-result');
+
+    const renderHeroVerifyBox = (outcome) => {
+      if (!heroResult) return;
+      heroResult.textContent = '';
+      heroResult.classList.remove('hidden');
+
+      const box = document.createElement('div');
+      if (outcome.state === 'valid' && outcome.certs.length > 0) {
+        const vc = outcome.certs[0];
+        box.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2';
+        const tag = document.createElement('span');
+        tag.className = 'font-semibold text-emerald-800';
+        tag.textContent = outcome.certs.length > 1 ? `Verified (${outcome.certs.length} records)` : 'Verified Authentic';
+        const grade = document.createElement('span');
+        grade.className = 'rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#1C5973] border border-[#1C5973]/20';
+        grade.textContent = vc.grade ? `Grade ${vc.grade}` : 'Valid';
+        top.append(tag, grade);
+
+        const name = document.createElement('p');
+        name.className = 'mt-1.5 font-semibold text-[#171717]';
+        name.textContent = escapeText(vc.student_name || '');
+
+        const meta = document.createElement('p');
+        meta.className = 'mt-0.5 text-[11px] text-[#4a4845]';
+        meta.textContent = `${escapeText(vc.course || 'Certified Programme')} · ${escapeText(vc.certificate_id || '')}`;
+
+        const link = document.createElement('a');
+        link.href = `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(outcome.query)}`;
+        link.className = 'mt-2 inline-flex items-center font-semibold text-[#1C5973] hover:underline';
+        link.textContent = 'View full certificate record →';
+
+        box.append(top, name, meta, link);
+      } else {
+        const isRevoked = outcome.state === 'revoked';
+        box.className = isRevoked
+          ? 'rounded-2xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-900'
+          : 'rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-3 text-xs text-[#74716c]';
+        const msg = document.createElement('p');
+        msg.textContent = outcome.message;
+        box.appendChild(msg);
+      }
+      heroResult.appendChild(box);
+    };
+
+    heroInput?.addEventListener('input', () => {
+      heroResult?.classList.add('hidden');
+    });
+
+    let heroVerifying = false;
+    heroVerifyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (heroVerifying) return;
+
+      const query = String(heroInput?.value || '').trim();
+      if (!query) {
+        renderHeroVerifyBox({
+          state: 'invalid',
+          query: '',
+          certs: [],
+          message: 'Enter a Certificate ID, Student ID, or Enrollment No. to verify.',
+        });
+        heroInput?.focus();
+        return;
+      }
+
+      heroVerifying = true;
+      if (heroSubmit) heroSubmit.disabled = true;
+      if (heroLabel) heroLabel.textContent = 'Verifying...';
+
+      try {
+        const outcome = await queryCertificateRegistry(query);
+        renderHeroVerifyBox(outcome);
+      } finally {
+        heroVerifying = false;
+        if (heroSubmit) heroSubmit.disabled = false;
+        if (heroLabel) heroLabel.textContent = 'Verify Credential';
+      }
+    });
+  }
+
   // ───── Dedicated Verify Certificate Page ─────
   const verifyCertForm = document.getElementById('verify-cert-form');
   if (verifyCertForm) {
@@ -531,19 +688,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const query = String(verifyCertInput?.value || '').trim();
       hideAllVerifyStates();
 
-      if (!query) {
-        if (invalidMsg) {
-          invalidMsg.textContent = 'Please enter a Certificate ID, Student ID, Enrollment Number, or Registration Number.';
-        }
-        invalidBox?.classList.remove('hidden');
-        verifyCertInput?.focus();
-        return;
-      }
-
-      if (query.length > 100 || !/^[A-Za-z0-9/\-\s._]+$/.test(query)) {
-        if (invalidMsg) {
-          invalidMsg.textContent = 'Invalid verification reference format. Use letters, numbers, hyphens, or slashes only.';
-        }
+      if (!query || query.length > 100 || !/^[A-Za-z0-9/\-\s._]+$/.test(query)) {
+        const check = await queryCertificateRegistry(query);
+        if (invalidMsg) invalidMsg.textContent = check.message;
         invalidBox?.classList.remove('hidden');
         verifyCertInput?.focus();
         return;
@@ -556,16 +703,7 @@ document.addEventListener('DOMContentLoaded', () => {
       loadingBox?.classList.add('flex');
 
       try {
-        const qs = new URLSearchParams({ format: 'json', query });
-        const res = await fetch(`${appConfig.verifyUrl}?${qs.toString()}`, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-          },
-        });
-        const payload = await res.json().catch(() => null);
-
+        const outcome = await queryCertificateRegistry(query);
         hideAllVerifyStates();
         if (window.history.replaceState) {
           const pageUrl = new URL(window.location.href);
@@ -573,38 +711,19 @@ document.addEventListener('DOMContentLoaded', () => {
           window.history.replaceState(null, '', pageUrl.toString());
         }
 
-        if (res.status >= 500 || res.status === 429 || !payload) {
-          if (errorMsg) {
-            errorMsg.textContent = payload?.message || 'Unable to reach the verification service right now. Please try again shortly.';
-          }
-          errorBox?.classList.remove('hidden');
-          return;
-        }
-
-        if (res.ok && payload.valid) {
-          const list = Array.isArray(payload.certificates) && payload.certificates.length > 0
-            ? payload.certificates
-            : [payload];
-          renderCertificateCards(list);
+        if (outcome.state === 'valid') {
+          renderCertificateCards(outcome.certs);
           validBox?.classList.remove('hidden');
-        } else if (payload.revoked) {
-          if (revokedMsg) {
-            const ref = payload.certificate_id ? ` (${payload.certificate_id})` : '';
-            revokedMsg.textContent = `Certificate${ref} has been revoked by administration and is no longer valid.`;
-          }
+        } else if (outcome.state === 'revoked') {
+          if (revokedMsg) revokedMsg.textContent = outcome.message;
           revokedBox?.classList.remove('hidden');
+        } else if (outcome.state === 'error') {
+          if (errorMsg) errorMsg.textContent = outcome.message;
+          errorBox?.classList.remove('hidden');
         } else {
-          if (invalidMsg) {
-            invalidMsg.textContent = payload.message || `No issued certificate found matching "${query}".`;
-          }
+          if (invalidMsg) invalidMsg.textContent = outcome.message;
           invalidBox?.classList.remove('hidden');
         }
-      } catch {
-        hideAllVerifyStates();
-        if (errorMsg) {
-          errorMsg.textContent = 'Network error while contacting the verification service. Please check your connection and try again.';
-        }
-        errorBox?.classList.remove('hidden');
       } finally {
         verifying = false;
         if (verifyCertSubmit) verifyCertSubmit.disabled = false;
@@ -1383,4 +1502,71 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   });
+
+  // ───── Syllabus Course Roadmap Flowchart (Mouse Wheel & Drag Scroll when > 4 stages) ─────
+  const roadmapTrack = document.getElementById('roadmap-flow-track');
+  if (roadmapTrack && roadmapTrack.getAttribute('data-scrollable') === '1') {
+    const rmPrevBtn = document.getElementById('roadmap-scroll-prev');
+    const rmNextBtn = document.getElementById('roadmap-scroll-next');
+
+    const syncRoadmapButtons = () => {
+      if (!rmPrevBtn || !rmNextBtn) return;
+      const maxScroll = Math.max(0, roadmapTrack.scrollWidth - roadmapTrack.clientWidth);
+      rmPrevBtn.disabled = roadmapTrack.scrollLeft <= 4;
+      rmNextBtn.disabled = maxScroll <= 4 || roadmapTrack.scrollLeft >= maxScroll - 4;
+    };
+
+    roadmapTrack.addEventListener('scroll', syncRoadmapButtons, { passive: true });
+    window.addEventListener('resize', syncRoadmapButtons);
+    requestAnimationFrame(syncRoadmapButtons);
+
+    rmPrevBtn?.addEventListener('click', () => {
+      roadmapTrack.scrollBy({ left: -310, behavior: 'smooth' });
+    });
+    rmNextBtn?.addEventListener('click', () => {
+      roadmapTrack.scrollBy({ left: 310, behavior: 'smooth' });
+    });
+
+    // Translate vertical mouse-wheel rotation into horizontal flowchart scrolling while overflowing
+    roadmapTrack.addEventListener('wheel', (e) => {
+      if (roadmapTrack.scrollWidth <= roadmapTrack.clientWidth + 2) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const maxScroll = roadmapTrack.scrollWidth - roadmapTrack.clientWidth;
+      const atStart = roadmapTrack.scrollLeft <= 0 && e.deltaY < 0;
+      const atEnd = roadmapTrack.scrollLeft >= maxScroll - 1 && e.deltaY > 0;
+      if (atStart || atEnd) return;
+      e.preventDefault();
+      roadmapTrack.scrollLeft += e.deltaY * 1.15;
+    }, { passive: false });
+
+    // Click-and-drag horizontal panning with mouse
+    let isDragging = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+
+    roadmapTrack.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || roadmapTrack.scrollWidth <= roadmapTrack.clientWidth + 2) return;
+      if (e.target.closest('a, button, input, select, textarea')) return;
+      isDragging = true;
+      startX = e.pageX;
+      startScrollLeft = roadmapTrack.scrollLeft;
+      roadmapTrack.classList.add('cursor-grabbing', 'select-none');
+      roadmapTrack.classList.remove('cursor-grab');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.pageX - startX;
+      roadmapTrack.scrollLeft = startScrollLeft - dx;
+    });
+
+    const stopDrag = () => {
+      if (!isDragging) return;
+      isDragging = false;
+      roadmapTrack.classList.remove('cursor-grabbing', 'select-none');
+      roadmapTrack.classList.add('cursor-grab');
+    };
+    window.addEventListener('mouseup', stopDrag);
+    window.addEventListener('mouseleave', stopDrag);
+  }
 });

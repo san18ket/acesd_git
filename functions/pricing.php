@@ -12,6 +12,7 @@ function resolveCoursePricing(array $course, ?string $currency = null): array
     $origMinor     = moneyToMinorUnits((string)($course['original_price'] ?? '0'));
     $discMinor     = moneyToMinorUnits((string)($course['discount_price'] ?? '0'));
     $statusPublished = (int)($course['status'] ?? 0) === 1;
+    $showFees        = !isset($course['show_fees']) || (int)$course['show_fees'] === 1;
 
     if ($origMinor < 0) {
         $origMinor = 0;
@@ -40,6 +41,7 @@ function resolveCoursePricing(array $course, ?string $currency = null): array
         'has_valid_discount'    => $hasValidDiscount,
         'discount_percent'      => $discountPct,
         'is_published'          => $statusPublished,
+        'show_fees'             => $showFees,
         'is_purchasable'        => $statusPublished && $payableMinor > 0,
     ];
 }

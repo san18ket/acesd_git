@@ -12,6 +12,7 @@ $topHref       = $isHomePage ? '#top' : appUrl('');
 $coursesHref   = $homeBase . '#courses';
 $certHref      = $homeBase . '#certificate';
 $howHref       = $homeBase . '#how-it-works';
+$governanceHref = $homeBase . '#governance';
 $contactHref   = $homeBase . '#contact';
 $verifyHref    = appUrl('verify-certificate.php');
 $loginHref     = appUrl('student-login.php');
@@ -145,6 +146,11 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
         <li>
           <a href="<?= e(appUrl('enroll.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
             Enroll in Batch
+          </a>
+        </li>
+        <li>
+          <a href="<?= e($governanceHref) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
+            Governance &amp; Standards
           </a>
         </li>
         <li>

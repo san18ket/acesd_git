@@ -114,6 +114,7 @@ function resolveActiveNav() {
   if (path.includes('/course-content/'))               return { group: 'course', navId: 'navLmsContent' };
   if (path.includes('/categories/'))                   return { group: 'course', navId: 'navCategories' };
   if (path.includes('/courses/add.php'))              return { group: 'course', navId: 'navAddCourse' };
+  if (path.includes('/courses/roadmap.php'))          return { group: 'course', navId: 'navCourseRoadmap' };
   if (path.includes('/courses/'))                     return { group: 'course', navId: 'navCourses' };
 
   if (path.includes('/centres/add.php'))              return { group: 'centre', navId: 'navAddCentre' };

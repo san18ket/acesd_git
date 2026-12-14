@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Tracks applied schema migrations in `schema_migrations`.
  */
 
-const LATEST_SCHEMA_VERSION = 6;
+const LATEST_SCHEMA_VERSION = 8;
 
 function ensureSchemaMigrationsTable(PDO $pdo): void
 {
@@ -51,6 +51,14 @@ function getAvailableMigrations(): array
         6 => [
             'name' => '006_production_readiness_schema',
             'file' => __DIR__ . '/migrations/006_production_readiness_schema.php',
+        ],
+        7 => [
+            'name' => '007_course_roadmap_column',
+            'file' => __DIR__ . '/migrations/007_course_roadmap_column.php',
+        ],
+        8 => [
+            'name' => '008_course_show_fees_column',
+            'file' => __DIR__ . '/migrations/008_course_show_fees_column.php',
         ],
     ];
 }

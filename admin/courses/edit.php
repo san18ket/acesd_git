@@ -9,8 +9,9 @@ if (!$course) {
     redirect('index.php');
 }
 
-$isEdit          = true;
-$currentThumbUrl = !empty($course['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$course['thumbnail_path']) : '';
+$isEdit             = true;
+$currentThumbUrl    = !empty($course['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$course['thumbnail_path']) : '';
+$existingLmsModules = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($id, false) : [];
 
 $initialForm = [
     'course_code'       => (string)$course['course_code'],
@@ -26,6 +27,8 @@ $initialForm = [
     'original_price'    => (string)($course['original_price'] ?? ''),
     'discount_price'    => (string)($course['discount_price'] ?? ''),
     'includes'          => is_array($course['includes']) ? $course['includes'] : [],
+    'roadmap'           => is_array($course['roadmap'] ?? null) ? $course['roadmap'] : [],
+    'lms_modules'       => [],
 ];
 
 $state = handleCourseFormRequest($id, $initialForm);

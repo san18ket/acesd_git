@@ -12,6 +12,7 @@ if (!$course) {
 $thumbUrl = !empty($course['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$course['thumbnail_path']) : '';
 $sylUrl   = !empty($course['syllabus']) ? resolveUploadUrl('courses_syllabus', (string)$course['syllabus']) : '';
 $includes = is_array($course['includes']) ? $course['includes'] : [];
+$roadmap  = is_array($course['roadmap'] ?? null) ? $course['roadmap'] : [];
 $isActive = (int)$course['status'] === 1;
 ?>
 <!doctype html>
@@ -49,11 +50,26 @@ $isActive = (int)$course['status'] === 1;
 
                 <?php if (!empty($includes)): ?>
                     <h6 class="font-bold uppercase text-slate-500 text-xs mb-2">Learning Modules</h6>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-5">
                         <?php foreach ($includes as $item): ?>
                             <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs font-semibold"><i class="fas fa-check text-emerald-600 mr-1"></i> <?= e($item) ?></div>
                         <?php endforeach; ?>
                     </div>
+                <?php endif; ?>
+
+                <h6 class="font-bold uppercase text-slate-500 text-xs mb-2">Roadmap Flowchart Stages</h6>
+                <?php if (!empty($roadmap)): ?>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <?php foreach ($roadmap as $rIdx => $rm): ?>
+                            <div class="p-2.5 bg-sky-50/70 rounded-lg border border-sky-200 text-xs">
+                                <span class="font-mono font-bold text-sky-900 mr-1"><?= str_pad((string)($rIdx + 1), 2, '0', STR_PAD_LEFT) ?>.</span>
+                                <strong><?= e((string)($rm['title'] ?? '')) ?></strong>
+                                <?php if (!empty($rm['phase'])): ?><span class="text-slate-500 ml-1">(<?= e((string)$rm['phase']) ?>)</span><?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <p class="text-xs text-slate-500">Auto-derived from LMS modules / syllabus headings on <code>syllabus.php</code>. <a href="roadmap.php?course_id=<?= $id ?>" class="text-[#0284c7] underline">Customize Flowchart</a></p>
                 <?php endif; ?>
             </div>
         </div>
@@ -70,6 +86,9 @@ $isActive = (int)$course['status'] === 1;
                 <div class="mb-4 flex justify-between text-sm"><span class="text-slate-500">Discounted Fee</span><strong class="text-emerald-600">₹<?= number_format((float)$course['discount_price'], 2) ?></strong></div>
 
                 <div class="grid gap-2">
+                    <a href="roadmap.php?course_id=<?= $id ?>" class="btn btn-outline-secondary btn-sm w-full">
+                        <i class="fas fa-sitemap mr-1"></i> Manage Roadmap Flowchart
+                    </a>
                     <a href="<?= e(adminUrl('course-content/index.php?course_id=' . $id)) ?>" class="btn btn-outline-secondary btn-sm w-full">
                         <i class="fas fa-layer-group mr-1"></i> Manage LMS Modules &amp; Lessons
                     </a>
