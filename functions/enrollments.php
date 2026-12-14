@@ -123,8 +123,8 @@ function listEnrollmentsAdmin(array $filters = [], int $page = 1, int $limit = 2
     }
     if (!empty($filters['search'])) {
         $s = '%' . trim((string)$filters['search']) . '%';
-        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR c.`title` LIKE :s3 OR sc.`enrollment_no` LIKE :s4)';
-        for ($i = 1; $i <= 4; $i++) {
+        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`name` LIKE :s3 OR c.`title` LIKE :s4 OR c.`name` LIKE :s5 OR sc.`enrollment_no` LIKE :s6)';
+        for ($i = 1; $i <= 6; $i++) {
             $params[":s{$i}"] = $s;
         }
     }
@@ -134,8 +134,8 @@ function listEnrollmentsAdmin(array $filters = [], int $page = 1, int $limit = 2
     $countStmt->execute($params);
     $total = (int)$countStmt->fetchColumn();
 
-    $sql = "SELECT sc.*, s.`student_id` AS student_code, s.`full_name`, s.`email`,
-                   c.`title` AS course_title, c.`course_code`,
+    $sql = "SELECT sc.*, s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`email`,
+                   COALESCE(NULLIF(c.`title`, ''), c.`name`) AS course_title, COALESCE(c.`course_code`, CONCAT('ACESD-', LPAD(c.`id`, 3, '0'))) AS course_code,
                    o.`order_ref`, sa.`id` AS account_id, sa.`account_code`
             FROM `student_courses` sc
             INNER JOIN `students` s ON s.`id` = sc.`student_id`

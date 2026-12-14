@@ -371,15 +371,16 @@ function fulfillPaidOrderInternal(PDO $pdo, int $orderId): array
     if ($studentDbId <= 0) {
         $studentCode = generateStudentId();
         $insStu = $pdo->prepare('
-            INSERT INTO `students` (`student_id`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `registration_date`, `status`)
-            VALUES (:code, "", "", :name, :email, :mobile, :rdate, "Not Certified")
+            INSERT INTO `students` (`student_id`, `name`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `registration_date`, `status`)
+            VALUES (:code, :name, "", "", :full_name, :email, :mobile, :rdate, "Not Certified")
         ');
         $insStu->execute([
-            ':code'   => $studentCode,
-            ':name'   => (string)$account['full_name'],
-            ':email'  => (string)$account['email'],
-            ':mobile' => (string)$account['mobile'],
-            ':rdate'  => date('Y-m-d'),
+            ':code'      => $studentCode,
+            ':name'      => (string)$account['full_name'],
+            ':full_name' => (string)$account['full_name'],
+            ':email'     => (string)$account['email'],
+            ':mobile'    => (string)$account['mobile'],
+            ':rdate'     => date('Y-m-d'),
         ]);
         $studentDbId = (int)$pdo->lastInsertId();
         $pdo->prepare('UPDATE `student_accounts` SET `student_id` = :sid WHERE `id` = :aid')->execute([':sid' => $studentDbId, ':aid' => $accountId]);

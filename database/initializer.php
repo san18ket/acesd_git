@@ -10,6 +10,7 @@ function requiredDatabaseTables(): array
 {
     return [
         'users'                   => __DIR__ . '/tables/users.php',
+        'import_batches'          => __DIR__ . '/tables/import_batches.php',
         'company_details'         => __DIR__ . '/tables/frontend.php',
         'hero_section'            => __DIR__ . '/tables/frontend.php',
         'about'                   => __DIR__ . '/tables/frontend.php',
@@ -59,14 +60,18 @@ function inspectSchemaState(PDO $pdo): array
         }
     }
 
-    $version = 0;
+    $version         = 0;
+    $missingVersions = range(1, LATEST_SCHEMA_VERSION);
     if (isset($existing['schema_migrations'])) {
-        $version = getCurrentSchemaVersion($pdo);
+        $version         = getCurrentSchemaVersion($pdo);
+        $migIntegrity    = inspectMigrationHistoryIntegrity($pdo);
+        $missingVersions = $migIntegrity['missing_versions'];
     }
 
     return [
-        'missing_tables' => $missing,
-        'version'        => $version,
+        'missing_tables'   => $missing,
+        'version'          => $version,
+        'missing_versions' => $missingVersions,
     ];
 }
 
@@ -86,11 +91,6 @@ function ensureDatabaseCreatedIfAllowed(): void
 
 /**
  * Idempotent, lock-protected automatic database, table, and migration initializer.
- * Supports:
- * - Mode A (Localhost XAMPP):       DB_AUTO_CREATE=true,  DB_AUTO_MIGRATE=true
- * - Mode B (Shared Hosting cPanel): DB_AUTO_CREATE=false, DB_AUTO_MIGRATE=true
- * - Mode C (Hosting w/ DB Create):  DB_AUTO_CREATE=true,  DB_AUTO_MIGRATE=true
- * - Mode D (Restricted Production): DB_AUTO_CREATE=false, DB_AUTO_MIGRATE=false (+ CLI database/migrate.php)
  */
 function ensureDatabaseInitialized(bool $forceCliMigration = false): void
 {
@@ -99,9 +99,9 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
         return;
     }
 
-    $canCreateDb  = defined('DB_AUTO_CREATE') && DB_AUTO_CREATE;
-    $canAutoMig   = $forceCliMigration || (defined('DB_AUTO_MIGRATE') && DB_AUTO_MIGRATE);
-    $pdo          = null;
+    $canCreateDb = defined('DB_AUTO_CREATE') && DB_AUTO_CREATE;
+    $canAutoMig  = $forceCliMigration || (defined('DB_AUTO_MIGRATE') && DB_AUTO_MIGRATE);
+    $pdo         = null;
 
     try {
         $pdo = getPdo();
@@ -124,9 +124,9 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
         $pdo = getPdo(true);
     }
 
-    // Fast path: inspect tables & migration version before acquiring filesystem lock
+    // Fast path: inspect tables & migration version integrity before acquiring filesystem lock
     $state = inspectSchemaState($pdo);
-    if (empty($state['missing_tables']) && $state['version'] >= LATEST_SCHEMA_VERSION) {
+    if (empty($state['missing_tables']) && empty($state['missing_versions']) && $state['version'] >= LATEST_SCHEMA_VERSION) {
         $initializedThisRequest = true;
         return;
     }
@@ -137,7 +137,7 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
             throw new RuntimeException('Required database tables are missing and DB_AUTO_MIGRATE is disabled. Run CLI database/migrate.php or enable DB_AUTO_MIGRATE.');
         }
         if (function_exists('logAppError')) {
-            logAppError('Pending database migration skipped because DB_AUTO_MIGRATE is disabled.', 'warning');
+            logAppError('Pending or incomplete database migrations detected while DB_AUTO_MIGRATE is disabled (missing versions: ' . implode(',', $state['missing_versions']) . ').', 'warning');
         }
         $initializedThisRequest = true;
         return;
@@ -170,17 +170,24 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
         }
 
         if ($wasFreshInstall) {
-            // Fresh installations build the latest v3 tables directly from database/tables/*.php.
+            ensureCoursesCompatibilityTriggers($initPdo);
             ensureSchemaMigrationsTable($initPdo);
-            $recStmt = $initPdo->prepare('INSERT IGNORE INTO `schema_migrations` (`version`, `name`) VALUES (:version, :name)');
             foreach (getAvailableMigrations() as $version => $migMeta) {
-                $recStmt->execute([
-                    ':version' => (int)$version,
-                    ':name'    => (string)$migMeta['name'],
-                ]);
+                recordSchemaMigration(
+                    $initPdo,
+                    (int)$version,
+                    (string)$migMeta['name'],
+                    json_encode(['status' => 'fresh_install', 'version' => (int)$version, 'timestamp' => date('Y-m-d H:i:s')], JSON_UNESCAPED_SLASHES) ?: null
+                );
             }
-        } elseif ($recheck['version'] < LATEST_SCHEMA_VERSION || in_array('schema_migrations', $recheck['missing_tables'], true)) {
+        } elseif ($recheck['version'] < LATEST_SCHEMA_VERSION || !empty($recheck['missing_versions']) || in_array('schema_migrations', $recheck['missing_tables'], true)) {
             runPendingMigrations($initPdo);
+        }
+
+        // Verify full database readiness before clearing lock; throws on missing triggers, columns, constraints, or migration records
+        $compat = verifyDatabaseCompatibility($initPdo, true);
+        if (!$compat['ok']) {
+            throw new RuntimeException('Database readiness verification failed: ' . implode(' ', $compat['errors']));
         }
     });
 
@@ -191,7 +198,6 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
 
 /**
  * Execute a callback under an exclusive filesystem lock.
- * Fails closed by throwing RuntimeException if the lock cannot be opened or acquired.
  */
 function withInitializationLock(callable $callback): void
 {

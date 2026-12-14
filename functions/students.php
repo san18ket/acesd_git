@@ -21,6 +21,19 @@ function generateStudentId(?string $year = null, ?PDO $pdo = null): string
     return sprintf('STU-%s-%04d', $yr, $seq);
 }
 
+function hydrateStudentRow(array $row): array
+{
+    $fullName = trim((string)($row['full_name'] ?? ''));
+    if ($fullName === '' && isset($row['name'])) {
+        $row['full_name'] = trim((string)$row['name']);
+    }
+    $photo = trim((string)($row['profile_photo'] ?? ''));
+    if ($photo === '' && isset($row['pfp'])) {
+        $row['profile_photo'] = trim((string)$row['pfp']);
+    }
+    return $row;
+}
+
 function getStudentById(int $studentId): ?array
 {
     if ($studentId <= 0) {
@@ -30,7 +43,7 @@ function getStudentById(int $studentId): ?array
     $stmt = $pdo->prepare('SELECT * FROM `students` WHERE `id` = :id LIMIT 1');
     $stmt->execute([':id' => $studentId]);
     $row = $stmt->fetch();
-    return $row ?: null;
+    return $row ? hydrateStudentRow($row) : null;
 }
 
 function getStudentByStudentCode(string $studentCode): ?array
@@ -43,7 +56,7 @@ function getStudentByStudentCode(string $studentCode): ?array
     $stmt = $pdo->prepare('SELECT * FROM `students` WHERE `student_id` = :code LIMIT 1');
     $stmt->execute([':code' => $code]);
     $row = $stmt->fetch();
-    return $row ?: null;
+    return $row ? hydrateStudentRow($row) : null;
 }
 
 function getStudentByRegistrationNo(string $regNo): ?array
@@ -62,7 +75,7 @@ function getStudentByRegistrationNo(string $regNo): ?array
     ');
     $stmt->execute([':r1' => $regNo, ':r2' => $regNo, ':r3' => $regNo]);
     $row = $stmt->fetch();
-    return $row ?: null;
+    return $row ? hydrateStudentRow($row) : null;
 }
 
 function getStudentByEnrollmentNo(string $enrollNo): ?array
@@ -81,7 +94,7 @@ function getStudentByEnrollmentNo(string $enrollNo): ?array
     ');
     $stmt->execute([':e1' => $enrollNo, ':e2' => $enrollNo, ':e3' => $enrollNo]);
     $row = $stmt->fetch();
-    return $row ?: null;
+    return $row ? hydrateStudentRow($row) : null;
 }
 
 function findStudentForPublicVerification(string $query): ?array
@@ -95,11 +108,20 @@ function findStudentForPublicVerification(string $query): ?array
         ?? getStudentByRegistrationNo($q)
         ?? getStudentByEnrollmentNo($q);
 
+    $pdo = getPdo();
+    if (!$student) {
+        $cidStmt = $pdo->prepare('SELECT * FROM `students` WHERE `CID` = :cid LIMIT 1');
+        $cidStmt->execute([':cid' => $q]);
+        $cidRow = $cidStmt->fetch();
+        if ($cidRow) {
+            $student = hydrateStudentRow($cidRow);
+        }
+    }
+
     if (!$student && (is_numeric($q) || (str_starts_with($q, '#') && is_numeric(substr($q, 1))))) {
         $student = getStudentById((int)ltrim($q, '#'));
     }
 
-    $pdo = getPdo();
     if (!$student) {
         $stmt = $pdo->prepare('SELECT `student_id` FROM `certificates` WHERE LOWER(TRIM(`certificate_id`)) = LOWER(TRIM(:cid)) LIMIT 1');
         $stmt->execute([':cid' => $q]);
@@ -110,9 +132,10 @@ function findStudentForPublicVerification(string $query): ?array
     }
 
     if (!$student) {
-        $stmt = $pdo->prepare('SELECT * FROM `students` WHERE LOWER(TRIM(`email`)) = LOWER(TRIM(:q1)) OR TRIM(`mobile`) = TRIM(:q2) OR LOWER(TRIM(`full_name`)) = LOWER(TRIM(:q3)) LIMIT 1');
-        $stmt->execute([':q1' => $q, ':q2' => $q, ':q3' => $q]);
-        $student = $stmt->fetch() ?: null;
+        $stmt = $pdo->prepare('SELECT * FROM `students` WHERE LOWER(TRIM(`email`)) = LOWER(TRIM(:q1)) OR TRIM(`mobile`) = TRIM(:q2) OR LOWER(TRIM(`full_name`)) = LOWER(TRIM(:q3)) OR LOWER(TRIM(`name`)) = LOWER(TRIM(:q4)) LIMIT 1');
+        $stmt->execute([':q1' => $q, ':q2' => $q, ':q3' => $q, ':q4' => $q]);
+        $row = $stmt->fetch();
+        $student = $row ? hydrateStudentRow($row) : null;
     }
 
     return $student;
@@ -121,7 +144,7 @@ function findStudentForPublicVerification(string $query): ?array
 function getVerifiedStudentCourses(int $studentId): array
 {
     $pdo  = getPdo();
-    $stmt = $pdo->prepare('SELECT c.`id`, c.`title` AS name FROM `student_courses` sc INNER JOIN `courses` c ON c.`id` = sc.`course_id` WHERE sc.`student_id` = :sid ORDER BY c.`title` ASC');
+    $stmt = $pdo->prepare('SELECT c.`id`, COALESCE(NULLIF(c.`title`, ""), c.`name`) AS name FROM `student_courses` sc INNER JOIN `courses` c ON c.`id` = sc.`course_id` WHERE sc.`student_id` = :sid ORDER BY name ASC');
     $stmt->execute([':sid' => $studentId]);
     return $stmt->fetchAll();
 }
@@ -138,10 +161,10 @@ function listStudents(array $filters = [], int $page = 1, int $limit = 10): arra
 
     if (!empty($filters['search'])) {
         $s = '%' . trim((string)$filters['search']) . '%';
-        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`email` LIKE :s3 OR s.`mobile` LIKE :s4 OR s.`registration_no` LIKE :s5 OR s.`enrollment_no` LIKE :s6
-            OR EXISTS (SELECT 1 FROM `student_courses` scS WHERE scS.`student_id` = s.`id` AND (scS.`registration_no` LIKE :s7 OR scS.`enrollment_no` LIKE :s8))
-            OR EXISTS (SELECT 1 FROM `certificates` cS WHERE cS.`student_id` = s.`id` AND (cS.`registration_no` LIKE :s9 OR cS.`enrollment_no` LIKE :s10)))';
-        for ($i = 1; $i <= 10; $i++) {
+        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`name` LIKE :s3 OR s.`email` LIKE :s4 OR s.`mobile` LIKE :s5 OR s.`registration_no` LIKE :s6 OR s.`enrollment_no` LIKE :s7 OR s.`CID` LIKE :s8
+            OR EXISTS (SELECT 1 FROM `student_courses` scS WHERE scS.`student_id` = s.`id` AND (scS.`registration_no` LIKE :s9 OR scS.`enrollment_no` LIKE :s10))
+            OR EXISTS (SELECT 1 FROM `certificates` cS WHERE cS.`student_id` = s.`id` AND (cS.`registration_no` LIKE :s11 OR cS.`enrollment_no` LIKE :s12)))';
+        for ($i = 1; $i <= 12; $i++) {
             $params[":s{$i}"] = $s;
         }
     }
@@ -176,13 +199,14 @@ function listStudents(array $filters = [], int $page = 1, int $limit = 10): arra
     if (!empty($rows)) {
         $ids          = array_map(static fn($r) => (int)$r['id'], $rows);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $cStmt        = $pdo->prepare("SELECT sc.`student_id`, c.`title` AS name FROM `student_courses` sc INNER JOIN `courses` c ON c.`id` = sc.`course_id` WHERE sc.`student_id` IN ({$placeholders}) ORDER BY c.`title` ASC");
+        $cStmt        = $pdo->prepare("SELECT sc.`student_id`, COALESCE(NULLIF(c.`title`, ''), c.`name`) AS name FROM `student_courses` sc INNER JOIN `courses` c ON c.`id` = sc.`course_id` WHERE sc.`student_id` IN ({$placeholders}) ORDER BY name ASC");
         $cStmt->execute($ids);
         $coursesByStudent = [];
         foreach ($cStmt->fetchAll() as $cr) {
             $coursesByStudent[(int)$cr['student_id']][] = $cr['name'];
         }
         foreach ($rows as &$r) {
+            $r            = hydrateStudentRow($r);
             $r['courses'] = $coursesByStudent[(int)$r['id']] ?? [];
         }
         unset($r);
@@ -200,6 +224,11 @@ function addStudent(array $data, ?string $photoFile = null): array
     $fullName         = normalizeText($data['full_name'] ?? '', 255);
     $email            = trim((string)($data['email'] ?? ''));
     $mobile           = (string)preg_replace('/[^0-9]/', '', (string)($data['mobile'] ?? ''));
+    if (strlen($mobile) === 12 && str_starts_with($mobile, '91')) {
+        $mobile = substr($mobile, 2);
+    } elseif (strlen($mobile) === 11 && str_starts_with($mobile, '0')) {
+        $mobile = substr($mobile, 1);
+    }
     $dob              = trim((string)($data['date_of_birth'] ?? ''));
     $gender           = trim((string)($data['gender'] ?? ''));
     $address          = trim((string)($data['address'] ?? ''));
@@ -214,12 +243,14 @@ function addStudent(array $data, ?string $photoFile = null): array
     try {
         $stmt = $pdo->prepare('
             INSERT INTO `students`
-            (`student_id`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
+            (`student_id`, `name`, `pfp`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
             VALUES
-            (:student_id, :registration_no, :enrollment_no, :full_name, :email, :mobile, :dob, :gender, :address, :profile_photo, :reg_date, :status)
+            (:student_id, :name, :pfp, :registration_no, :enrollment_no, :full_name, :email, :mobile, :dob, :gender, :address, :profile_photo, :reg_date, :status)
         ');
         $stmt->execute([
             ':student_id'      => $studentId,
+            ':name'            => $fullName,
+            ':pfp'             => $photoFile ?: '',
             ':registration_no' => $registrationNo,
             ':enrollment_no'   => $enrollmentNo,
             ':full_name'       => $fullName,
@@ -272,6 +303,11 @@ function updateStudent(int $studentId, array $data, ?string $photoFile = null): 
     $fullName         = normalizeText($data['full_name'] ?? '', 255);
     $email            = trim((string)($data['email'] ?? ''));
     $mobile           = (string)preg_replace('/[^0-9]/', '', (string)($data['mobile'] ?? ''));
+    if (strlen($mobile) === 12 && str_starts_with($mobile, '91')) {
+        $mobile = substr($mobile, 2);
+    } elseif (strlen($mobile) === 11 && str_starts_with($mobile, '0')) {
+        $mobile = substr($mobile, 1);
+    }
     $dob              = trim((string)($data['date_of_birth'] ?? ''));
     $gender           = trim((string)($data['gender'] ?? ''));
     $address          = trim((string)($data['address'] ?? ''));
@@ -287,11 +323,12 @@ function updateStudent(int $studentId, array $data, ?string $photoFile = null): 
 
     $pdo->beginTransaction();
     try {
-        $photoSql = $photoFile ? ', `profile_photo` = :profile_photo' : '';
-        $sql = 'UPDATE `students` SET `full_name` = :full_name, `email` = :email, `mobile` = :mobile, `date_of_birth` = :dob, `gender` = :gender, `address` = :address, `registration_date` = :reg_date, `registration_no` = :reg_no, `enrollment_no` = :enr_no' . $photoSql . ' WHERE `id` = :id';
+        $photoSql = $photoFile ? ', `profile_photo` = :profile_photo, `pfp` = :pfp' : '';
+        $sql = 'UPDATE `students` SET `full_name` = :full_name, `name` = :name, `email` = :email, `mobile` = :mobile, `date_of_birth` = :dob, `gender` = :gender, `address` = :address, `registration_date` = :reg_date, `registration_no` = :reg_no, `enrollment_no` = :enr_no' . $photoSql . ' WHERE `id` = :id';
         $stmt = $pdo->prepare($sql);
         $params = [
             ':full_name' => $fullName,
+            ':name'      => $fullName,
             ':email'     => $email,
             ':mobile'    => $mobile,
             ':dob'       => $dob !== '' ? $dob : null,
@@ -304,6 +341,7 @@ function updateStudent(int $studentId, array $data, ?string $photoFile = null): 
         ];
         if ($photoFile) {
             $params[':profile_photo'] = $photoFile;
+            $params[':pfp']           = $photoFile;
         }
         $stmt->execute($params);
 

@@ -324,12 +324,14 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = []): arr
 
         $stmt = $pdo->prepare('
             INSERT INTO `students`
-            (`student_id`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
+            (`student_id`, `name`, `pfp`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
             VALUES
-            (:student_id, :reg_no, :enr_no, :full_name, :email, :mobile, :dob, :gender, :address, :photo, :reg_date, "Not Certified")
+            (:student_id, :name, :pfp, :reg_no, :enr_no, :full_name, :email, :mobile, :dob, :gender, :address, :photo, :reg_date, "Not Certified")
         ');
         $stmt->execute([
             ':student_id' => $studentCode,
+            ':name'       => $inquiry['full_name'] ?? '',
+            ':pfp'        => $inquiry['profile_photo'] ?? '',
             ':reg_no'     => $registrationNo,
             ':enr_no'     => $enrollmentNo,
             ':full_name'  => $inquiry['full_name'] ?? '',

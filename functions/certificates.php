@@ -32,10 +32,10 @@ function recalculateStudentStatus(int $studentId): string
         $status = 'Not Certified';
     } else {
         $certStmt = $pdo->prepare('
-            SELECT COUNT(DISTINCT cc.`course_id`)
-            FROM `certificate_courses` cc
-            INNER JOIN `certificates` c ON c.`id` = cc.`certificate_id`
-            WHERE c.`student_id` = :sid AND c.`status` = "valid"
+            SELECT COUNT(DISTINCT COALESCE(cc.`course_id`, c.`course_id`))
+            FROM `certificates` c
+            LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
+            WHERE c.`student_id` = :sid AND c.`status` = "valid" AND COALESCE(cc.`course_id`, c.`course_id`) IS NOT NULL
         ');
         $certStmt->execute([':sid' => $studentId]);
         $certified = (int)$certStmt->fetchColumn();
@@ -58,7 +58,7 @@ function getStudentCoursesCertStatus(int $studentId): array
 {
     $pdo  = getPdo();
     $stmt = $pdo->prepare('
-        SELECT c.`id` AS course_id, c.`title` AS course_name,
+        SELECT c.`id` AS course_id, COALESCE(NULLIF(c.`title`, ""), c.`name`) AS course_name,
                sc.`id` AS student_course_id,
                sc.`registration_no` AS sc_registration_no,
                sc.`enrollment_no` AS sc_enrollment_no,
@@ -71,13 +71,13 @@ function getStudentCoursesCertStatus(int $studentId): array
         INNER JOIN `courses` c ON c.`id` = sc.`course_id`
         LEFT JOIN (
             SELECT c2.`id`, c2.`certificate_id`, c2.`issue_date`, c2.`status`, c2.`grade`,
-                   c2.`registration_no`, c2.`enrollment_no`, cc.`course_id`
+                   c2.`registration_no`, c2.`enrollment_no`, COALESCE(cc.`course_id`, c2.`course_id`) AS course_id
             FROM `certificates` c2
-            INNER JOIN `certificate_courses` cc ON cc.`certificate_id` = c2.`id`
+            LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c2.`id`
             WHERE c2.`student_id` = :sid1 AND c2.`status` = "valid"
         ) cert ON cert.`course_id` = sc.`course_id`
         WHERE sc.`student_id` = :sid2
-        ORDER BY c.`title` ASC
+        ORDER BY course_name ASC
     ');
     $stmt->execute([':sid1' => $studentId, ':sid2' => $studentId]);
     $rows = [];
@@ -116,18 +116,25 @@ function certifyStudent(int $studentId, ?int $issuedBy = null): array
     try {
         $certificateId = generateCertificateId();
         $issueDate     = date('Y-m-d');
-        $stmt = $pdo->prepare('INSERT INTO `certificates` (`certificate_id`, `student_id`, `issue_date`, `status`, `issued_by`) VALUES (:cid, :sid, :idate, "valid", :issued_by)');
+        $soleCourseId  = count($courseRows) === 1 ? (int)$courseRows[0]['id'] : null;
+        $stmt = $pdo->prepare('INSERT INTO `certificates` (`certificate_id`, `student_id`, `course_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`) VALUES (:cid, :sid, :course_id, :reg, :enr, :idate, "valid", :issued_by)');
         $stmt->execute([
             ':cid'       => $certificateId,
             ':sid'       => $studentId,
+            ':course_id' => $soleCourseId,
+            ':reg'       => (string)($student['registration_no'] ?? ''),
+            ':enr'       => (string)($student['enrollment_no'] ?? ''),
             ':idate'     => $issueDate,
             ':issued_by' => $issuedBy,
         ]);
         $certDbId = (int)$pdo->lastInsertId();
 
         $ins = $pdo->prepare('INSERT INTO `certificate_courses` (`certificate_id`, `course_id`) VALUES (:cert_id, :course_id)');
+        $updSC = $pdo->prepare('UPDATE `student_courses` SET `certification_status` = "certified" WHERE `student_id` = :sid AND `course_id` = :course_id');
         foreach ($courseRows as $course) {
-            $ins->execute([':cert_id' => $certDbId, ':course_id' => (int)$course['id']]);
+            $cid = (int)$course['id'];
+            $ins->execute([':cert_id' => $certDbId, ':course_id' => $cid]);
+            $updSC->execute([':sid' => $studentId, ':course_id' => $cid]);
         }
 
         $upd = $pdo->prepare('UPDATE `students` SET `status` = "Certified" WHERE `id` = :sid');
@@ -178,8 +185,8 @@ function certifyStudentCourse(
     $existCheck = $pdo->prepare('
         SELECT c.`id`
         FROM `certificates` c
-        INNER JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-        WHERE c.`student_id` = :sid AND cc.`course_id` = :cid AND c.`status` = "valid"
+        LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
+        WHERE c.`student_id` = :sid AND COALESCE(cc.`course_id`, c.`course_id`) = :cid AND c.`status` = "valid"
         LIMIT 1
     ');
     $existCheck->execute([':sid' => $studentId, ':cid' => $courseId]);
@@ -208,13 +215,14 @@ function certifyStudentCourse(
 
         $stmt = $pdo->prepare('
             INSERT INTO `certificates`
-            (`certificate_id`, `student_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`, `grade`)
+            (`certificate_id`, `student_id`, `course_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`, `grade`)
             VALUES
-            (:cert_id, :sid, :reg, :enr, :idate, "valid", :issued_by, :grade)
+            (:cert_id, :sid, :course_id, :reg, :enr, :idate, "valid", :issued_by, :grade)
         ');
         $stmt->execute([
             ':cert_id'   => $certificateId,
             ':sid'       => $studentId,
+            ':course_id' => $courseId,
             ':reg'       => $regVal,
             ':enr'       => $enrVal,
             ':idate'     => $issueDate,
@@ -265,7 +273,7 @@ function revokeCertificateByCode(string $certificateCode): bool
     $pdo = getPdo();
     $pdo->beginTransaction();
     try {
-        $find = $pdo->prepare('SELECT `id`, `student_id` FROM `certificates` WHERE `certificate_id` = :cid LIMIT 1');
+        $find = $pdo->prepare('SELECT `id`, `student_id`, `course_id` FROM `certificates` WHERE `certificate_id` = :cid LIMIT 1');
         $find->execute([':cid' => $certCode]);
         $certData = $find->fetch();
         if (!$certData) {
@@ -276,6 +284,10 @@ function revokeCertificateByCode(string $certificateCode): bool
         $ccStmt = $pdo->prepare('SELECT `course_id` FROM `certificate_courses` WHERE `certificate_id` = :cert_db_id');
         $ccStmt->execute([':cert_db_id' => (int)$certData['id']]);
         $linkedCourseIds = array_map('intval', $ccStmt->fetchAll(PDO::FETCH_COLUMN));
+        if (!empty($certData['course_id'])) {
+            $linkedCourseIds[] = (int)$certData['course_id'];
+        }
+        $linkedCourseIds = array_values(array_unique(array_filter($linkedCourseIds, static fn($v) => $v > 0)));
         if (!empty($linkedCourseIds)) {
             $resetSC = $pdo->prepare('UPDATE `student_courses` SET `certification_status` = "not_certified" WHERE `student_id` = :sid AND `course_id` = :cid');
             foreach ($linkedCourseIds as $lcid) {
@@ -317,7 +329,7 @@ function findCertificateByCode(string $certificateCode): ?array
 
     $pdo  = getPdo();
     $stmt = $pdo->prepare('
-        SELECT c.*, s.`full_name`, s.`student_id` AS student_code,
+        SELECT c.*, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, s.`student_id` AS student_code,
                s.`registration_no` AS stu_reg_no, s.`enrollment_no` AS stu_enr_no
         FROM `certificates` c
         INNER JOIN `students` s ON s.`id` = c.`student_id`
@@ -331,15 +343,30 @@ function findCertificateByCode(string $certificateCode): ?array
     }
 
     $cStmt = $pdo->prepare('
-        SELECT co.`title`, sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no
+        SELECT COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no
         FROM `certificate_courses` cc
         INNER JOIN `courses` co ON co.`id` = cc.`course_id`
         LEFT JOIN `student_courses` sc ON sc.`student_id` = :sid AND sc.`course_id` = cc.`course_id`
         WHERE cc.`certificate_id` = :id
-        ORDER BY co.`title` ASC
+        ORDER BY title ASC
     ');
     $cStmt->execute([':sid' => (int)$row['student_id'], ':id' => (int)$row['id']]);
     $courseRows = $cStmt->fetchAll();
+
+    if (empty($courseRows) && !empty($row['course_id'])) {
+        $fbStmt = $pdo->prepare('
+            SELECT COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no
+            FROM `courses` co
+            LEFT JOIN `student_courses` sc ON sc.`student_id` = :sid AND sc.`course_id` = co.`id`
+            WHERE co.`id` = :cid
+            LIMIT 1
+        ');
+        $fbStmt->execute([':sid' => (int)$row['student_id'], ':cid' => (int)$row['course_id']]);
+        $fbRow = $fbStmt->fetch();
+        if ($fbRow) {
+            $courseRows = [$fbRow];
+        }
+    }
 
     $courses = [];
     $scReg   = '';
@@ -403,18 +430,19 @@ function getCertificateDataForView(string $certificateId = '', int $studentId = 
     $where  = $certificateId !== '' ? 'c.`certificate_id` = :val' : 'c.`student_id` = :val';
     $param  = $certificateId !== '' ? $certificateId : $studentId;
     $stmt   = $pdo->prepare("
-        SELECT c.*, s.`full_name`, s.`student_id` AS student_code, s.`email`, s.`mobile`,
+        SELECT c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
+               COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`student_id` AS student_code, s.`email`, s.`mobile`,
                COALESCE(NULLIF(c.`registration_no`, ''), MAX(NULLIF(sc.`registration_no`, '')), s.`registration_no`) AS registration_no,
                COALESCE(NULLIF(c.`enrollment_no`, ''), MAX(NULLIF(sc.`enrollment_no`, '')), s.`enrollment_no`) AS enrollment_no,
-               COALESCE(GROUP_CONCAT(DISTINCT co.`title` ORDER BY co.`title` SEPARATOR ', '), '') AS course_name
+               COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name
         FROM `certificates` c
         INNER JOIN `students` s ON s.`id` = c.`student_id`
         LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-        LEFT JOIN `courses` co ON co.`id` = cc.`course_id`
-        LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = cc.`course_id`
+        LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
+        LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)
         WHERE {$where}
-        GROUP BY c.`id`, c.`certificate_id`, c.`student_id`, c.`registration_no`, c.`enrollment_no`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
-                 s.`full_name`, s.`student_id`, s.`email`, s.`mobile`, s.`registration_no`, s.`enrollment_no`
+        GROUP BY c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`registration_no`, c.`enrollment_no`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
+                 s.`full_name`, s.`name`, s.`student_id`, s.`email`, s.`mobile`, s.`registration_no`, s.`enrollment_no`
         ORDER BY c.`id` DESC
         LIMIT 1
     ");
@@ -429,10 +457,10 @@ function getStudentAllValidCertificates(int $studentId): array
     $pdo  = getPdo();
     $stmt = $pdo->prepare('
         SELECT c.`certificate_id`, c.`grade`, c.`issue_date`,
-               COALESCE(GROUP_CONCAT(DISTINCT co.`title` ORDER BY co.`title` SEPARATOR ", "), "") AS course_name
+               COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ""), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ""), co.`name`) SEPARATOR ", "), "") AS course_name
         FROM `certificates` c
         LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-        LEFT JOIN `courses` co ON co.`id` = cc.`course_id`
+        LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
         WHERE c.`student_id` = :sid AND c.`status` = "valid"
         GROUP BY c.`id`, c.`certificate_id`, c.`grade`, c.`issue_date`
         ORDER BY c.`id` DESC
@@ -453,19 +481,20 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
 
     if (!empty($filters['search'])) {
         $s = '%' . trim((string)$filters['search']) . '%';
-        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`registration_no` LIKE :s3 OR s.`enrollment_no` LIKE :s4 OR EXISTS (SELECT 1 FROM `certificates` cx WHERE cx.`student_id` = s.`id` AND cx.`certificate_id` LIKE :s5))';
+        $where[] = '(s.`student_id` LIKE :s1 OR s.`full_name` LIKE :s2 OR s.`name` LIKE :s3 OR s.`registration_no` LIKE :s4 OR s.`enrollment_no` LIKE :s5 OR EXISTS (SELECT 1 FROM `certificates` cx WHERE cx.`student_id` = s.`id` AND cx.`certificate_id` LIKE :s6))';
         $params[':s1'] = $s;
         $params[':s2'] = $s;
         $params[':s3'] = $s;
         $params[':s4'] = $s;
         $params[':s5'] = $s;
+        $params[':s6'] = $s;
     }
     if (!empty($filters['cert_status']) && $filters['cert_status'] !== 'all') {
         $where[] = 'EXISTS (SELECT 1 FROM `certificates` cx WHERE cx.`student_id` = s.`id` AND cx.`status` = :cstatus)';
         $params[':cstatus'] = (string)$filters['cert_status'];
     }
     if (!empty($filters['course_id']) && (int)$filters['course_id'] > 0) {
-        $where[] = 'EXISTS (SELECT 1 FROM `certificates` cx INNER JOIN `certificate_courses` ccx ON ccx.`certificate_id` = cx.`id` WHERE cx.`student_id` = s.`id` AND ccx.`course_id` = :cid)';
+        $where[] = 'EXISTS (SELECT 1 FROM `certificates` cx LEFT JOIN `certificate_courses` ccx ON ccx.`certificate_id` = cx.`id` WHERE cx.`student_id` = s.`id` AND COALESCE(ccx.`course_id`, cx.`course_id`) = :cid)';
         $params[':cid'] = (int)$filters['course_id'];
     }
 
@@ -474,7 +503,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
     $countStmt->execute($params);
     $total = (int)$countStmt->fetchColumn();
 
-    $sql = "SELECT s.`id` AS student_db_id, s.`student_id` AS student_code, s.`full_name`, s.`email`, s.`profile_photo`, s.`registration_no`, s.`enrollment_no`
+    $sql = "SELECT s.`id` AS student_db_id, s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`email`, COALESCE(NULLIF(s.`profile_photo`, ''), s.`pfp`) AS profile_photo, s.`registration_no`, s.`enrollment_no`
             FROM `students` s
             WHERE {$whereSql}
             ORDER BY s.`id` DESC
@@ -497,12 +526,12 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
             SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`grade`,
                    COALESCE(NULLIF(c.`registration_no`, ''), MAX(NULLIF(sc.`registration_no`, '')), s.`registration_no`) AS registration_no,
                    COALESCE(NULLIF(c.`enrollment_no`, ''), MAX(NULLIF(sc.`enrollment_no`, '')), s.`enrollment_no`) AS enrollment_no,
-                   COALESCE(GROUP_CONCAT(DISTINCT co.`title` ORDER BY co.`title` SEPARATOR ', '), '') AS course_name
+                   COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name
             FROM `certificates` c
             INNER JOIN `students` s ON s.`id` = c.`student_id`
             LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-            LEFT JOIN `courses` co ON co.`id` = cc.`course_id`
-            LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = cc.`course_id`
+            LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
+            LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)
             WHERE c.`student_id` IN ({$placeholders})
             GROUP BY c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`grade`, c.`registration_no`, c.`enrollment_no`, s.`registration_no`, s.`enrollment_no`
             ORDER BY c.`id` ASC
@@ -562,8 +591,8 @@ function getStudentCourseCertificationEligibility(int $studentId, int $courseId)
     $certStmt = $pdo->prepare('
         SELECT c.`certificate_id`
         FROM `certificates` c
-        INNER JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-        WHERE c.`student_id` = :sid AND cc.`course_id` = :cid AND c.`status` = "valid"
+        LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
+        WHERE c.`student_id` = :sid AND COALESCE(cc.`course_id`, c.`course_id`) = :cid AND c.`status` = "valid"
         LIMIT 1
     ');
     $certStmt->execute([':sid' => $studentId, ':cid' => $courseId]);

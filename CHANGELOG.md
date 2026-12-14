@@ -8,6 +8,27 @@ All notable production-readiness, security, database, API, and functional fixes 
 - **Institutional Governance Section (`index.php`):** Redesigned `Academic Heritage & Institutional Governance` into a compact professional masthead with a single divided pillar strip, tighter Academic Directorate/Standards panels, and a dark key-facts assurance strip (registration, Trust Act, MCA, headquarters, QR registry + Verify Certificate action) — all existing copy retained in ~25–28% less vertical space with no horizontal overflow.
 - **Contact & Admissions Desk Section (`index.php`):** Redesigned `Contact & Admissions Desk` with the same compact system — slim masthead, denser 2-column head-office details, centres as a compact 2-column card grid, tighter inquiry form spacing, and a reduced-height jurisdiction map — retaining all contact data, centre/branch logic, map embed, and inquiry-form IDs/behaviour in ~16–20% less vertical space.
 - **Admin Courses List (`admin/courses/index.php`, `functions/courses.php`):** Redesigned into a compact professional panel — slim header with overall total/active/hidden stats and Categories shortcut, search/filter merged into the table toolbar with a `Showing X–Y of Z` range, and dense 49px rows now showing thumbnail, title, code, category, duration, last-updated, payable fee with strike/discount %, enrolled count, display order, status toggle, and view/roadmap/edit/archive actions. `listCoursesAdmin()` now also returns category name, enrolled-students count, and overall status stats. Content height reduced ~31% (desktop) / ~39% (laptop) with no horizontal overflow.
+## [2.8.0] - 2026-12-14 — Legacy `abcoedtech_acesd` & ACETECH Compatibility (`v7`, 28 Tables)
+
+### Database Compatibility & Non-Destructive Migrations
+- **Added Migration `007_legacy_compatibility_restoration` (`LATEST_SCHEMA_VERSION = 7`):**
+  - Restored and preserved all 12 original `abcoedtech_acesd` tables and all original fields (`students` 36 columns with `mobile VARCHAR(50)` + `uniq_source_student`, `courses` 24 combined columns incl. `name`, `description`, `thumb`, `students`, `is_active`, `student_courses` 15 columns incl. `batch_code`, `roll_no`, `enrolled_at`, `completed_at`, `certificates.course_id` + `fk_cert_course`, `import_batches` 11 columns, `hero_section.btn_text` & `btn_link`).
+  - Removed destructive `DROP COLUMN` / `DROP INDEX` logic from `002_optimize_schema_and_indexes.php` and guarded `certificate_courses` backfill so InnoDB `AUTO_INCREMENT` does not bump unnecessarily.
+  - Preserved original `updated_at` timestamps and historical field values bit-for-bit across upgrades (`001` and `007` backfill only newly added or empty new fields and preserve `updated_at = updated_at`).
+  - Made `schema_migrations` backward-compatible with original `(id, migration_name, applied_at, details)` rows while enforcing contiguous versioned tracking (`1..7`) and postcondition verification.
+- **Course Triggers & Fail-Closed Trigger Verification (`database/migrations.php`, `database/initializer.php`, `database/migrate.php`, `database/schema.sql`):**
+  - Added `trg_courses_bi_compat` and `trg_courses_bu_compat` so direct MySQL `INSERT`/`UPDATE` statements from ACETECH populate `course_code`, `slug`, `title`, `short_description`, `thumbnail_path`, and `status` cleanly without duplicate empty-string unique keys.
+  - Replaced silent trigger-creation fallback with strict `hasValidCoursesCompatibilityTriggers()` & `verifyDatabaseCompatibility()` checks and `php database/migrate.php --verify`, failing closed without marking v7 complete when MySQL `TRIGGER` privilege is unavailable.
+  - Matched foreign-key integer signedness dynamically (`resolveIdType()`) to preserve signed `INT` primary keys on original tables.
+
+### Application & Security Compatibility Fixes
+- **Legacy Hydration & Certification (`functions/courses.php`, `functions/students.php`, `functions/certificates.php`, `functions/enrollments.php`, `functions/inquiries.php`, `functions/reports.php`, `verify_certificate.php`, `admin/students/view.php`):**
+  - Added non-destructive read-time fallbacks (`hydrateCourseRow()`, `hydrateStudentRow()`) and `COALESCE(cc.course_id, c.course_id)` resolution across verification, enrollment, and reporting queries.
+  - Fixed `getCertificateDataForView()` `SELECT`/`GROUP BY` for MySQL 8.0 `ONLY_FULL_GROUP_BY` compliance.
+  - Added `0`/`91` phone normalization for legacy 11/12-digit student numbers and `CID` search + safe display of non-sensitive institutional student fields (`batch`, `CID`, `school_name`, `city/state`, `date_of_joining`).
+  - Fixed `createCourseModule()` missing `'status'` array key warning in `functions/lms_content.php`.
+- **Documentation & Clean Release (`README.md`, `CPANEL_DEPLOYMENT_GUIDE.md`, `FINAL_COMPATIBILITY_AND_TEST_REPORT.md`):**
+  - Updated deployment & rollback procedures for live `abcoedtech_acesd` upgrades, MySQL `TRIGGER` privileges, missing binary asset migration, and `ACESD-FINAL-RELEASE.zip` verification.
 
 ## [2.7.0] - 2026-12-12 — Navigation, Dedicated Student Login & Certificate Verification, Website Content Simplification
 

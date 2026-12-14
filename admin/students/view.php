@@ -314,6 +314,24 @@ $initials = strtoupper(mb_substr($student['full_name'] ?? 'S', 0, 1));
                 ['fa-cake-candles',  'rgba(245,158,11,.1)',  '#b45309', 'Date of Birth',   $student['date_of_birth']    ?? ''],
                 ['fa-calendar-plus', 'rgba(16,185,129,.1)',  '#047857', 'Registered On',   $student['registration_date']?? ''],
             ];
+            if (!empty($student['batch']) && $student['batch'] !== 'none' && $student['batch'] !== '"none"') {
+                $pf[] = ['fa-layer-group', 'rgba(2,132,199,.1)', '#0284c7', 'Batch', (string)$student['batch']];
+            }
+            if (!empty($student['CID'])) {
+                $pf[] = ['fa-barcode', 'rgba(6,182,212,.1)', '#0e7490', 'CID', (string)$student['CID']];
+            }
+            if (!empty($student['school_name']) && $student['school_name'] !== '-') {
+                $pf[] = ['fa-school', 'rgba(59,130,246,.1)', '#2563eb', 'School / College', (string)$student['school_name']];
+            }
+            if (!empty($student['city']) || !empty($student['state'])) {
+                $locParts = array_filter([trim((string)($student['city'] ?? '')), trim((string)($student['state'] ?? ''))]);
+                if (!empty($locParts)) {
+                    $pf[] = ['fa-location-dot', 'rgba(16,185,129,.1)', '#047857', 'City / State', implode(', ', $locParts)];
+                }
+            }
+            if (!empty($student['date_of_joining'])) {
+                $pf[] = ['fa-calendar-check', 'rgba(245,158,11,.1)', '#b45309', 'Date of Joining', (string)$student['date_of_joining']];
+            }
             foreach ($pf as [$icon, $ibg, $ifg, $label, $val]):
             ?>
             <div class="vp-field-row">

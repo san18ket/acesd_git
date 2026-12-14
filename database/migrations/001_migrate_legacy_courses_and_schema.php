@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Migration 001: Upgrade legacy schemas (about, company_details, courses, students, certificates)
- * to authoritative PDF & application schemas without losing any existing data or relationships.
+ * while preserving all original tables, columns, historical data, and signedness.
  */
 return static function (PDO $pdo): void {
     $getColumns = static function (string $table) use ($pdo): array {
@@ -24,13 +24,23 @@ return static function (PDO $pdo): void {
         return $idx;
     };
 
+    $resolveIdType = static function (string $table) use ($pdo): string {
+        $stmt = $pdo->query("SHOW COLUMNS FROM `{$table}` LIKE 'id'");
+        if ($stmt && ($col = $stmt->fetch())) {
+            if (stripos((string)$col['Type'], 'unsigned') !== false) {
+                return 'INT UNSIGNED';
+            }
+        }
+        return 'INT';
+    };
+
     // 1. Ensure company_details.website is TEXT
     $compCols = $getColumns('company_details');
     if (isset($compCols['website']) && stripos((string)$compCols['website']['Type'], 'varchar') !== false) {
         $pdo->exec("ALTER TABLE `company_details` MODIFY `website` TEXT NOT NULL");
     }
 
-    // 2. Ensure about table has all required columns used by admin/frontend/about.php
+    // 2. Ensure about table has all required columns
     $aboutCols = $getColumns('about');
     if (isset($aboutCols['content']) && !isset($aboutCols['description'])) {
         $pdo->exec("ALTER TABLE `about` CHANGE `content` `description` TEXT NULL");
@@ -46,30 +56,30 @@ return static function (PDO $pdo): void {
         $pdo->exec("ALTER TABLE `about` ADD `stats` JSON NULL AFTER `features`");
     }
     if (!isset($aboutCols['section_badge'])) {
-        $pdo->exec("ALTER TABLE `about` ADD `section_badge` VARCHAR(255) NOT NULL DEFAULT '' AFTER `stats`");
+        $pdo->exec("ALTER TABLE `about` ADD `section_badge` VARCHAR(255) DEFAULT NULL");
     }
     if (!isset($aboutCols['section_title'])) {
-        $pdo->exec("ALTER TABLE `about` ADD `section_title` VARCHAR(255) NOT NULL DEFAULT '' AFTER `section_badge`");
+        $pdo->exec("ALTER TABLE `about` ADD `section_title` VARCHAR(255) DEFAULT NULL");
     }
     if (!isset($aboutCols['section_subtitle'])) {
-        $pdo->exec("ALTER TABLE `about` ADD `section_subtitle` TEXT NULL AFTER `section_title`");
+        $pdo->exec("ALTER TABLE `about` ADD `section_subtitle` TEXT NULL");
     }
     if (!isset($aboutCols['partners_title'])) {
-        $pdo->exec("ALTER TABLE `about` ADD `partners_title` VARCHAR(255) NOT NULL DEFAULT '' AFTER `section_subtitle`");
+        $pdo->exec("ALTER TABLE `about` ADD `partners_title` VARCHAR(255) DEFAULT NULL");
     }
     if (!isset($aboutCols['partners'])) {
-        $pdo->exec("ALTER TABLE `about` ADD `partners` JSON NULL AFTER `partners_title`");
+        $pdo->exec("ALTER TABLE `about` ADD `partners` LONGTEXT NULL");
     }
 
-    // 3. Migrate legacy courses table into PDF-compliant schema without fabricating missing content
-    $courseCols = $getColumns('courses');
+    // 3. Add new course columns alongside legacy fields without altering original values or breaking legacy INSERTs
+    $courseCols      = $getColumns('courses');
     $hadStatusBefore = isset($courseCols['status']);
 
     if (!isset($courseCols['course_code'])) {
         $pdo->exec("ALTER TABLE `courses` ADD `course_code` VARCHAR(50) NULL DEFAULT NULL AFTER `id`");
     }
     if (!isset($courseCols['title'])) {
-        $pdo->exec("ALTER TABLE `courses` ADD `title` VARCHAR(200) NOT NULL DEFAULT '' AFTER `course_code`");
+        $pdo->exec("ALTER TABLE `courses` ADD `title` VARCHAR(255) NOT NULL DEFAULT '' AFTER `course_code`");
     }
     if (!isset($courseCols['slug'])) {
         $pdo->exec("ALTER TABLE `courses` ADD `slug` VARCHAR(220) NULL DEFAULT NULL AFTER `title`");
@@ -114,7 +124,7 @@ return static function (PDO $pdo): void {
         $pdo->exec("ALTER TABLE `courses` ADD `syllabus` VARCHAR(255) NOT NULL DEFAULT ''");
     }
 
-    // Backfill legacy rows safely (preserve actual values; deduplicate identifiers case-insensitively)
+    // Backfill only new/empty compatibility fields without modifying any original column or timestamp (`duration`, `updated_at`, etc.)
     $rows = $pdo->query("SELECT * FROM `courses` ORDER BY `id` ASC")->fetchAll();
     $usedCodes = [];
     $usedSlugs = [];
@@ -126,9 +136,9 @@ return static function (PDO $pdo): void {
             `slug` = :slug,
             `short_description` = :short_description,
             `full_syllabus` = :full_syllabus,
-            `duration` = :duration,
             `thumbnail_path` = :thumbnail_path,
-            `status` = :status
+            `status` = :status,
+            `updated_at` = `updated_at`
         WHERE `id` = :id
     ");
 
@@ -138,7 +148,7 @@ return static function (PDO $pdo): void {
         if ($title === '' && isset($r['name'])) {
             $title = trim((string)$r['name']);
         }
-        $title = mb_substr($title, 0, 200);
+        $title = mb_substr($title, 0, 255);
 
         $rawCode = strtoupper(trim((string)($r['course_code'] ?? '')));
         if ($rawCode === '') {
@@ -201,9 +211,6 @@ return static function (PDO $pdo): void {
             $fullSyllabus = $legacyDesc;
         }
 
-        // Preserve existing duration accurately without fabricating missing duration text
-        $duration = mb_substr(trim((string)($r['duration'] ?? '')), 0, 100);
-
         $thumbPath = $r['thumbnail_path'] ?? null;
         if (($thumbPath === null || trim((string)$thumbPath) === '') && !empty($r['thumb'])) {
             $thumbPath = trim((string)$r['thumb']);
@@ -219,16 +226,15 @@ return static function (PDO $pdo): void {
             ':slug'              => $slug,
             ':short_description' => $shortDesc,
             ':full_syllabus'     => $fullSyllabus,
-            ':duration'          => $duration,
             ':thumbnail_path'    => $thumbPath ?: null,
             ':status'            => $status,
             ':id'                => $id,
         ]);
     }
 
-    // Enforce NOT NULL and indexes on courses
-    $pdo->exec("ALTER TABLE `courses` MODIFY `course_code` VARCHAR(50) NOT NULL");
-    $pdo->exec("ALTER TABLE `courses` MODIFY `slug` VARCHAR(220) NOT NULL");
+    // Keep course_code & slug nullable with UNIQUE constraints so direct legacy INSERTs never fail on missing defaults
+    $pdo->exec("ALTER TABLE `courses` MODIFY `course_code` VARCHAR(50) NULL DEFAULT NULL");
+    $pdo->exec("ALTER TABLE `courses` MODIFY `slug` VARCHAR(220) NULL DEFAULT NULL");
 
     $courseIdx = $getIndexes('courses');
     if (!isset($courseIdx['uq_courses_course_code']) && !isset($courseIdx['course_code'])) {
@@ -241,7 +247,7 @@ return static function (PDO $pdo): void {
         $pdo->exec("ALTER TABLE `courses` ADD INDEX `idx_status_order` (`status`, `display_order`)");
     }
 
-    // 4. Ensure legacy students / student_courses / certificates columns exist
+    // 4. Ensure students / student_courses / certificates required columns exist (without removing legacy fields)
     $stuCols = $getColumns('students');
     if (!isset($stuCols['registration_no'])) {
         $pdo->exec("ALTER TABLE `students` ADD `registration_no` VARCHAR(100) NOT NULL DEFAULT '' AFTER `student_id`");
@@ -261,9 +267,10 @@ return static function (PDO $pdo): void {
         $pdo->exec("ALTER TABLE `student_courses` ADD `certification_status` VARCHAR(20) NOT NULL DEFAULT 'not_certified' AFTER `status`");
     }
 
+    $coursesIdType = $resolveIdType('courses');
     $certCols = $getColumns('certificates');
     if (!isset($certCols['course_id'])) {
-        $pdo->exec("ALTER TABLE `certificates` ADD `course_id` INT DEFAULT NULL AFTER `student_id`");
+        $pdo->exec("ALTER TABLE `certificates` ADD `course_id` {$coursesIdType} DEFAULT NULL AFTER `student_id`");
     }
     if (!isset($certCols['registration_no'])) {
         $pdo->exec("ALTER TABLE `certificates` ADD `registration_no` VARCHAR(100) NOT NULL DEFAULT '' AFTER `course_id`");
