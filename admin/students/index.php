@@ -1,0 +1,1509 @@
+<?php
+$requiredPermission = 'students_view';
+require_once __DIR__ . '/../includes/auth_check.php';
+
+$page     = max(1, (int)($_GET['page'] ?? 1));
+$limitRaw = (int)($_GET['limit'] ?? 25);
+$limit    = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
+$search   = trim((string)($_GET['search'] ?? ''));
+$status   = trim((string)($_GET['status'] ?? 'all'));
+$courseId = (int)($_GET['course_id'] ?? 0);
+$filters  = ['search' => $search, 'status' => $status, 'course_id' => $courseId];
+$list     = listStudents($filters, $page, $limit);
+$courses  = getAllCourses();
+$csrf     = ensureCsrfToken();
+$totalPages = $list['total'] > 0 ? (int)ceil($list['total'] / $limit) : 1;
+
+$flashSuccess = '';
+$flashError   = '';
+if (!empty($_GET['added']))     $flashSuccess = 'Student added successfully.';
+if (!empty($_GET['updated']))   $flashSuccess = 'Student updated successfully.';
+if (!empty($_GET['deleted']))   $flashSuccess = 'Student deleted successfully.';
+if (!empty($_GET['certified'])) $flashSuccess = 'Course certified! Certificate ID: ' . htmlspecialchars($_GET['certified']);
+if (!empty($_GET['error']))     $flashError   = htmlspecialchars($_GET['error']);
+
+// Load per-course cert status for each student row
+$studentCertData = [];
+foreach ($list['rows'] as $row) {
+    $studentCertData[(int)$row['id']] = getStudentCoursesCertStatus((int)$row['id']);
+}
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
+    <style>
+        .stu-table th { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; background:#faf7ff; font-weight:700; }
+        .stu-table td { vertical-align:middle; }
+        .stu-table tr:last-child td { border-bottom:0; }
+        .course-badge { display:inline-block; background:#f3f4f6; color:#374151; border-radius:999px; padding:3px 9px; font-size:.68rem; font-weight:600; margin:2px 2px 2px 0; }
+        .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
+        .pill-certified { background:rgba(16,185,129,.12); color:#047857; }
+        .pill-partial   { background:rgba(245,158,11,.12);  color:#b45309; }
+        .pill-pending   { background:rgba(100,116,139,.1);  color:#475569; }
+        .stu-avatar { width:38px; height:38px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.85rem; flex-shrink:0; }
+        .action-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; font-size:.75rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; transition:all .2s; }
+        .ab-view  { background:#e0f2fe; color:#0369a1; }
+        .ab-edit  { background:#f3f4f6; color:#374151; }
+        .ab-cert  { background:rgba(16,185,129,.12); color:#047857; }
+        .ab-del   { background:#fee2e2; color:#b91c1c; }
+        .ab-vcert { background:rgba(6,182,212,.1); color:#0e7490; }
+        .action-btn:hover { filter:brightness(.92); transform:translateY(-1px); }
+        .empty-state { text-align:center; padding:48px 16px; color:#94a3b8; }
+        .empty-state i { font-size:2.5rem; margin-bottom:12px; display:block; }
+        .pg-btn { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; padding:0 10px; border-radius:8px; font-size:.8rem; font-weight:600; text-decoration:none; border:1px solid #e5e7eb; color:#374151; background:#fff; transition:all .2s; }
+        .pg-btn:hover, .pg-btn.active { background:linear-gradient(135deg,#002d54,#0284c7); color:#fff; border-color:transparent; }
+        .pg-btn.disabled { opacity:.4; pointer-events:none; }
+        .filter-form select, .filter-form input[type=text] { border:1px solid #e5e7eb; border-radius:10px; padding:9px 12px; font-size:.85rem; background:#fff; }
+        .filter-form select:focus, .filter-form input:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
+        /* ── Course dropdown portal ── */
+        .course-dropdown-btn { border:1px solid #e5e7eb; border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap; }
+        .course-dropdown-btn:hover { border-color:#0284c7; color:#0284c7; }
+        #coursePortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:240px; box-shadow:0 12px 40px rgba(0,45,84,.15),0 2px 8px rgba(0,90,156,.08); display:none; overflow:hidden; }
+        #coursePortal.open { display:block; animation:portalIn .15s cubic-bezier(.16,1,.3,1); }
+        .course-portal-header { padding:10px 14px 8px; border-bottom:1px solid #f1f5f9; font-size:.62rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#002d54; }
+        .course-menu-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 14px; cursor:pointer; font-size:.82rem; transition:background .15s; border-bottom:1px solid #f1f5f9; }
+        .course-menu-item:last-child { border-bottom:0; }
+        .course-menu-item:hover { background:#f0f7fd; }
+        .course-menu-item.selected { background:#e0f2fe; color:#0369a1; }
+        .cert-dot-ok { color:#047857; font-size:.72rem; display:inline-flex; align-items:center; gap:3px; }
+        .cert-dot-no { color:#94a3b8; font-size:.72rem; display:inline-flex; align-items:center; gap:3px; }
+        /* ── Action menu portal ── */
+        .act-menu-btn { width:30px; height:30px; border-radius:8px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:.9rem; color:#64748b; transition:all .2s; }
+        .act-menu-btn:hover { background:#f3f4f6; border-color:#0284c7; color:#0284c7; }
+        #actionPortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:180px; box-shadow:0 12px 40px rgba(0,45,84,.15),0 2px 8px rgba(0,90,156,.08); display:none; overflow:hidden; padding:6px; }
+        #actionPortal.open { display:block; animation:portalIn .15s cubic-bezier(.16,1,.3,1); }
+        .ap-item { display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:9px; font-size:.8rem; font-weight:600; cursor:pointer; text-decoration:none; transition:background .15s; color:#374151; border:none; background:none; width:100%; text-align:left; }
+        .ap-item:hover { background:#f0f7fd; color:#002d54; }
+        .ap-item.ap-cert:hover { background:rgba(16,185,129,.08); color:#047857; }
+        .ap-item.ap-del:hover  { background:#fef2f2; color:#b91c1c; }
+        .ap-item.ap-vcert:hover { background:rgba(6,182,212,.08); color:#0e7490; }
+        .ap-icon { width:26px; height:26px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:.72rem; flex-shrink:0; }
+        .ap-item .ap-icon-view  { background:#e0f2fe; color:#0369a1; }
+        .ap-item .ap-icon-edit  { background:#f3f4f6; color:#374151; }
+        .ap-item .ap-icon-cert  { background:rgba(16,185,129,.12); color:#047857; }
+        .ap-item .ap-icon-del   { background:#fee2e2; color:#b91c1c; }
+        .ap-item .ap-icon-vcert { background:rgba(6,182,212,.1); color:#0e7490; }
+        .ap-divider { height:1px; background:#f1f5f9; margin:4px 0; }
+        @keyframes portalIn { from{opacity:0;transform:translateY(-6px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+        /* ── misc ── */
+        .student-meta { font-size:.7rem; color:#94a3b8; margin-top:1px; }
+        .grade-select { border:1px solid #e5e7eb; border-radius:10px; padding:10px 13px; width:100%; font-size:.88rem; }
+        .grade-select:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
+
+        /* ── Course Column Professional Card & Option Styles ── */
+        .course-display-card {
+            background:#f8fafc;
+            border:1px solid #e2e8f0;
+            border-radius:10px;
+            padding:7px 10px;
+            box-shadow:0 1px 2px rgba(0,0,0,.03);
+            transition:all .2s ease;
+            max-width:320px;
+        }
+        .course-display-card:hover {
+            background:#ffffff;
+            border-color:#cbd5e1;
+            box-shadow:0 3px 10px rgba(0,0,0,.06);
+        }
+        .course-pill-name {
+            font-size:.78rem;
+            font-weight:700;
+            color:#002d54;
+            letter-spacing:.01em;
+            display:inline-flex;
+            align-items:center;
+            max-width:200px;
+        }
+        .course-select-wrap {
+            position:relative;
+            display:flex;
+            align-items:center;
+        }
+        .course-select-wrap .select-icon {
+            position:absolute;
+            left:8px;
+            top:50%;
+            transform:translateY(-50%);
+            font-size:.72rem;
+            color:#0284c7;
+            pointer-events:none;
+            z-index:2;
+        }
+        .course-option-select {
+            width:100%;
+            font-size:.76rem;
+            font-weight:700;
+            color:#0f172a;
+            background-color:#ffffff;
+            border:1px solid #cbd5e1;
+            border-radius:7px;
+            padding:3px 22px 3px 24px;
+            cursor:pointer;
+            line-height:1.4;
+            transition:all .15s ease;
+            appearance:none;
+            -webkit-appearance:none;
+            background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+            background-repeat:no-repeat;
+            background-position:right 6px center;
+        }
+        .course-option-select:focus {
+            outline:none;
+            border-color:#0284c7;
+            box-shadow:0 0 0 2px rgba(2,132,199,.15);
+        }
+        .btn-edit-num {
+            width:22px;
+            height:22px;
+            border-radius:6px;
+            background:rgba(2,132,199,.08);
+            color:#0284c7;
+            border:none;
+            cursor:pointer;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            font-size:.64rem;
+            transition:all .15s;
+            padding:0;
+            flex-shrink:0;
+        }
+        .btn-edit-num:hover {
+            background:#0284c7;
+            color:#fff;
+            transform:scale(1.05);
+        }
+        .badge-cert-mini {
+            width:18px;
+            height:18px;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            font-size:.72rem;
+            flex-shrink:0;
+        }
+        .badge-cert-mini.ok { color:#059669; }
+        .badge-cert-mini.pending { color:#94a3b8; }
+        .course-num-stack {
+            display:flex;
+            flex-direction:column;
+            gap:3px;
+            margin-top:5px;
+            transition:opacity .2s ease;
+        }
+        .course-num-stack.fade-pulse {
+            animation:fadeInQuick .25s ease-out;
+        }
+        @keyframes fadeInQuick {
+            from { opacity:.4; transform:translateY(-2px); }
+            to   { opacity:1; transform:translateY(0); }
+        }
+        .course-id-line {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:8px;
+            background:#ffffff;
+            border:1px solid #e2e8f0;
+            border-radius:6px;
+            padding:2px 7px;
+            box-shadow:0 1px 2px rgba(0,0,0,.02);
+            font-size:.73rem;
+        }
+        .course-id-label {
+            font-size:.62rem;
+            font-weight:800;
+            color:#475569;
+            letter-spacing:.04em;
+            text-transform:uppercase;
+            flex-shrink:0;
+            display:inline-flex;
+            align-items:center;
+            gap:4px;
+        }
+        .course-id-val {
+            font-weight:700;
+            color:#0f172a;
+            font-size:.74rem;
+            text-align:right;
+            word-break:break-all;
+        }
+        .course-id-val.font-mono {
+            font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size:.73rem;
+        }
+        .course-id-val.unassigned {
+            color:#94a3b8;
+            font-style:italic;
+            font-weight:500;
+        }
+        .multi-count-pill {
+            font-size:.62rem;
+            font-weight:700;
+            color:#0284c7;
+            background:#e0f2fe;
+            border-radius:999px;
+            padding:1px 6px;
+            letter-spacing:.02em;
+        }
+        .btn-more-courses {
+            border:1px dashed #cbd5e1;
+            background:#fff;
+            color:#0284c7;
+            font-size:.68rem;
+            font-weight:700;
+            border-radius:6px;
+            padding:2px 7px;
+            cursor:pointer;
+            transition:all .15s;
+        }
+        .btn-more-courses:hover {
+            background:#e0f2fe;
+            border-color:#0284c7;
+        }
+        .btn-manage-all-num {
+            border:none;
+            background:transparent;
+            color:#002d54;
+            font-size:.68rem;
+            font-weight:700;
+            cursor:pointer;
+            padding:2px 4px;
+            text-decoration:underline;
+            text-underline-offset:2px;
+            transition:color .15s;
+        }
+        .btn-manage-all-num:hover {
+            color:#0284c7;
+        }
+        /* Enhanced Course Portal Card */
+        #coursePortal {
+            min-width: min(320px, calc(100vw - 24px));
+            max-width: min(360px, calc(100vw - 24px));
+        }
+        .course-portal-card {
+            padding:11px 14px;
+            border-bottom:1px solid #f1f5f9;
+            transition:background .15s;
+        }
+        .course-portal-card:last-child {
+            border-bottom:0;
+        }
+        .course-portal-card:hover {
+            background:#f8fafc;
+        }
+        .portal-num-badge {
+            font-size:.68rem;
+            background:#f1f5f9;
+            border:1px solid #e2e8f0;
+            border-radius:4px;
+            padding:1px 6px;
+            color:#334155;
+            font-weight:600;
+            display:inline-block;
+        }
+        .portal-action-link {
+            font-size:.7rem;
+            font-weight:700;
+            padding:3px 8px;
+            border-radius:6px;
+            text-decoration:none;
+            display:inline-flex;
+            align-items:center;
+            gap:4px;
+            border:none;
+            cursor:pointer;
+            transition:all .15s;
+        }
+        .pal-cert { background:rgba(16,185,129,.12); color:#047857; }
+        .pal-cert:hover { background:#10b981; color:#fff; }
+        .pal-edit { background:rgba(2,132,199,.1); color:#0284c7; }
+        .pal-edit:hover { background:#0284c7; color:#fff; }
+        .pal-view { background:rgba(6,182,212,.1); color:#0e7490; }
+        .pal-view:hover { background:#06b6d4; color:#fff; }
+
+        /* ══════════════════════════════════════════════════════════════
+           Responsive Device Table -> Professional Cards Transformation
+           ══════════════════════════════════════════════════════════════ */
+        .card-field-label {
+            display:none; /* Hidden on desktop table view */
+        }
+
+        @media (max-width: 991.98px) {
+            .glass-card-table {
+                background:transparent !important;
+                border:none !important;
+                box-shadow:none !important;
+                padding:0 !important;
+            }
+            .table-responsive-wrapper {
+                overflow:visible !important;
+            }
+
+            /* Hide table header */
+            .stu-table thead {
+                display:none !important;
+            }
+
+            /* Convert table to card list */
+            .stu-table {
+                display:block !important;
+                width:100% !important;
+                border:none !important;
+            }
+            .stu-table tbody {
+                display:flex !important;
+                flex-direction:column !important;
+                gap:16px !important;
+                padding:4px 0 !important;
+            }
+
+            /* Each student row becomes a card */
+            .stu-table tr.stu-row-card {
+                display:grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                background:#ffffff !important;
+                border:1px solid #e2e8f0 !important;
+                border-radius:18px !important;
+                padding:16px 18px !important;
+                box-shadow:0 4px 18px rgba(0,45,84,.05) !important;
+                position:relative !important;
+                gap:10px !important;
+                transition:all .2s ease !important;
+            }
+            .stu-table tr.stu-row-card:hover {
+                box-shadow:0 8px 24px rgba(0,45,84,.09) !important;
+                border-color:#cbd5e1 !important;
+                transform:translateY(-2px);
+            }
+
+            /* Cell common properties in card */
+            .stu-table tr.stu-row-card > td {
+                padding:0 !important;
+                border:none !important;
+                box-sizing:border-box !important;
+            }
+
+            /* Profile (Avatar, Name, Email) spans full width at top */
+            .stu-td-profile {
+                grid-column: 1 / -1 !important;
+                padding-right:48px !important; /* Space for the top-right 3-dot action button */
+            }
+            .stu-avatar {
+                width:44px !important;
+                height:44px !important;
+                font-size:.92rem !important;
+                border:2px solid #e2e8f0 !important;
+            }
+            .stu-name {
+                font-size:.95rem !important;
+                color:#002d54 !important;
+            }
+            .stu-email {
+                font-size:.76rem !important;
+            }
+
+            /* Action menu button pinned to top-right corner of card */
+            .stu-td-courses {
+                min-width: 0 !important;
+                width: 100% !important;
+            }
+            .stu-td-actions {
+                position:absolute !important;
+                top:14px !important;
+                right:14px !important;
+                width:auto !important;
+                z-index:3 !important;
+            }
+            .stu-td-actions .act-menu-btn {
+                width:34px !important;
+                height:34px !important;
+                background:#f8fafc !important;
+                border-color:#e2e8f0 !important;
+                border-radius:10px !important;
+                font-size:.95rem !important;
+            }
+            .stu-td-actions .act-menu-btn:hover {
+                background:#002d54 !important;
+                color:#ffffff !important;
+            }
+
+            /* Info mini-cards (Student ID, Contact, Registered, Status) */
+            .card-field-label {
+                display:inline-flex !important;
+                align-items:center !important;
+                font-size:.65rem !important;
+                font-weight:800 !important;
+                color:#64748b !important;
+                text-transform:uppercase !important;
+                letter-spacing:.04em !important;
+                margin-right:6px !important;
+                flex-shrink:0 !important;
+            }
+            .stu-td-id, .stu-td-contact, .stu-td-regdate, .stu-td-status {
+                display:flex !important;
+                align-items:center !important;
+                background:#f8fafc !important;
+                border:1px solid #f1f5f9 !important;
+                border-radius:10px !important;
+                padding:8px 12px !important;
+                min-height:38px !important;
+            }
+            .stu-td-id {
+                grid-column: 1 / 2 !important;
+            }
+            .stu-td-contact {
+                grid-column: 2 / 3 !important;
+            }
+            .stu-td-regdate {
+                grid-column: 1 / 2 !important;
+            }
+            .stu-td-status {
+                grid-column: 2 / 3 !important;
+            }
+            .stu-code-badge {
+                font-size:.82rem !important;
+                font-weight:700 !important;
+            }
+            .stu-td-status .status-pill {
+                font-size:.72rem !important;
+                padding:3px 9px !important;
+            }
+
+            /* Courses Column: Prominent Block */
+            .stu-td-courses {
+                grid-column: 1 / -1 !important;
+                display:block !important;
+                width:100% !important;
+                min-width:0 !important;
+                margin-top:2px !important;
+            }
+            .stu-td-courses .course-display-card {
+                max-width:100% !important;
+                width:100% !important;
+                box-sizing:border-box !important;
+                background:#f0f7ff !important;
+                border:1px solid #bae6fd !important;
+                border-radius:14px !important;
+                padding:11px 13px !important;
+                box-shadow:none !important;
+            }
+            .stu-td-courses .course-option-select {
+                font-size:.82rem !important;
+                padding:5px 24px 5px 26px !important;
+                background-color:#ffffff !important;
+            }
+            .stu-td-courses .course-id-line {
+                padding:4px 9px !important;
+            }
+            .stu-td-courses .course-id-label {
+                font-size:.65rem !important;
+            }
+            .stu-td-courses .course-id-val {
+                font-size:.78rem !important;
+            }
+
+            /* Empty state in card view */
+            .stu-table tr.empty-row-card {
+                display:block !important;
+                background:#ffffff !important;
+                border:1px solid #e2e8f0 !important;
+                border-radius:18px !important;
+            }
+            .stu-table tr.empty-row-card > td {
+                display:block !important;
+                width:100% !important;
+            }
+        }
+
+        /* Phone Portrait view (< 576px) */
+        @media (max-width: 575.98px) {
+            .stu-table tr.stu-row-card {
+                grid-template-columns: 1fr !important;
+                padding:14px !important;
+            }
+            .stu-td-id, .stu-td-contact, .stu-td-regdate, .stu-td-status {
+                grid-column: 1 / -1 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<?php include __DIR__ . '/../includes/sidebar.php'; ?>
+<div class="overlay" id="overlay"></div>
+
+<div class="main-content" id="mainContent">
+    <?php include __DIR__ . '/../includes/navbar.php'; ?>
+
+    <?php if ($flashSuccess): ?>
+        <div class="alert alert-success flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;">
+            <i class="fas fa-check-circle"></i> <?= $flashSuccess ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($flashError): ?>
+        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:600;">
+            <i class="fas fa-exclamation-circle"></i> <?= $flashError ?>
+        </div>
+    <?php endif; ?>
+
+    <!-- Page Header -->
+    <div class="glass-card flex justify-between items-center flex-wrap gap-3 mb-3" style="padding:1.2rem 1.5rem;">
+        <div>
+            <div style="font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#94a3b8;">Student Management</div>
+            <h4 class="mb-0 mt-1" style="font-weight:800;">All Students</h4>
+            <div class="text-xs text-slate-500 mt-1"><?= number_format($list['total']) ?> student<?= $list['total'] !== 1 ? 's' : '' ?> found</div>
+        </div>
+        <a href="add.php" class="btn-primary-grad-sm" style="padding:10px 20px;font-size:.85rem;border-radius:12px;text-decoration:none;">
+            <i class="fas fa-user-plus mr-1"></i> Add Student
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="glass-card mb-3" style="padding:1.2rem 1.5rem;">
+        <form method="GET" class="filter-form">
+            <div class="grid grid-cols-12 gap-2 items-end">
+                <div class="col-span-12 md:col-span-4">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Search</label>
+                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="ID, Reg No., Enroll No., name, email…" style="width:100%;">
+                </div>
+                <div class="col-span-6 md:col-span-2">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Status</label>
+                    <select name="status" style="width:100%;">
+                        <option value="all"              <?= $status === 'all'               ? 'selected' : '' ?>>All Status</option>
+                        <option value="Certified"        <?= $status === 'Certified'         ? 'selected' : '' ?>>Certified</option>
+                        <option value="Partially Certified" <?= $status === 'Partially Certified' ? 'selected' : '' ?>>Partially Certified</option>
+                        <option value="Not Certified"    <?= $status === 'Not Certified'     ? 'selected' : '' ?>>Not Certified</option>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-3">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Course</label>
+                    <select name="course_id" style="width:100%;">
+                        <option value="0">All Courses</option>
+                        <?php foreach ($courses as $c): ?>
+                            <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-2">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Per Page</label>
+                    <select name="limit" style="width:100%;">
+                        <?php foreach ([10, 25, 50, 100] as $l): ?>
+                            <option value="<?= $l ?>" <?= $limit === $l ? 'selected' : '' ?>><?= $l ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-span-12 md:col-span-1 flex gap-2">
+                    <button type="submit" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;white-space:nowrap;" title="Filter"><i class="fas fa-search"></i> <span class="md:hidden">Filter</span></button>
+                    <a href="index.php" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;background:linear-gradient(135deg,#64748b,#94a3b8);text-decoration:none;" title="Reset"><i class="fas fa-times"></i> <span class="md:hidden">Reset</span></a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Table -->
+    <div class="glass-card glass-card-table" style="padding:0;overflow:hidden;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto;">
+            <table class="stu-table" style="width:100%;border-collapse:collapse;">
+                <thead>
+                    <tr>
+                        <th style="padding:14px 16px;">Student</th>
+                        <th style="padding:14px 16px;">Student ID</th>
+                        <th style="padding:14px 16px;">Contact</th>
+                        <th style="padding:14px 16px;min-width:270px;">Courses</th>
+                        <th style="padding:14px 16px;">Registered</th>
+                        <th style="padding:14px 16px;">Status</th>
+                        <th style="padding:14px 16px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (empty($list['rows'])): ?>
+                    <tr class="empty-row-card"><td colspan="7">
+                        <div class="empty-state"><i class="fas fa-user-graduate"></i>
+                            <div class="font-bold mb-1">No students found</div>
+                            <div class="text-xs">Try changing your search or filters.</div>
+                        </div>
+                    </td></tr>
+                <?php else: foreach ($list['rows'] as $row):
+                    $stu       = $row;
+                    $sid       = (int)$stu['id'];
+                    $stuStatus = $stu['status'] ?? 'Not Certified';
+                    $isCert    = $stuStatus === 'Certified';
+                    $isPartial = $stuStatus === 'Partially Certified';
+                    $photo     = !empty($stu['profile_photo']) ? resolveUploadUrl('students', (string)$stu['profile_photo']) : '';
+                    $initials  = strtoupper(mb_substr($stu['full_name'] ?? 'S', 0, 1));
+                    $certData  = $studentCertData[$sid] ?? [];
+                    $statusClass = $isCert ? 'pill-certified' : ($isPartial ? 'pill-partial' : 'pill-pending');
+                    $statusIcon  = $isCert ? 'fas fa-certificate' : ($isPartial ? 'fas fa-adjust' : 'fas fa-clock');
+                    $escapedStuName = htmlspecialchars(addslashes($stu['full_name'] ?? ''), ENT_QUOTES);
+                ?>
+                    <tr class="stu-row-card" style="border-bottom:1px solid #f1f5f9;">
+                        <td class="stu-td-profile" style="padding:12px 16px;">
+                            <div class="flex items-center gap-2">
+                                <?php if ($photo): ?>
+                                    <img src="<?= $photo ?>" alt="" class="stu-avatar" style="width:38px;height:38px;border-radius:50%;object-fit:cover;">
+                                <?php else: ?>
+                                    <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
+                                <?php endif; ?>
+                                <div class="truncate" style="max-width:calc(100% - 46px);">
+                                    <div class="font-bold stu-name" style="font-size:.88rem;"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
+                                    <div class="text-xs text-slate-500 stu-email truncate"><?= htmlspecialchars($stu['email'] ?? '') ?></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="stu-td-id" style="padding:12px 16px;">
+                            <span class="card-field-label"><i class="fas fa-id-card"></i> ID:</span>
+                            <code class="stu-code-badge" style="font-size:.78rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($stu['student_id'] ?? '') ?></code>
+                        </td>
+                        <td class="stu-td-contact" style="padding:12px 16px;">
+                            <span class="card-field-label"><i class="fas fa-phone"></i> Phone:</span>
+                            <div class="text-xs font-semibold stu-contact-val"><?= htmlspecialchars($stu['mobile'] ?? 'N/A') ?></div>
+                        </td>
+                        <td class="stu-td-courses" style="padding:12px 16px;min-width:270px;" id="stu-courses-cell-<?= $sid ?>">
+                            <?php if (empty($certData)): ?>
+                                <span class="text-xs text-slate-500" style="font-style:italic;">No course enrolled</span>
+                            <?php elseif (count($certData) === 1):
+                                $c = $certData[0];
+                                $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                $cEnr = $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                            ?>
+                                <div class="course-display-card">
+                                    <div class="flex items-center justify-between gap-1 mb-1">
+                                        <span class="course-pill-name truncate" title="<?= htmlspecialchars($c['course_name']) ?>">
+                                            <i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i>
+                                            <?= htmlspecialchars($c['course_name']) ?>
+                                        </span>
+                                        <div class="flex items-center gap-1">
+                                            <span class="badge-cert-mini <?= $c['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $c['is_certified'] ? 'Certified' : 'Pending' ?>">
+                                                <i class="fas <?= $c['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
+                                            </span>
+                                            <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(<?= $sid ?>, <?= (int)$c['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($c['course_name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cReg), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cEnr), ENT_QUOTES) ?>')" title="Edit Reg & Enroll No">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="course-num-stack">
+                                        <div class="course-id-line" title="Registration No.">
+                                            <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                            <span class="course-id-val <?= empty($cReg) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cReg ?: 'Not set') ?></span>
+                                        </div>
+                                        <div class="course-id-line" title="Enrollment No.">
+                                            <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                            <span class="course-id-val font-mono <?= empty($cEnr) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cEnr ?: 'Not set') ?></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php else:
+                                $firstCourse = $certData[0];
+                                $fReg = $firstCourse['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                $fEnr = $firstCourse['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                            ?>
+                                <div class="course-display-card">
+                                    <div class="flex items-center justify-between gap-1 mb-1">
+                                        <div class="course-select-wrap flex-1">
+                                            <i class="fas fa-graduation-cap select-icon"></i>
+                                            <select class="course-option-select" id="course-select-<?= $sid ?>" onchange="onCourseSelectChange(this, <?= $sid ?>, '<?= $escapedStuName ?>')">
+                                                <?php foreach ($certData as $idx => $c):
+                                                    $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                                    $cEnr = $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                                                ?>
+                                                    <option value="<?= (int)$c['course_id'] ?>"
+                                                        data-name="<?= htmlspecialchars($c['course_name']) ?>"
+                                                        data-reg="<?= htmlspecialchars($cReg) ?>"
+                                                        data-enr="<?= htmlspecialchars($cEnr) ?>"
+                                                        data-cert="<?= $c['is_certified'] ? '1' : '0' ?>"
+                                                        data-certid="<?= htmlspecialchars($c['certificate_id'] ?? '') ?>"
+                                                        <?= $idx === 0 ? 'selected' : '' ?>>
+                                                        <?= ($idx + 1) . '. ' . htmlspecialchars($c['course_name']) . ($c['is_certified'] ? ' ✓' : '') ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="multi-count-pill" title="Total Enrolled Courses"><?= count($certData) ?></span>
+                                            <span id="course-cert-badge-<?= $sid ?>" class="badge-cert-mini <?= $firstCourse['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $firstCourse['is_certified'] ? 'Certified' : 'Pending' ?>">
+                                                <i class="fas <?= $firstCourse['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
+                                            </span>
+                                            <button type="button" class="btn-edit-num" id="btn-edit-selected-<?= $sid ?>"
+                                                onclick="openEditActiveCourse(<?= $sid ?>, '<?= $escapedStuName ?>')"
+                                                title="Edit Reg & Enroll No for selected course">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="course-num-stack" id="course-num-stack-<?= $sid ?>">
+                                        <div class="course-id-line" title="Registration No.">
+                                            <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                            <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not set') ?></span>
+                                        </div>
+                                        <div class="course-id-line" title="Enrollment No.">
+                                            <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                            <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-<?= $sid ?>"><?= htmlspecialchars($fEnr ?: 'Not set') ?></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="stu-td-regdate" style="padding:12px 16px;">
+                            <span class="card-field-label"><i class="fas fa-calendar-alt"></i> Reg Date:</span>
+                            <div class="text-xs text-slate-500 stu-reg-val"><?= htmlspecialchars($stu['registration_date'] ?? 'N/A') ?></div>
+                        </td>
+                        <td class="stu-td-status" style="padding:12px 16px;">
+                            <span class="card-field-label"><i class="fas fa-shield-alt"></i> Status:</span>
+                            <span class="status-pill <?= $statusClass ?>">
+                                <i class="<?= $statusIcon ?> mr-1"></i><?= htmlspecialchars($stuStatus) ?>
+                            </span>
+                        </td>
+                        <td class="stu-td-actions" style="padding:12px 16px;">
+                            <?php
+                                $canCertify   = userCanAccess('students_certify') && !empty($certData);
+                                $certify1     = $canCertify && count($certData) === 1 && !$certData[0]['is_certified'];
+                                $certifyMulti = $canCertify && count($certData) > 1;
+                                $certifiedList = array_values(array_filter($certData, fn($c) => !empty($c['is_certified']) && !empty($c['certificate_id'])));
+                                $actionsJson  = htmlspecialchars(json_encode([
+                                    'sid'          => $sid,
+                                    'viewUrl'      => 'view.php?id=' . $sid,
+                                    'editUrl'      => 'edit.php?id=' . $sid,
+                                    'name'         => $stu['full_name'] ?? '',
+                                    'reg'          => $stu['registration_no'] ?? '',
+                                    'enr'          => $stu['enrollment_no'] ?? '',
+                                    'courses'      => array_map(fn($c) => [
+                                        'course_id'      => (int)$c['course_id'],
+                                        'course_name'    => $c['course_name'],
+                                        'registration_no'=> $c['registration_no'] ?: ($stu['registration_no'] ?? ''),
+                                        'enrollment_no'  => $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? ''),
+                                        'is_certified'   => (bool)$c['is_certified'],
+                                        'certificate_id' => $c['certificate_id'] ?? '',
+                                    ], $certData),
+                                    'canDelete'    => !$isCert && !$isPartial,
+                                    'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
+                                    'certList'     => array_map(fn($c) => [
+                                        'course_id'      => (int)$c['course_id'],
+                                        'course_name'    => $c['course_name'],
+                                        'certificate_id' => $c['certificate_id'],
+                                        'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
+                                    ], $certifiedList),
+                                    'certify1'     => $certify1,
+                                    'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
+                                    'certify1Name' => $certify1 ? ($certData[0]['course_name'] ?? '') : '',
+                                    'certify1Reg'  => $certify1 ? ($certData[0]['registration_no'] ?: ($stu['registration_no'] ?? '')) : '',
+                                    'certify1Enr'  => $certify1 ? ($certData[0]['enrollment_no'] ?: ($stu['enrollment_no'] ?? '')) : '',
+                                    'certifyMulti' => $certifyMulti,
+                                ]), ENT_QUOTES);
+                            ?>
+                            <button class="act-menu-btn" data-actions="<?= $actionsJson ?>" onclick="openActionPortal(this)" title="Actions">
+                                <i class="fas fa-ellipsis-vertical"></i>
+                            </button>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <?php if ($list['total'] > 0): ?>
+        <div class="flex justify-between items-center flex-wrap gap-2 px-4 py-3" style="border-top:1px solid #f1f5f9;">
+            <div class="text-xs text-slate-500">
+                Showing <?= number_format(($page - 1) * $limit + 1) ?>&ndash;<?= number_format(min($page * $limit, $list['total'])) ?> of <?= number_format($list['total']) ?> students
+            </div>
+            <div class="flex gap-1 flex-wrap">
+                <?php $baseUrl = 'index.php?search=' . urlencode($search) . '&status=' . urlencode($status) . '&course_id=' . $courseId . '&limit=' . $limit; ?>
+                <a href="<?= $baseUrl ?>&page=1" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angles-left"></i></a>
+                <a href="<?= $baseUrl ?>&page=<?= max(1, $page - 1) ?>" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angle-left"></i></a>
+                <?php $start = max(1, $page - 2); $end = min($totalPages, $page + 2);
+                if ($start > 1) echo '<span class="pg-btn disabled">&hellip;</span>';
+                for ($i = $start; $i <= $end; $i++): ?>
+                    <a href="<?= $baseUrl ?>&page=<?= $i ?>" class="pg-btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+                <?php endfor;
+                if ($end < $totalPages) echo '<span class="pg-btn disabled">&hellip;</span>'; ?>
+                <a href="<?= $baseUrl ?>&page=<?= min($totalPages, $page + 1) ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angle-right"></i></a>
+                <a href="<?= $baseUrl ?>&page=<?= $totalPages ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angles-right"></i></a>
+            </div>
+        </div>
+        <?php endif; ?>
+    </div>
+
+    <?php include __DIR__ . '/../includes/footer.php'; ?>
+<!-- Manage Course Numbers Modal -->
+<div id="courseNumbersModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:24px;padding:2rem;max-width:540px;width:92%;box-shadow:0 24px 60px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto;">
+        <div class="flex justify-between items-center mb-3">
+            <div>
+                <div style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:#0284c7;">Course Identifiers</div>
+                <h5 class="font-bold mb-0 mt-1" id="cnm-title">Manage Course Numbers</h5>
+                <div class="text-xs text-slate-500" id="cnm-subtitle">Student Name</div>
+            </div>
+            <button type="button" onclick="closeCourseNumbersModal()" style="border:none;background:#f1f5f9;width:32px;height:32px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:#64748b;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div id="cnm-alert" style="display:none;padding:10px 14px;border-radius:10px;font-size:.82rem;font-weight:600;margin-bottom:12px;"></div>
+
+        <div id="cnm-course-list">
+            <!-- Dynamic course list -->
+        </div>
+
+        <div class="flex justify-end gap-2 mt-3 pt-3" style="border-top:1px solid #f1f5f9;">
+            <button type="button" onclick="closeCourseNumbersModal()" style="padding:9px 20px;border-radius:10px;background:#f3f4f6;border:none;font-weight:600;cursor:pointer;font-size:.85rem;">Done</button>
+        </div>
+    </div>
+</div>
+
+<!-- Certify Modal -->
+<div id="certifyModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:24px;padding:2rem;max-width:460px;width:92%;box-shadow:0 24px 60px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto;">
+        <div style="text-align:center;margin-bottom:1.2rem;">
+            <div style="width:56px;height:56px;background:rgba(16,185,129,.12);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+                <i class="fas fa-certificate" style="font-size:1.4rem;color:#047857;"></i>
+            </div>
+            <h5 class="font-bold mb-1">Certify Course</h5>
+            <p class="text-slate-500 text-xs mb-0">A new certificate will be generated for this course.</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:12px;padding:1rem;margin-bottom:1.2rem;">
+            <div class="flex justify-between py-1" style="border-bottom:1px solid #f1f5f9;">
+                <span class="text-xs text-slate-500 font-bold">Student</span>
+                <span class="text-xs font-bold" id="cm-student"></span>
+            </div>
+            <div class="flex justify-between py-1">
+                <span class="text-xs text-slate-500 font-bold">Course</span>
+                <span class="text-xs font-bold" id="cm-course" style="color:#5b21b6;"></span>
+            </div>
+        </div>
+        <form method="POST" action="<?= e(adminUrl('certificates/certify.php')) ?>" id="certifyForm">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
+            <input type="hidden" name="student_id" id="cm-student-id">
+            <input type="hidden" name="course_id"  id="cm-course-id">
+            <div class="mb-3">
+                <label style="display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#002d54;margin-bottom:6px;">Registration No. <span style="color:#ef4444;">*</span></label>
+                <input type="text" name="registration_no" id="cm-reg-no" required placeholder="e.g. E-3864" style="width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;font-size:.88rem;box-sizing:border-box;">
+            </div>
+            <div class="mb-3">
+                <label style="display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#002d54;margin-bottom:6px;">Enrollment No. <span style="color:#ef4444;">*</span></label>
+                <input type="text" name="enrollment_no" id="cm-enroll-no" required placeholder="e.g. ACE/2026/PY/61" style="width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;font-size:.88rem;box-sizing:border-box;">
+            </div>
+            <div class="mb-3">
+                <label style="display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#002d54;margin-bottom:6px;">Grade (Optional)</label>
+                <select name="grade" class="grade-select">
+                    <option value="">&#8212; No Grade &#8212;</option>
+                    <option value="A+">A+ (Distinction)</option>
+                    <option value="A">A (Excellent)</option>
+                    <option value="B+">B+ (Very Good)</option>
+                    <option value="B">B (Good)</option>
+                    <option value="C+">C+ (Above Average)</option>
+                    <option value="C">C (Average)</option>
+                    <option value="Pass">Pass</option>
+                </select>
+            </div>
+            <div class="flex gap-2 justify-center">
+                <button type="button" onclick="closeCertifyModal()" style="padding:10px 20px;border-radius:10px;background:#f3f4f6;border:none;font-weight:600;cursor:pointer;">Cancel</button>
+                <button type="submit" name="confirm_certify" value="1" style="padding:10px 20px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);border:none;color:#fff;font-weight:700;cursor:pointer;">
+                    <i class="fas fa-certificate mr-1"></i> Generate Certificate
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div id="deleteModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:24px;padding:2rem;max-width:420px;width:90%;box-shadow:0 24px 60px rgba(0,0,0,.2);">
+        <div style="text-align:center;margin-bottom:1.2rem;">
+            <div style="width:56px;height:56px;background:#fee2e2;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+                <i class="fas fa-trash" style="font-size:1.4rem;color:#b91c1c;"></i>
+            </div>
+            <h5 class="font-bold mb-1">Delete Student</h5>
+            <p class="text-slate-500 text-xs mb-0">Are you sure you want to delete <strong id="deleteName"></strong>? This cannot be undone.</p>
+        </div>
+        <form method="POST" action="delete.php">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
+            <input type="hidden" name="student_id" id="deleteStudentId">
+            <div class="flex gap-2 justify-center">
+                <button type="button" onclick="closeDeleteModal()" style="padding:10px 20px;border-radius:10px;background:#f3f4f6;border:none;font-weight:600;cursor:pointer;">Cancel</button>
+                <button type="submit" name="confirm_delete" value="1" style="padding:10px 20px;border-radius:10px;background:linear-gradient(135deg,#ef4444,#b91c1c);border:none;color:#fff;font-weight:700;cursor:pointer;">
+                    <i class="fas fa-trash mr-1"></i> Delete
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Course Portal (renders outside table, fixed to viewport) -->
+<div id="coursePortal">
+    <div class="course-portal-header" id="coursePortalTitle">Enrolled Courses</div>
+    <div id="coursePortalItems"></div>
+</div>
+
+<!-- Action Portal (renders outside table, fixed to viewport) -->
+<div id="actionPortal" id="actionPortal">
+    <div id="actionPortalItems"></div>
+</div>
+
+<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
+<script>
+const _ajaxHandlerUrl = <?= json_encode(adminUrl('ajax/handler.php')) ?>;
+const _certViewBaseUrl = <?= json_encode(adminUrl('certificates/view.php')) ?>;
+// ── Portal state ──────────────────────────────────────────────
+let _courseBtn = null, _actionBtn = null;
+const selectedCourse = {};
+
+// ── Position & close portals (shared utility delegation) ──────
+function positionPortal(portal, triggerEl) {
+    adminPositionPortal(portal, triggerEl);
+}
+
+function closeAllPortals() {
+    adminCloseAllPortals(['coursePortal', 'actionPortal']);
+    _courseBtn = null;
+    _actionBtn = null;
+}
+
+const _csrfToken = '<?= htmlspecialchars($csrf) ?>';
+
+// ── Course Portal ─────────────────────────────────────────────
+function openCoursePortal(btn) {
+    const portal = document.getElementById('coursePortal');
+    if (_courseBtn === btn && portal.classList.contains('open')) { closeAllPortals(); return; }
+    closeAllPortals();
+    _courseBtn = btn;
+
+    const sid     = parseInt(btn.dataset.sid, 10);
+    const courses = JSON.parse(btn.dataset.courses || '[]');
+    const sname   = btn.dataset.sname;
+
+    document.getElementById('coursePortalTitle').innerHTML = `
+        <div class="flex items-center justify-between">
+            <span class="truncate" style="max-width:210px;">${sname ? sname + ' — Courses' : 'Enrolled Courses'}</span>
+            <button type="button" class="btn-manage-all-num" onclick="openStudentCoursesModal(${sid}, '${esc(sname)}');closeAllPortals();">
+                <i class="fas fa-pen-to-square mr-1"></i>Edit IDs
+            </button>
+        </div>`;
+
+    const items = document.getElementById('coursePortalItems');
+    if (!courses || courses.length === 0) {
+        items.innerHTML = '<div class="p-3 text-center text-slate-500 text-xs">No courses found.</div>';
+    } else {
+        items.innerHTML = courses.map(c => `
+            <div class="course-portal-card">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                    <span style="font-weight:800;font-size:.82rem;color:#002d54;">
+                        <i class="fas fa-graduation-cap mr-1 text-[#0284c7]"></i> ${c.name}
+                    </span>
+                    ${ c.cert
+                        ? '<span class="cert-dot-ok"><i class="fas fa-check-circle"></i> Certified</span>'
+                        : '<span class="cert-dot-no"><i class="far fa-circle"></i> Pending</span>' }
+                </div>
+                <div class="flex items-center gap-2 mb-2 flex-wrap">
+                    <span class="portal-num-badge" title="Course Registration No">
+                        <strong>Reg:</strong> ${c.reg ? c.reg : '<span class="text-slate-400">Not set</span>'}
+                    </span>
+                    <span class="portal-num-badge font-mono" title="Course Enrollment No">
+                        <strong>Enr:</strong> ${c.enr ? c.enr : '<span class="text-slate-400">Not set</span>'}
+                    </span>
+                </div>
+                <div class="flex items-center gap-1">
+                    ${ !c.cert ? `
+                        <button type="button" class="portal-action-link pal-cert" onclick="openCertifyModal(${sid}, ${c.id}, '${esc(sname)}', '${esc(c.name)}', '${esc(c.reg||'')}', '${esc(c.enr||'')}');closeAllPortals();">
+                            <i class="fas fa-certificate"></i> Certify
+                        </button>` : `
+                        <a href="${_certViewBaseUrl}?certificate_id=${encodeURIComponent(c.cert_id)}" target="_blank" class="portal-action-link pal-view">
+                            <i class="fas fa-file-certificate"></i> View Cert
+                        </a>`
+                    }
+                    <button type="button" class="portal-action-link pal-edit" onclick="openEditNumbersModal(${sid}, ${c.id}, '${esc(sname)}', '${esc(c.name)}', '${esc(c.reg||'')}', '${esc(c.enr||'')}');closeAllPortals();">
+                        <i class="fas fa-pen"></i> Edit IDs
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    portal.classList.add('open');
+    positionPortal(portal, btn);
+}
+
+// ── Action Portal ─────────────────────────────────────────────
+function openActionPortal(btn) {
+    const portal = document.getElementById('actionPortal');
+    if (_actionBtn === btn && portal.classList.contains('open')) { closeAllPortals(); return; }
+    closeAllPortals();
+    _actionBtn = btn;
+
+    const a = JSON.parse(btn.dataset.actions);
+
+    let html = `
+        <a href="${a.viewUrl}" class="ap-item">
+            <span class="ap-icon ap-icon-view"><i class="fas fa-eye"></i></span> View Profile
+        </a>
+        <a href="${a.editUrl}" class="ap-item">
+            <span class="ap-icon ap-icon-edit"><i class="fas fa-pen"></i></span> Edit Student
+        </a>
+        <div class="ap-divider"></div>
+        <button type="button" class="ap-item" onclick="openStudentCoursesModal(${a.sid},'${esc(a.name)}');closeAllPortals();">
+            <span class="ap-icon" style="background:#e0f2fe;color:#0284c7;"><i class="fas fa-id-card-clip"></i></span> Manage Course IDs
+        </button>`;
+
+    // Single-course certify
+    if (a.certify1) {
+        html += `<div class="ap-divider"></div>
+        <button class="ap-item ap-cert" onclick="openCertifyModal(${a.sid},${a.certify1CId},'${esc(a.name)}','${esc(a.certify1Name)}','${esc(a.certify1Reg||a.reg||'')}','${esc(a.certify1Enr||a.enr||'')}');closeAllPortals();">
+            <span class="ap-icon ap-icon-cert"><i class="fas fa-certificate"></i></span> Certify Course
+        </button>`;
+    }
+
+    // Multi-course certify: show direct options for all pending courses
+    if (a.certifyMulti && a.courses && a.courses.length > 0) {
+        const pendingCourses = a.courses.filter(c => !c.is_certified);
+        if (pendingCourses.length > 0) {
+            html += `<div class="ap-divider"></div>`;
+            pendingCourses.forEach(pc => {
+                html += `<button class="ap-item ap-cert" onclick="openCertifyModal(${a.sid},${pc.course_id},'${esc(a.name)}','${esc(pc.course_name)}','${esc(pc.registration_no||a.reg||'')}','${esc(pc.enrollment_no||a.enr||'')}');closeAllPortals();">
+                    <span class="ap-icon ap-icon-cert"><i class="fas fa-certificate"></i></span> Certify: ${esc(pc.course_name)}
+                </button>`;
+            });
+        }
+    }
+
+    if (a.showVCert) {
+        html += `<div class="ap-divider"></div>`;
+        if (a.certList && a.certList.length > 0) {
+            if (a.certList.length === 1) {
+                html += `<a href="${a.certList[0].certUrl}" target="_blank" class="ap-item ap-vcert">
+                    <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Certificate
+                </a>`;
+            } else {
+                a.certList.forEach(c => {
+                    html += `<a href="${c.certUrl}" target="_blank" class="ap-item ap-vcert">
+                        <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Cert: ${esc(c.course_name)}
+                    </a>`;
+                });
+            }
+        } else {
+            html += `<a href="${_certViewBaseUrl}?student_id=${a.sid}" target="_blank" class="ap-item ap-vcert">
+                <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Certificate
+            </a>`;
+        }
+    }
+
+    if (a.canDelete) {
+        html += `<div class="ap-divider"></div>
+        <button class="ap-item ap-del" onclick="deleteStudent(${a.sid},'${esc(a.name)}');closeAllPortals();">
+            <span class="ap-icon ap-icon-del"><i class="fas fa-trash"></i></span> Delete Student
+        </button>`;
+    }
+
+    document.getElementById('actionPortalItems').innerHTML = html;
+    portal.classList.add('open');
+    positionPortal(portal, btn);
+}
+
+function esc(s) { return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+// ── Course Numbers Modal (Per-Course Identifiers) ─────────────
+let _activeModalStudentId = null;
+
+function openStudentCoursesModal(studentId, studentName) {
+    _activeModalStudentId = studentId;
+    document.getElementById('cnm-title').textContent = 'Manage Course Reg & Enroll No';
+    document.getElementById('cnm-subtitle').textContent = studentName || 'Student';
+    const alertBox = document.getElementById('cnm-alert');
+    alertBox.style.display = 'none';
+
+    const container = document.getElementById('cnm-course-list');
+    container.innerHTML = '<div class="p-4 text-center text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading courses…</div>';
+    document.getElementById('courseNumbersModal').style.display = 'flex';
+
+    // Fetch latest course details via AJAX
+    const fd = new FormData();
+    fd.append('action', 'get_student_courses');
+    fd.append('student_id', studentId);
+    fd.append('csrf_token', _csrfToken);
+
+    fetch(_ajaxHandlerUrl, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.success || !res.courses) {
+                container.innerHTML = '<div class="alert alert-danger">Unable to load courses.</div>';
+                return;
+            }
+            renderCourseNumbersList(studentId, studentName, res.courses);
+        })
+        .catch(() => {
+            container.innerHTML = '<div class="alert alert-danger">Error connecting to server.</div>';
+        });
+}
+
+function renderCourseNumbersList(studentId, studentName, courses) {
+    const container = document.getElementById('cnm-course-list');
+    if (!courses || courses.length === 0) {
+        container.innerHTML = '<div class="text-slate-500 text-center p-3">No enrolled courses for this student.</div>';
+        return;
+    }
+
+    container.innerHTML = courses.map(c => `
+        <div class="p-3 mb-3" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;" id="cnm-course-card-${c.course_id}">
+            <div class="flex justify-between items-center mb-2">
+                <div class="font-bold" style="font-size:.88rem;color:#002d54;">
+                    <i class="fas fa-graduation-cap mr-1 text-[#0284c7]"></i> ${c.course_name}
+                </div>
+                <div class="flex items-center gap-2">
+                    ${ c.is_certified
+                        ? '<span class="status-pill pill-certified" style="font-size:.65rem;padding:2px 8px;"><i class="fas fa-check-circle mr-1"></i>Certified</span>'
+                        : '<span class="status-pill pill-pending" style="font-size:.65rem;padding:2px 8px;"><i class="fas fa-clock mr-1"></i>Pending Cert</span>' }
+                </div>
+            </div>
+            <div class="grid grid-cols-12 gap-2 items-end">
+                <div class="col-span-12 sm:col-span-5">
+                    <label class="text-xs text-slate-500 font-bold block mb-1" style="font-size:.68rem;letter-spacing:.03em;text-transform:uppercase;">Registration No.</label>
+                    <input type="text" class="form-control form-control-sm" id="cnm-reg-${c.course_id}" value="${c.registration_no || ''}" placeholder="e.g. E-3864" style="border-radius:8px;font-size:.84rem;border:1px solid #cbd5e1;padding:7px 10px;width:100%;">
+                </div>
+                <div class="col-span-12 sm:col-span-5">
+                    <label class="text-xs text-slate-500 font-bold block mb-1" style="font-size:.68rem;letter-spacing:.03em;text-transform:uppercase;">Enrollment No.</label>
+                    <input type="text" class="form-control form-control-sm font-mono" id="cnm-enr-${c.course_id}" value="${c.enrollment_no || ''}" placeholder="e.g. ACE/2026/PY/61" style="border-radius:8px;font-size:.84rem;border:1px solid #cbd5e1;padding:7px 10px;width:100%;">
+                </div>
+                <div class="col-span-12 sm:col-span-2 grid">
+                    <button type="button" class="btn btn-sm" id="cnm-btn-${c.course_id}" onclick="saveSingleCourseNumbers(${studentId}, ${c.course_id}, this)" style="border-radius:8px;padding:7px 10px;font-size:.8rem;font-weight:700;background:linear-gradient(135deg,#002d54,#0284c7);color:#fff;border:none;cursor:pointer;transition:all .2s;">
+                        <i class="fas fa-save mr-1"></i> Save
+                    </button>
+                </div>
+            </div>
+            ${ !c.is_certified ? `
+                <div class="mt-2 pt-2 flex justify-end" style="border-top:1px dashed #e2e8f0;">
+                    <button type="button" class="portal-action-link pal-cert" onclick="closeCourseNumbersModal();openCertifyModal(${studentId}, ${c.course_id}, '${esc(studentName)}', '${esc(c.course_name)}', document.getElementById('cnm-reg-${c.course_id}').value, document.getElementById('cnm-enr-${c.course_id}').value)">
+                        <i class="fas fa-certificate mr-1"></i> Certify This Course
+                    </button>
+                </div>` : `
+                <div class="mt-2 pt-2 flex justify-between items-center" style="border-top:1px dashed #e2e8f0;">
+                    <span class="text-xs text-slate-500" style="font-size:.7rem;">Certificate ID: <strong>${c.certificate_id || 'Valid'}</strong></span>
+                    <a href="${_certViewBaseUrl}?certificate_id=${encodeURIComponent(c.certificate_id)}" target="_blank" class="portal-action-link pal-view">
+                        <i class="fas fa-file-certificate mr-1"></i> View Certificate
+                    </a>
+                </div>`
+            }
+        </div>
+    `).join('');
+}
+
+function openEditNumbersModal(studentId, courseId, studentName, courseName, currentReg, currentEnr) {
+    openStudentCoursesModal(studentId, studentName);
+    // Focus target course card after rendering
+    setTimeout(() => {
+        const targetInput = document.getElementById(`cnm-reg-${courseId}`);
+        if (targetInput) {
+            targetInput.focus();
+            const card = document.getElementById(`cnm-course-card-${courseId}`);
+            if (card) {
+                card.style.borderColor = '#0284c7';
+                card.style.background = '#f0f9ff';
+            }
+        }
+    }, 450);
+}
+
+function closeCourseNumbersModal() {
+    document.getElementById('courseNumbersModal').style.display = 'none';
+    _activeModalStudentId = null;
+}
+
+function saveSingleCourseNumbers(studentId, courseId, btnEl) {
+    const regInput = document.getElementById(`cnm-reg-${courseId}`);
+    const enrInput = document.getElementById(`cnm-enr-${courseId}`);
+    const regVal   = regInput ? regInput.value.trim() : '';
+    const enrVal   = enrInput ? enrInput.value.trim() : '';
+
+    const origHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    const fd = new FormData();
+    fd.append('action', 'update_course_identifiers');
+    fd.append('student_id', studentId);
+    fd.append('course_id', courseId);
+    fd.append('registration_no', regVal);
+    fd.append('enrollment_no', enrVal);
+    fd.append('csrf_token', _csrfToken);
+
+    fetch(_ajaxHandlerUrl, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            btnEl.disabled = false;
+            if (res.success) {
+                btnEl.innerHTML = '<i class="fas fa-check text-white"></i> Saved';
+                btnEl.style.background = 'linear-gradient(135deg,#10b981,#059669)';
+                setTimeout(() => {
+                    btnEl.innerHTML = origHtml;
+                    btnEl.style.background = 'linear-gradient(135deg,#002d54,#0284c7)';
+                }, 1500);
+
+                const alertBox = document.getElementById('cnm-alert');
+                alertBox.className = 'alert alert-success flex items-center gap-2 mb-3';
+                alertBox.style.cssText = 'border-radius:10px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;padding:8px 12px;font-size:.82rem;display:flex;';
+                alertBox.innerHTML = '<i class="fas fa-check-circle"></i> ' + (res.message || 'Course numbers updated.');
+                
+                // Update table row in background
+                refreshStudentRowCell(studentId);
+            } else {
+                btnEl.innerHTML = origHtml;
+                alert(res.message || 'Failed to update course identifiers.');
+            }
+        })
+        .catch(() => {
+            btnEl.disabled = false;
+            btnEl.innerHTML = origHtml;
+            alert('Network error while saving course identifiers.');
+        });
+}
+
+// ── Course Selector & Identifiers Display Logic ───────────────
+function onCourseSelectChange(selectEl, studentId, studentName) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (!opt) return;
+    const courseId = parseInt(opt.value, 10);
+    const courseName = opt.dataset.name || opt.text;
+    const reg = opt.dataset.reg || '';
+    const enr = opt.dataset.enr || '';
+    const isCert = opt.dataset.cert === '1';
+
+    // Update Reg badge
+    const regEl = document.getElementById(`active-reg-${studentId}`);
+    if (regEl) {
+        regEl.textContent = reg || 'Not set';
+        regEl.className = 'course-id-val' + (!reg ? ' unassigned' : '');
+    }
+
+    // Update Enroll badge
+    const enrEl = document.getElementById(`active-enr-${studentId}`);
+    if (enrEl) {
+        enrEl.textContent = enr || 'Not set';
+        enrEl.className = 'course-id-val font-mono' + (!enr ? ' unassigned' : '');
+    }
+
+    // Update cert status badge
+    const certBadge = document.getElementById(`course-cert-badge-${studentId}`);
+    if (certBadge) {
+        certBadge.className = 'badge-cert-mini ' + (isCert ? 'ok' : 'pending');
+        certBadge.title = isCert ? 'Certified' : 'Pending';
+        certBadge.innerHTML = `<i class="fas ${isCert ? 'fa-check-circle' : 'fa-clock'}"></i>`;
+    }
+
+    // Smooth subtle micro-animation
+    const stack = document.getElementById(`course-num-stack-${studentId}`);
+    if (stack) {
+        stack.classList.remove('fade-pulse');
+        void stack.offsetWidth;
+        stack.classList.add('fade-pulse');
+    }
+}
+
+function openEditActiveCourse(studentId, studentName) {
+    const selectEl = document.getElementById(`course-select-${studentId}`);
+    if (!selectEl) return;
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (!opt) return;
+    const courseId = parseInt(opt.value, 10);
+    const courseName = opt.dataset.name || opt.text;
+    const reg = opt.dataset.reg || '';
+    const enr = opt.dataset.enr || '';
+    openEditNumbersModal(studentId, courseId, studentName, courseName, reg, enr);
+}
+
+function refreshStudentRowCell(studentId) {
+    // Fetch updated courses and update table cell live
+    const fd = new FormData();
+    fd.append('action', 'get_student_courses');
+    fd.append('student_id', studentId);
+    fd.append('csrf_token', _csrfToken);
+
+    fetch(_ajaxHandlerUrl, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.success || !res.courses) return;
+            const cell = document.getElementById(`stu-courses-cell-${studentId}`);
+            if (!cell) return;
+
+            const courses = res.courses;
+            if (courses.length === 0) {
+                cell.innerHTML = '<span class="text-xs text-slate-500" style="font-style:italic;">No course enrolled</span>';
+                return;
+            }
+
+            // Remember previously selected course ID if available
+            const prevSelect = document.getElementById(`course-select-${studentId}`);
+            const prevCourseId = prevSelect ? parseInt(prevSelect.value, 10) : null;
+
+            if (courses.length === 1) {
+                const c = courses[0];
+                const cReg = c.registration_no || '';
+                const cEnr = c.enrollment_no || '';
+                cell.innerHTML = `
+                    <div class="course-display-card">
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="course-pill-name truncate" title="${esc(c.course_name)}">
+                                <i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i>
+                                ${esc(c.course_name)}
+                            </span>
+                            <div class="flex items-center gap-1">
+                                <span class="badge-cert-mini ${c.is_certified ? 'ok' : 'pending'}" title="${c.is_certified ? 'Certified' : 'Pending'}">
+                                    <i class="fas ${c.is_certified ? 'fa-check-circle' : 'fa-clock'}"></i>
+                                </span>
+                                <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(${studentId}, ${c.course_id}, '', '${esc(c.course_name)}', '${esc(cReg)}', '${esc(cEnr)}')" title="Edit Reg & Enroll No">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="course-num-stack">
+                            <div class="course-id-line" title="Registration No.">
+                                <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                <span class="course-id-val ${!cReg ? 'unassigned' : ''}">${esc(cReg || 'Not set')}</span>
+                            </div>
+                            <div class="course-id-line" title="Enrollment No.">
+                                <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                <span class="course-id-val font-mono ${!cEnr ? 'unassigned' : ''}">${esc(cEnr || 'Not set')}</span>
+                            </div>
+                        </div>
+                    </div>`;
+            } else {
+                let selectedIdx = 0;
+                if (prevCourseId) {
+                    const found = courses.findIndex(c => c.course_id === prevCourseId);
+                    if (found >= 0) selectedIdx = found;
+                }
+                const active = courses[selectedIdx];
+                const activeReg = active.registration_no || '';
+                const activeEnr = active.enrollment_no || '';
+
+                let optionsHtml = '';
+                courses.forEach((c, idx) => {
+                    const isSel = (idx === selectedIdx);
+                    optionsHtml += `<option value="${c.course_id}"
+                        data-name="${esc(c.course_name)}"
+                        data-reg="${esc(c.registration_no||'')}"
+                        data-enr="${esc(c.enrollment_no||'')}"
+                        data-cert="${c.is_certified ? '1' : '0'}"
+                        data-certid="${esc(c.certificate_id||'')}"
+                        ${isSel ? 'selected' : ''}>
+                        ${idx + 1}. ${esc(c.course_name)}${c.is_certified ? ' ✓' : ''}
+                    </option>`;
+                });
+
+                cell.innerHTML = `
+                    <div class="course-display-card">
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <div class="course-select-wrap flex-1">
+                                <i class="fas fa-graduation-cap select-icon"></i>
+                                <select class="course-option-select" id="course-select-${studentId}" onchange="onCourseSelectChange(this, ${studentId}, '')">
+                                    ${optionsHtml}
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <span class="multi-count-pill" title="Total Enrolled Courses">${courses.length}</span>
+                                <span id="course-cert-badge-${studentId}" class="badge-cert-mini ${active.is_certified ? 'ok' : 'pending'}" title="${active.is_certified ? 'Certified' : 'Pending'}">
+                                    <i class="fas ${active.is_certified ? 'fa-check-circle' : 'fa-clock'}"></i>
+                                </span>
+                                <button type="button" class="btn-edit-num" id="btn-edit-selected-${studentId}"
+                                    onclick="openEditActiveCourse(${studentId}, '')"
+                                    title="Edit Reg & Enroll No for selected course">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="course-num-stack" id="course-num-stack-${studentId}">
+                            <div class="course-id-line" title="Registration No.">
+                                <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                <span class="course-id-val ${!activeReg ? 'unassigned' : ''}" id="active-reg-${studentId}">${esc(activeReg || 'Not set')}</span>
+                            </div>
+                            <div class="course-id-line" title="Enrollment No.">
+                                <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                <span class="course-id-val font-mono ${!activeEnr ? 'unassigned' : ''}" id="active-enr-${studentId}">${esc(activeEnr || 'Not set')}</span>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            // Update action portal button dataset if present
+            const actBtn = document.querySelector(`.act-menu-btn[data-sid="${studentId}"]`) || document.querySelector(`button[data-actions*='"sid":${studentId}']`);
+            if (actBtn && actBtn.dataset.actions) {
+                try {
+                    const actData = JSON.parse(actBtn.dataset.actions);
+                    actData.courses = courses.map(c => ({
+                        course_id: c.course_id,
+                        course_name: c.course_name,
+                        registration_no: c.registration_no || '',
+                        enrollment_no: c.enrollment_no || '',
+                        is_certified: c.is_certified,
+                        certificate_id: c.certificate_id || '',
+                    }));
+                    actBtn.dataset.actions = JSON.stringify(actData);
+                } catch(e) {}
+            }
+        });
+}
+
+// ── Certify Modal ─────────────────────────────────────────────
+function openCertifyModal(studentId, courseId, studentName, courseName, regNo, enrollNo) {
+    document.getElementById('cm-student-id').value    = studentId;
+    document.getElementById('cm-course-id').value     = courseId;
+    document.getElementById('cm-student').textContent = studentName || 'Student';
+    document.getElementById('cm-course').textContent  = courseName || 'Selected Course';
+    const regInput = document.getElementById('cm-reg-no');
+    const enrInput = document.getElementById('cm-enroll-no');
+    regInput.value = regNo || '';
+    enrInput.value = enrollNo || '';
+    document.getElementById('certifyModal').style.display = 'flex';
+    setTimeout(() => {
+        if (!regInput.value.trim()) {
+            regInput.focus();
+        } else if (!enrInput.value.trim()) {
+            enrInput.focus();
+        }
+    }, 100);
+}
+function closeCertifyModal() { document.getElementById('certifyModal').style.display = 'none'; }
+
+const certifyForm = document.getElementById('certifyForm');
+if (certifyForm) {
+    certifyForm.addEventListener('submit', function(e) {
+        const regInput = document.getElementById('cm-reg-no');
+        const enrInput = document.getElementById('cm-enroll-no');
+        if (!regInput.value.trim()) {
+            e.preventDefault();
+            alert('Registration No. is required to certify this course.');
+            regInput.focus();
+            return false;
+        }
+        if (!enrInput.value.trim()) {
+            e.preventDefault();
+            alert('Enrollment No. is required to certify this course.');
+            enrInput.focus();
+            return false;
+        }
+    });
+}
+
+// ── Delete Modal ──────────────────────────────────────────────
+function deleteStudent(id, name) {
+    document.getElementById('deleteStudentId').value    = id;
+    document.getElementById('deleteName').textContent   = name;
+    document.getElementById('deleteModal').style.display = 'flex';
+}
+function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }
+
+// ── Global close on outside click / scroll ────────────────────
+document.addEventListener('click', e => {
+    if (!e.target.closest('#coursePortal') && !e.target.closest('.course-dropdown-btn') &&
+        !e.target.closest('#actionPortal') && !e.target.closest('.act-menu-btn')) {
+        closeAllPortals();
+    }
+});
+window.addEventListener('scroll', closeAllPortals, true);
+
+['certifyModal','deleteModal','courseNumbersModal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+        el.addEventListener('click', function(e) { if (e.target === this) this.style.display = 'none'; });
+    }
+});
+</script>
+</body>
+</html>

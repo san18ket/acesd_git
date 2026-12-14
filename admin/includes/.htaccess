@@ -1,0 +1,8 @@
+# Block direct HTTP requests to admin include partials
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order Allow,Deny
+    Deny from all
+</IfModule>

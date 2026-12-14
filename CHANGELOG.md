@@ -1,0 +1,51 @@
+# Changelog
+
+All notable production-readiness, security, database, API, and functional fixes applied to ACESD.
+
+## [2.7.0] - 2026-12-12 — Navigation, Dedicated Student Login & Certificate Verification, Website Content Simplification
+
+### Frontend Navigation & Dedicated Pages
+- **Shared Navbar & Footer (`includes/public_header.php`, `includes/public_footer.php`, `includes/public_shell.php`):**
+  - Replaced `How It Works` in desktop and mobile navigation with `Verify Certificate` (`verify-certificate.php`) while keeping the homepage `#how-it-works` section intact.
+  - Replaced the `Student Login` modal trigger button with a link to `student-login.php` across desktop, mobile, and footer menus, with active navigation states (`aria-current="page"`).
+  - Connected header/footer branding logo and footer contact details dynamically to `company_details` with safe defaults (`assets/images/acesd-logo.jpg`).
+- **Separate Student Login Page (`student-login.php`):**
+  - Dedicated ONEST / `#1C5973` / `#F8F7F3` student portal page with `noindex, nofollow` + private no-store cache headers, email/password validation, show/hide password toggle, password recovery panel (`student_request_reset` / `student_complete_reset`), and SSR + AJAX student dashboard (`student_login`, `student_me`, `student_logout`).
+  - Removed inline login modal includes from `index.php`, `enroll.php`, `syllabus.php`, and `unsubscribe.php`, and archived the obsolete `includes/public_login_modal.php` outside docroot.
+- **Separate Verify Certificate Page (`verify-certificate.php`, `verify_certificate.php`):**
+  - Created public `verify-certificate.php` UI wired to the preserved operational `verify_certificate.php` backend (supporting historical QR links, Certificate ID, Student ID, Enrollment No., and Registration No.).
+  - Updated `verify_certificate.php` unified query handling so multiple valid certificates per student return all valid certificates (`certificates: [...]`), uncertified student records never pass as valid issued certificates, and revoked certificates return distinct revoked status (`revoked: true`).
+  - Replaced redundant inline `#verify-form` on `index.php` with a theme-matching CTA link to `verify-certificate.php`, keeping the homepage Certificate Specimen intact.
+  - Wired homepage `#hero-section` copy dynamically to `hero_section` (`heading`, `subheading`, `description`) with safe defaults.
+
+### Admin Panel Simplification & Security Fixes
+- **Website Content Menu (`admin/includes/sidebar.php`, `admin/assets/js/sidebar_navbar.js`):**
+  - Renamed `Website Content Management` dropdown to `Website Content` with 3 active items directly synced to the live public frontend: `Website Information` (`admin/frontend/company_details.php`), `Hero Section` (`admin/frontend/hero_section.php` — removed unused hero image upload while keeping DB column intact), and `Newsletter Subscribers` (`admin/newsletter/index.php`).
+  - Archived unused `admin/frontend/about.php`, `admin/frontend/gallery.php`, and `admin/assets/js/gallery.js` outside docroot.
+- **Certificates UI Fix (`admin/certificates/index.php`):** Replaced unsafe `innerHTML` rendering in certificate verification modal with safe DOM APIs and added missing `.pill-partial` CSS badge styling.
+- **SEO & Build (`sitemap.php`, `robots.txt`, `assets/src/css/public.css`, `assets/src/js/public.js`, `assets/src/js/icons.js`):** Added `verify-certificate.php` to `sitemap.php`, disallowed `student-login.php` in `robots.txt`, added Tailwind `@source` entries, removed obsolete modal/inline verify JS listeners, and verified Vite production build.
+
+## [2.6.0] - 2026-12-11 — Production Readiness & Security Hardening Release
+
+### Database & Migrations
+- **Added Migration `006_production_readiness_schema` (`LATEST_SCHEMA_VERSION = 6`):**
+  - Added `reference_sequences` table for atomic, lock-safe sequence counters (`app_no:{YYYY}`, `student_id:{YYYY}`, `student_acc:{YYYY}`, `cert_id:{YYYY}`).
+  - Added `course_categories` table (`status`, `display_order`, `slug` UNIQUE) and `courses.category_id` foreign key (`ON DELETE SET NULL`) plus composite index `idx_courses_status_cat_order`.
+  - Added `student_inquiries.idempotency_key` (`UNIQUE`) and composite pending indexes (`idx_inq_status_email`, `idx_inq_status_mobile`).
+  - Added `newsletter_subscribers` table (`email` UNIQUE, `status`, `unsubscribe_token` UNIQUE, consent audit columns).
+- Updated `database/tables/courses.php`, `database/tables/inquiries.php`, `database/tables/extensions.php`, `database/initializer.php`, and `database/schema.sql` for parity between fresh installations and v5->v6 migrations.
+
+### Concurrency, Enrollment & Data Integrity
+- **Atomic Reference Generation (`functions/helpers.php`, `inquiries.php`, `students.php`, `student_accounts.php`, `certificates.php`):** Replaced race-prone `MAX(CAST(SUBSTRING(..., -4))) + 1` logic with row-locked `nextAtomicSequence()` using `SUBSTRING_INDEX` seeding — eliminates parallel duplicate key collisions, supports >9,999 yearly records (`10000+`), and cleanly isolates per-year sequences.
+- **Duplicate Inquiry & Retry Protection (`functions/inquiries.php`, `enroll.php`, `assets/src/js/public.js`):** Added per-render `idempotency_key`, transactional row locking (`FOR UPDATE`), bounded deadlock/duplicate retry loop, normalized email/mobile comparison, overlapping-course duplicate pending blocking (`409` while preserving distinct-course and post-review inquiries), and optional non-blocking confirmation emails.
+
+### API, Auth, Rate Limiting & Mailer
+- **Standardized API Handler (`api/lms.php`, `config/bootstrap.php`):** Enforced HTTP method allowlists (`405` + `Allow`), `Content-Type` verification (`415`), JSON parsing/size guards (`400`/`413`), output buffering against warning leaks, and JSON `503` responses on `.env`/DB bootstrap failures.
+- **Hardened Rate Limiting & Proxy Handling (`functions/auth.php`, `config/env.php`, `verify_certificate.php`, `studentverification.php`):** Added trusted-proxy CIDR verification (`TRUSTED_PROXIES`), atomic `consumeRateLimit()` IP + account throttles, `429` + `Retry-After` headers, and automatic garbage collection of expired throttle files.
+- **Authenticated SMTP Socket Client (`functions/mailer.php`, `config/app.php`, `.env.example`):** Implemented pure-PHP RFC-5321/4954 SMTP transport (`ssl://`, `STARTTLS`, `AUTH LOGIN`, multipart HTML + plain ACESD email templates, credential redaction in logs).
+- **Auth & Upload Security (`functions/auth.php`, `functions/student_accounts.php`, `functions/uploads.php`, `includes/public_shell.php`, `.htaccess`):** Added `password_needs_rehash()` upgrades on login, session-isolated `logoutAdmin()`, strict public CSP (`script-src 'self'`), upload double-extension executable blocking, `getimagesize()` / `%PDF-` magic header checks, and non-duplicate `Header setifempty` + compression/caching directives.
+
+### Frontend, Admin, Categories, Newsletter & SEO
+- **Course Categories:** Added Admin Category Manager (`admin/categories/index.php`), category selector in `admin/courses/form.php`, dynamic homepage category filter pills + client/API filtering, and category badge in `syllabus.php`.
+- **Newsletter System:** Added DB-backed subscription API (`newsletter_subscribe`), consent checkbox in `includes/public_footer.php`, public confirmation page `unsubscribe.php`, and Admin console + formula-safe CSV export (`admin/newsletter/index.php`).
+- **Dynamic Homepage Stats & SEO:** Replaced static hero counts (`10K+`, `4.9/5`) with live DB course and valid certificate counts while keeping the approved design; added canonical tags, `robots.txt`, and dynamic `sitemap.php`.

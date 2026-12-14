@@ -1,0 +1,1241 @@
+import { createIcons } from './icons.js';
+
+document.addEventListener('DOMContentLoaded', () => {
+  createIcons();
+
+  const configEl = document.getElementById('acesd-public-config');
+  let appConfig = {
+    apiUrl: './api/lms.php',
+    verifyUrl: './verify_certificate.php',
+    syllabusBaseUrl: './download_syllabus.php',
+    csrfToken: '',
+    isAuthenticated: false,
+    studentMe: null,
+  };
+  if (configEl) {
+    try {
+      const parsed = JSON.parse(configEl.textContent || '{}');
+      if (parsed && typeof parsed === 'object') {
+        appConfig = { ...appConfig, ...parsed };
+      }
+    } catch {
+      // Keep defaults
+    }
+  }
+
+  let csrfToken = String(appConfig.csrfToken || '');
+
+  const apiPost = async (action, payload = {}) => {
+    const res = await fetch(`${appConfig.apiUrl}?action=${encodeURIComponent(action)}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({ ...payload, csrf_token: csrfToken }),
+    });
+    const json = await res.json().catch(() => ({ success: false, message: 'Unexpected server response.' }));
+    return { ok: res.ok, status: res.status, body: json };
+  };
+
+  const apiGet = async (action, params = {}) => {
+    const qs = new URLSearchParams({ action, ...params });
+    const res = await fetch(`${appConfig.apiUrl}?${qs.toString()}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+    const json = await res.json().catch(() => ({ success: false, message: 'Unexpected server response.' }));
+    return { ok: res.ok, status: res.status, body: json };
+  };
+
+  // ───── Navbar Scroll & Mobile Drawer ─────
+  const navBar = document.getElementById('acesd-navbar-bar');
+  const headerEl = document.getElementById('acesd-header');
+  const rootEl = document.querySelector('.n3-root');
+  const mobileToggle = document.getElementById('mobile-menu-toggle');
+  const mobileMenu = document.getElementById('n3-mobile-menu');
+
+  const updateNavScroll = () => {
+    if (!navBar) return;
+    const isMenuOpen = mobileMenu && !mobileMenu.classList.contains('hidden');
+    navBar.classList.toggle('n3-nav-bar-scrolled', window.scrollY > 12 || isMenuOpen);
+  };
+
+  window.addEventListener('scroll', updateNavScroll, { passive: true });
+  updateNavScroll();
+
+  if (headerEl && rootEl) {
+    const syncNavHeight = () => {
+      rootEl.style.setProperty('--n3-nav-space', `${headerEl.getBoundingClientRect().height}px`);
+    };
+    syncNavHeight();
+    new ResizeObserver(syncNavHeight).observe(headerEl);
+  }
+
+  if (mobileToggle && mobileMenu) {
+    mobileToggle.addEventListener('click', () => {
+      const opening = mobileMenu.classList.toggle('hidden') === false;
+      mobileToggle.setAttribute('aria-expanded', String(opening));
+      updateNavScroll();
+    });
+    mobileMenu.querySelectorAll('.mobile-nav-link').forEach((link) => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        mobileToggle.setAttribute('aria-expanded', 'false');
+        updateNavScroll();
+      });
+    });
+  }
+
+  // ───── Hero Floor Spotlight ─────
+  const floor = document.getElementById('hero-floor');
+  const floorSpot = document.getElementById('hero-floor-spot');
+  const floorLit = document.getElementById('hero-floor-lit');
+  const heroSection = floor?.parentElement;
+
+  if (floor && floorSpot && floorLit && heroSection) {
+    const SPOT = 340;
+    new ResizeObserver(([entry]) => {
+      floorLit.style.width = `${entry.contentRect.width}px`;
+      floorLit.style.height = `${entry.contentRect.height}px`;
+    }).observe(heroSection);
+
+    let frame = 0;
+    heroSection.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = heroSection.getBoundingClientRect();
+        const x = e.clientX - box.left - SPOT / 2;
+        const y = e.clientY - box.top - SPOT / 2;
+        floorSpot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        floorLit.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
+        floor.dataset.spot = 'on';
+      });
+    });
+    heroSection.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(frame);
+      floor.dataset.spot = 'off';
+    });
+  }
+
+  // ───── Interactive Isometric Core (Pointer-Aware Desktop Hover + Touch Tap) ─────
+  const coreVisual = document.getElementById('core-visual');
+  const coreTrigger = document.getElementById('core-trigger');
+  const coreTilt = document.getElementById('core-tilt-inner');
+  const restSvg = document.getElementById('core-rest-svg');
+  const explodedSvg = document.getElementById('core-exploded-svg');
+  const stageCards = document.getElementById('stage-cards');
+  const coreHint = document.getElementById('core-hint');
+  const coreHintText = document.getElementById('core-hint-text');
+  const plates = document.querySelectorAll('.core-plate');
+  const mobileStageItems = document.querySelectorAll('[data-mobile-stage]');
+  const hoverCapable = window.matchMedia('(hover: hover) and (pointer: fine)');
+  let pinnedOpen = false;
+
+  const syncHintCopy = (open) => {
+    if (!coreHintText) return;
+    if (!hoverCapable.matches) {
+      coreHintText.textContent = open
+        ? 'Tap stack again to collapse'
+        : 'Tap stack to explore 5-step CSE pathway';
+    } else {
+      coreHintText.textContent = 'Hover or tap stack to explore ACESD 5-step CSE pathway';
+    }
+  };
+
+  const setCoreOpen = (open) => {
+    if (!coreVisual) return;
+    coreVisual.dataset.open = String(open);
+    if (coreTrigger) coreTrigger.setAttribute('aria-expanded', String(open));
+    if (restSvg) restSvg.classList.toggle('opacity-0', open);
+    if (explodedSvg) explodedSvg.classList.toggle('opacity-0', !open);
+    if (stageCards) stageCards.classList.toggle('opacity-0', !open);
+    if (coreHint) coreHint.classList.toggle('opacity-0', open && hoverCapable.matches);
+    syncHintCopy(open);
+
+    plates.forEach((plate) => {
+      if (open) {
+        const dy = plate.getAttribute('data-dy') || '0';
+        const sc = plate.getAttribute('data-scale') || '1';
+        plate.style.transform = `translateY(${dy}px) scale(${sc})`;
+      } else {
+        plate.style.transform = 'translateY(0px) scale(1)';
+      }
+    });
+  };
+
+  if (coreVisual && coreTrigger) {
+    let pointerType = 'mouse';
+    syncHintCopy(false);
+    hoverCapable.addEventListener?.('change', () => syncHintCopy(coreVisual.dataset.open === 'true'));
+
+    coreVisual.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || !hoverCapable.matches || !coreTilt) return;
+      const box = coreVisual.getBoundingClientRect();
+      const nx = ((e.clientX - box.left) / box.width - 0.5) * 2;
+      const ny = ((e.clientY - box.top) / box.height - 0.5) * 2;
+      coreTilt.style.transform = `rotateX(${(-ny * 3.5).toFixed(2)}deg) rotateY(${(nx * 3.5).toFixed(2)}deg)`;
+    });
+    coreVisual.addEventListener('pointerleave', (e) => {
+      if (coreTilt) coreTilt.style.transform = 'rotateX(0deg) rotateY(0deg)';
+      if (e.pointerType === 'mouse' && hoverCapable.matches && !pinnedOpen) {
+        setCoreOpen(false);
+      }
+    });
+    coreTrigger.addEventListener('pointerdown', (e) => {
+      pointerType = e.pointerType || 'touch';
+    });
+    coreTrigger.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && hoverCapable.matches) setCoreOpen(true);
+    });
+    coreTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextOpen = coreVisual.dataset.open !== 'true';
+      pinnedOpen = pointerType !== 'mouse' || !hoverCapable.matches ? nextOpen : false;
+      setCoreOpen(nextOpen);
+    });
+
+    // Tapping a pathway card below lg toggles/highlights the stack visually
+    mobileStageItems.forEach((card) => {
+      const activateStage = (e) => {
+        e.stopPropagation();
+        const isAlreadyActive = card.classList.contains('is-active');
+        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        if (isAlreadyActive) {
+          pinnedOpen = false;
+          setCoreOpen(false);
+        } else {
+          card.classList.add('is-active');
+          pinnedOpen = true;
+          setCoreOpen(true);
+        }
+      };
+      card.addEventListener('click', activateStage);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateStage(e);
+        }
+      });
+    });
+
+    // Outside tap or Escape collapses touch-pinned state cleanly
+    document.addEventListener('click', (e) => {
+      if (
+        pinnedOpen &&
+        !coreVisual.contains(e.target) &&
+        !e.target.closest('[data-mobile-stage]')
+      ) {
+        pinnedOpen = false;
+        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        setCoreOpen(false);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && coreVisual.dataset.open === 'true') {
+        pinnedOpen = false;
+        mobileStageItems.forEach((c) => c.classList.remove('is-active'));
+        setCoreOpen(false);
+      }
+    });
+  }
+
+  // ───── Courses Carousel & Filters ─────
+  const carousel = document.getElementById('courses-carousel');
+  const prevBtn = document.getElementById('carousel-prev');
+  const nextBtn = document.getElementById('carousel-next');
+  const searchInput = document.getElementById('course-search');
+  const catButtons = document.querySelectorAll('.course-cat-btn');
+  const courseCards = document.querySelectorAll('[data-course-card]');
+  const emptyBox = document.getElementById('courses-empty');
+  const emptyMsgEl = document.getElementById('courses-empty-msg');
+  const resetBtn = document.getElementById('courses-reset');
+  const countLabel = document.getElementById('course-count-label');
+
+  let activeCategory = 'All Courses';
+
+  const updateScrollButtons = () => {
+    if (!carousel || !prevBtn || !nextBtn) return;
+    prevBtn.disabled = carousel.scrollLeft <= 4;
+    nextBtn.disabled = carousel.scrollLeft + carousel.clientWidth >= carousel.scrollWidth - 4;
+  };
+
+  const filterCourses = () => {
+    const q = (searchInput?.value || '').trim().toLowerCase();
+    let visibleCount = 0;
+
+    courseCards.forEach((card) => {
+      const cat = card.getAttribute('data-category') || '';
+      const text = card.getAttribute('data-search') || '';
+      const matchCat = activeCategory === 'All Courses' || (cat !== '' && cat === activeCategory);
+      const matchQuery = !q || text.includes(q);
+      const show = matchCat && matchQuery;
+      card.classList.toggle('hidden', !show);
+      if (show) visibleCount++;
+    });
+
+    if (emptyMsgEl) {
+      if (courseCards.length === 0) {
+        emptyMsgEl.textContent = 'No published courses are currently available.';
+      } else if (activeCategory !== 'All Courses' && q === '') {
+        emptyMsgEl.textContent = 'No courses are currently published in this category.';
+      } else {
+        emptyMsgEl.textContent = 'No courses matched your search.';
+      }
+    }
+    if (resetBtn) {
+      resetBtn.classList.toggle('hidden', courseCards.length === 0);
+    }
+
+    if (emptyBox) emptyBox.classList.toggle('hidden', visibleCount > 0);
+    if (carousel) carousel.classList.toggle('hidden', visibleCount === 0);
+    if (countLabel) {
+      countLabel.textContent = `${visibleCount} ${visibleCount === 1 ? 'course' : 'courses'}`;
+    }
+    if (carousel) carousel.scrollTo({ left: 0 });
+    requestAnimationFrame(updateScrollButtons);
+  };
+
+  catButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCategory = btn.getAttribute('data-category') || 'All Courses';
+      catButtons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('border-[#1C5973]', active);
+        b.classList.toggle('bg-[#1C5973]', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('border-[#d9d6d0]', !active);
+        b.classList.toggle('bg-white/80', !active);
+        b.classList.toggle('text-[#171717]', !active);
+      });
+      filterCourses();
+    });
+  });
+
+  if (searchInput) searchInput.addEventListener('input', filterCourses);
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      catButtons[0]?.click();
+    });
+  }
+  if (carousel) {
+    carousel.addEventListener('scroll', updateScrollButtons, { passive: true });
+    window.addEventListener('resize', updateScrollButtons);
+    updateScrollButtons();
+  }
+  if (prevBtn && carousel) prevBtn.addEventListener('click', () => carousel.scrollBy({ left: -300, behavior: 'smooth' }));
+  if (nextBtn && carousel) nextBtn.addEventListener('click', () => carousel.scrollBy({ left: 300, behavior: 'smooth' }));
+
+  // ───── Certificate Tabs & Live Preview ─────
+  const certTabs = document.querySelectorAll('[data-cert-tab]');
+  const panelSpecimen = document.getElementById('cert-panel-specimen');
+  const panelInteractive = document.getElementById('cert-panel-interactive');
+  const nameInput = document.getElementById('cert-name-input');
+  const courseSelect = document.getElementById('cert-course-select');
+  const gradeSelect = document.getElementById('cert-grade-select');
+  const previewName = document.getElementById('cert-preview-name');
+  const previewCourse = document.getElementById('cert-preview-course');
+  const previewGrade = document.getElementById('cert-preview-grade');
+
+  const switchCertTab = (mode) => {
+    if (panelSpecimen) panelSpecimen.classList.toggle('hidden', mode !== 'specimen');
+    if (panelInteractive) panelInteractive.classList.toggle('hidden', mode !== 'interactive');
+    document.querySelectorAll('.cert-tab-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-cert-tab') === mode;
+      btn.classList.toggle('bg-[#1C5973]', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('text-[#171717]', !active);
+    });
+  };
+
+  certTabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchCertTab(btn.getAttribute('data-cert-tab') || 'specimen'));
+  });
+
+  if (nameInput && previewName) {
+    nameInput.addEventListener('input', () => {
+      previewName.textContent = (nameInput.value.trim() || 'YOUR NAME').toUpperCase();
+    });
+  }
+  if (courseSelect && previewCourse) {
+    courseSelect.addEventListener('change', () => {
+      previewCourse.textContent = courseSelect.value;
+    });
+  }
+  if (gradeSelect && previewGrade) {
+    gradeSelect.addEventListener('change', () => {
+      previewGrade.textContent = `${gradeSelect.value} Grade`;
+    });
+  }
+
+  const escapeText = (val) => String(val ?? '');
+
+  const formatIssueDate = (raw) => {
+    if (!raw) return 'Issued';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return String(raw);
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  // ───── Dedicated Verify Certificate Page ─────
+  const verifyCertForm = document.getElementById('verify-cert-form');
+  if (verifyCertForm) {
+    const verifyCertInput = document.getElementById('verify-cert-input');
+    const verifyCertSubmit = document.getElementById('verify-cert-submit');
+    const verifyCertSubmitLabel = document.getElementById('verify-cert-submit-label');
+    const loadingBox = document.getElementById('verify-cert-loading');
+    const validBox = document.getElementById('verify-cert-valid');
+    const validHeading = document.getElementById('verify-valid-heading');
+    const cardsWrap = document.getElementById('verify-cert-cards');
+    const revokedBox = document.getElementById('verify-cert-revoked');
+    const revokedMsg = document.getElementById('verify-revoked-msg');
+    const invalidBox = document.getElementById('verify-cert-invalid');
+    const invalidMsg = document.getElementById('verify-invalid-msg');
+    const errorBox = document.getElementById('verify-cert-error');
+    const errorMsg = document.getElementById('verify-error-msg');
+
+    const hideAllVerifyStates = () => {
+      loadingBox?.classList.add('hidden');
+      loadingBox?.classList.remove('flex');
+      validBox?.classList.add('hidden');
+      revokedBox?.classList.add('hidden');
+      invalidBox?.classList.add('hidden');
+      errorBox?.classList.add('hidden');
+    };
+
+    const buildInfoCell = (label, value, mono = false) => {
+      const box = document.createElement('div');
+      box.className = 'rounded-xl bg-white px-3.5 py-2.5 border border-[#efede7]';
+      const dt = document.createElement('dt');
+      dt.className = 'text-[#74716c]';
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.className = `mt-0.5 font-semibold text-[#171717]${mono ? ' font-mono' : ''}`;
+      dd.textContent = value;
+      box.append(dt, dd);
+      return box;
+    };
+
+    const renderCertificateCards = (certs) => {
+      if (!cardsWrap) return;
+      cardsWrap.textContent = '';
+      if (validHeading) {
+        validHeading.textContent = certs.length > 1
+          ? `${certs.length} Verified Certificates Found`
+          : 'Verified Authentic Certificate';
+      }
+
+      certs.forEach((vc) => {
+        const article = document.createElement('article');
+        article.className = 'rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-5';
+
+        const header = document.createElement('div');
+        header.className = 'flex flex-wrap items-start justify-between gap-3 border-b border-[#d9d6d0] pb-3.5';
+
+        const left = document.createElement('div');
+        const ey = document.createElement('p');
+        ey.className = 'text-[11px] font-semibold tracking-[0.08em] text-[#74716c] uppercase';
+        ey.textContent = 'Certificate Holder';
+        const h2 = document.createElement('h2');
+        h2.className = 'mt-0.5 text-lg font-semibold text-[#171717]';
+        h2.textContent = escapeText(vc.student_name || '');
+        const courseEl = document.createElement('p');
+        courseEl.className = 'text-sm font-medium text-[#1C5973]';
+        courseEl.textContent = escapeText(vc.course || 'Certified Programme');
+        left.append(ey, h2, courseEl);
+
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#1C5973] border border-[#1C5973]/25';
+        badge.textContent = vc.grade ? `Grade: ${vc.grade}` : 'Certified';
+        header.append(left, badge);
+
+        const dl = document.createElement('dl');
+        dl.className = 'mt-3.5 grid gap-2.5 text-xs sm:grid-cols-2';
+        dl.appendChild(buildInfoCell('Certificate ID', escapeText(vc.certificate_id || '—'), true));
+        dl.appendChild(buildInfoCell('Student ID', escapeText(vc.student_id || '—'), true));
+        if (vc.enrollment_no) {
+          dl.appendChild(buildInfoCell('Enrollment No.', escapeText(vc.enrollment_no), true));
+        }
+        if (vc.registration_no) {
+          dl.appendChild(buildInfoCell('Registration No.', escapeText(vc.registration_no), true));
+        }
+        dl.appendChild(buildInfoCell('Issue Date', formatIssueDate(vc.issue_date), false));
+        dl.appendChild(buildInfoCell('Issued By', escapeText(vc.issued_by || 'ACESD'), false));
+
+        const foot = document.createElement('div');
+        foot.className = 'mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#74716c]';
+        const statusWrap = document.createElement('span');
+        statusWrap.textContent = 'Status: ';
+        const statusStrong = document.createElement('strong');
+        statusStrong.className = 'text-emerald-700';
+        statusStrong.textContent = escapeText(vc.status || 'Valid');
+        statusWrap.appendChild(statusStrong);
+
+        const printLink = document.createElement('a');
+        printLink.href = `${appConfig.verifyUrl}?certificate_id=${encodeURIComponent(String(vc.certificate_id || ''))}`;
+        printLink.className = 'font-semibold text-[#1C5973] hover:underline';
+        printLink.textContent = 'Printable Verification Record →';
+
+        foot.append(statusWrap, printLink);
+        article.append(header, dl, foot);
+        cardsWrap.appendChild(article);
+      });
+    };
+
+    let verifying = false;
+    verifyCertForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (verifying) return;
+
+      const query = String(verifyCertInput?.value || '').trim();
+      hideAllVerifyStates();
+
+      if (!query) {
+        if (invalidMsg) {
+          invalidMsg.textContent = 'Please enter a Certificate ID, Student ID, Enrollment Number, or Registration Number.';
+        }
+        invalidBox?.classList.remove('hidden');
+        verifyCertInput?.focus();
+        return;
+      }
+
+      if (query.length > 100 || !/^[A-Za-z0-9/\-\s._]+$/.test(query)) {
+        if (invalidMsg) {
+          invalidMsg.textContent = 'Invalid verification reference format. Use letters, numbers, hyphens, or slashes only.';
+        }
+        invalidBox?.classList.remove('hidden');
+        verifyCertInput?.focus();
+        return;
+      }
+
+      verifying = true;
+      if (verifyCertSubmit) verifyCertSubmit.disabled = true;
+      if (verifyCertSubmitLabel) verifyCertSubmitLabel.textContent = 'Verifying...';
+      loadingBox?.classList.remove('hidden');
+      loadingBox?.classList.add('flex');
+
+      try {
+        const qs = new URLSearchParams({ format: 'json', query });
+        const res = await fetch(`${appConfig.verifyUrl}?${qs.toString()}`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        const payload = await res.json().catch(() => null);
+
+        hideAllVerifyStates();
+        if (window.history.replaceState) {
+          const pageUrl = new URL(window.location.href);
+          pageUrl.searchParams.set('query', query);
+          window.history.replaceState(null, '', pageUrl.toString());
+        }
+
+        if (res.status >= 500 || res.status === 429 || !payload) {
+          if (errorMsg) {
+            errorMsg.textContent = payload?.message || 'Unable to reach the verification service right now. Please try again shortly.';
+          }
+          errorBox?.classList.remove('hidden');
+          return;
+        }
+
+        if (res.ok && payload.valid) {
+          const list = Array.isArray(payload.certificates) && payload.certificates.length > 0
+            ? payload.certificates
+            : [payload];
+          renderCertificateCards(list);
+          validBox?.classList.remove('hidden');
+        } else if (payload.revoked) {
+          if (revokedMsg) {
+            const ref = payload.certificate_id ? ` (${payload.certificate_id})` : '';
+            revokedMsg.textContent = `Certificate${ref} has been revoked by administration and is no longer valid.`;
+          }
+          revokedBox?.classList.remove('hidden');
+        } else {
+          if (invalidMsg) {
+            invalidMsg.textContent = payload.message || `No issued certificate found matching "${query}".`;
+          }
+          invalidBox?.classList.remove('hidden');
+        }
+      } catch {
+        hideAllVerifyStates();
+        if (errorMsg) {
+          errorMsg.textContent = 'Network error while contacting the verification service. Please check your connection and try again.';
+        }
+        errorBox?.classList.remove('hidden');
+      } finally {
+        verifying = false;
+        if (verifyCertSubmit) verifyCertSubmit.disabled = false;
+        if (verifyCertSubmitLabel) verifyCertSubmitLabel.textContent = 'Verify Certificate';
+      }
+    });
+  }
+
+  // ───── Syllabus Page Accordions ─────
+  const setAccordionState = (btn, open) => {
+    const panelId = btn.getAttribute('aria-controls');
+    const panel = panelId ? document.getElementById(panelId) : null;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (panel) panel.dataset.open = open ? 'true' : 'false';
+  };
+
+  document.querySelectorAll('[data-accordion-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isExpanded = btn.getAttribute('aria-expanded') === 'true';
+      setAccordionState(btn, !isExpanded);
+    });
+  });
+
+  document.querySelectorAll('[data-accordion-group]').forEach((group) => {
+    const toggles = group.querySelectorAll('[data-accordion-toggle]');
+    group.querySelector('[data-accordion-expand-all]')?.addEventListener('click', () => {
+      toggles.forEach((btn) => setAccordionState(btn, true));
+    });
+    group.querySelector('[data-accordion-collapse-all]')?.addEventListener('click', () => {
+      toggles.forEach((btn) => setAccordionState(btn, false));
+    });
+  });
+
+  // ───── Dedicated Enrollment Page Form ─────
+  const enrollPageForm = document.getElementById('enroll-page-form');
+  if (enrollPageForm) {
+    const enrollCoursesEl = document.getElementById('acesd-enroll-courses-data');
+    let enrollCourseMap = {};
+    if (enrollCoursesEl) {
+      try {
+        const parsed = JSON.parse(enrollCoursesEl.textContent || '{}');
+        if (parsed && typeof parsed === 'object') enrollCourseMap = parsed;
+      } catch {
+        enrollCourseMap = {};
+      }
+    }
+
+    const courseInput = document.getElementById('enroll-course-input');
+    const fullNameInput = document.getElementById('enroll-full-name');
+    const emailInput = document.getElementById('enroll-email');
+    const mobileInput = document.getElementById('enroll-mobile');
+    const addressInput = document.getElementById('enroll-address');
+    const submitBtn = document.getElementById('enroll-page-submit');
+    const formErrorEl = document.getElementById('enroll-form-error');
+    const formCardEl = document.getElementById('enroll-form-card');
+    const successPanelEl = document.getElementById('enroll-success-panel');
+
+    const normalizeMobileValue = (raw) => {
+      let digits = String(raw || '').replace(/[\s\-()]/g, '');
+      if (digits.startsWith('+91') && digits.length === 13) digits = digits.slice(3);
+      else if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+      else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+      return digits;
+    };
+
+    const syncSummaryCard = () => {
+      if (!courseInput) return;
+      const cid = String(courseInput.value || '');
+      const meta = enrollCourseMap[cid];
+      if (!meta) return;
+
+      const thumbEl = document.getElementById('summary-thumb');
+      if (thumbEl) {
+        if (meta.thumbnail_url) {
+          thumbEl.src = meta.thumbnail_url;
+          thumbEl.alt = meta.title || '';
+          thumbEl.classList.remove('hidden');
+        } else {
+          thumbEl.removeAttribute('src');
+          thumbEl.classList.add('hidden');
+        }
+      }
+
+      const codeEl = document.getElementById('summary-code');
+      if (codeEl) {
+        codeEl.textContent = meta.course_code || '';
+        codeEl.classList.toggle('hidden', !meta.course_code);
+      }
+
+      const titleEl = document.getElementById('summary-title');
+      if (titleEl) titleEl.textContent = meta.title || '';
+
+      const durRow = document.getElementById('summary-duration-row');
+      const durEl = document.getElementById('summary-duration');
+      if (durRow && durEl) {
+        durEl.textContent = meta.duration || '';
+        durRow.classList.toggle('hidden', !meta.duration);
+        durRow.classList.toggle('flex', Boolean(meta.duration));
+      }
+
+      const eligRow = document.getElementById('summary-elig-row');
+      const eligEl = document.getElementById('summary-elig');
+      if (eligRow && eligEl) {
+        eligEl.textContent = meta.eligibility || '';
+        eligRow.classList.toggle('hidden', !meta.eligibility);
+        eligRow.classList.toggle('flex', Boolean(meta.eligibility));
+      }
+
+      const origRow = document.getElementById('summary-original-row');
+      const origEl = document.getElementById('summary-original');
+      if (origRow && origEl) {
+        origEl.textContent = meta.original_formatted || '';
+        origEl.classList.toggle('line-through', Boolean(meta.has_valid_discount));
+        origEl.classList.toggle('text-[#74716c]', Boolean(meta.has_valid_discount));
+        origEl.classList.toggle('font-medium', !meta.has_valid_discount);
+        origEl.classList.toggle('text-[#171717]', !meta.has_valid_discount);
+        origRow.classList.toggle('hidden', !meta.original_formatted);
+        origRow.classList.toggle('flex', Boolean(meta.original_formatted));
+      }
+
+      const discRow = document.getElementById('summary-discount-row');
+      const discPct = document.getElementById('summary-discount-pct');
+      const discAmt = document.getElementById('summary-discount-amt');
+      if (discRow && discPct && discAmt) {
+        discPct.textContent = String(meta.discount_percent || 0);
+        discAmt.textContent = meta.savings_formatted ? `-${meta.savings_formatted}` : '';
+        discRow.classList.toggle('hidden', !meta.has_valid_discount);
+        discRow.classList.toggle('flex', Boolean(meta.has_valid_discount));
+      }
+
+      const finalFeeEl = document.getElementById('summary-final-fee');
+      if (finalFeeEl) finalFeeEl.textContent = meta.payable_formatted || '';
+
+      [
+        document.getElementById('summary-syllabus-link'),
+        document.getElementById('enroll-view-syllabus-link'),
+      ].forEach((linkEl) => {
+        if (linkEl && meta.syllabus_url) linkEl.setAttribute('href', meta.syllabus_url);
+      });
+
+      const crumbEl = document.getElementById('enroll-breadcrumb-syllabus');
+      if (crumbEl && meta.syllabus_url) {
+        crumbEl.setAttribute('href', meta.syllabus_url);
+        crumbEl.textContent = meta.title || '';
+      }
+
+      const h1El = document.querySelector('main h1');
+      if (h1El && meta.title) {
+        h1El.textContent = `Enroll in ${meta.title}`;
+      }
+    };
+
+    if (courseInput && courseInput.tagName === 'SELECT') {
+      courseInput.addEventListener('change', syncSummaryCard);
+      syncSummaryCard();
+    }
+
+    const fieldMap = {
+      course_id: { input: courseInput, err: document.getElementById('err-course_id') },
+      full_name: { input: fullNameInput, err: document.getElementById('err-full_name') },
+      email: { input: emailInput, err: document.getElementById('err-email') },
+      mobile: { input: mobileInput, err: document.getElementById('err-mobile') },
+    };
+
+    const setFieldError = (key, message) => {
+      const entry = fieldMap[key];
+      if (!entry) return;
+      if (entry.err) {
+        entry.err.textContent = message || '';
+        entry.err.classList.toggle('hidden', !message);
+      }
+      if (entry.input && entry.input.type !== 'hidden') {
+        entry.input.setAttribute('aria-invalid', message ? 'true' : 'false');
+      }
+    };
+
+    const clearAllFieldErrors = () => {
+      Object.keys(fieldMap).forEach((k) => setFieldError(k, ''));
+      if (formErrorEl) {
+        formErrorEl.textContent = '';
+        formErrorEl.classList.add('hidden');
+      }
+    };
+
+    Object.entries(fieldMap).forEach(([key, entry]) => {
+      entry.input?.addEventListener('input', () => setFieldError(key, ''));
+      entry.input?.addEventListener('change', () => setFieldError(key, ''));
+    });
+
+    let pageInquirySubmitting = false;
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+
+    enrollPageForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (pageInquirySubmitting) return;
+
+      clearAllFieldErrors();
+
+      const courseId = Number(courseInput?.value || 0);
+      const fullName = String(fullNameInput?.value || '').trim();
+      const email = String(emailInput?.value || '').trim();
+      const rawMobile = String(mobileInput?.value || '').trim();
+      const normMobile = normalizeMobileValue(rawMobile);
+      const address = String(addressInput?.value || '').trim();
+
+      let firstInvalid = null;
+
+      if (!courseId || courseId <= 0 || !enrollCourseMap[String(courseId)]) {
+        setFieldError('course_id', 'Please select a valid published course.');
+        firstInvalid = firstInvalid || courseInput;
+      }
+      if (fullName.length < 2) {
+        setFieldError('full_name', 'Please enter your full name (at least 2 characters).');
+        firstInvalid = firstInvalid || fullNameInput;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFieldError('email', 'Please enter a valid email address.');
+        firstInvalid = firstInvalid || emailInput;
+      }
+      if (!/^[6-9]\d{9}$/.test(normMobile)) {
+        setFieldError('mobile', 'Enter a valid 10-digit Indian mobile number starting with 6-9.');
+        firstInvalid = firstInvalid || mobileInput;
+      }
+
+      if (firstInvalid) {
+        if (firstInvalid.type !== 'hidden') firstInvalid.focus();
+        return;
+      }
+
+      pageInquirySubmitting = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting Request...';
+      }
+
+      try {
+        const idemKey = String(document.getElementById('enroll-idempotency-key')?.value || '');
+        const { ok, body } = await apiPost('student_inquiry', {
+          full_name: fullName,
+          email,
+          mobile: normMobile,
+          address,
+          idempotency_key: idemKey,
+          course_ids: [courseId],
+        });
+
+        if (!ok || !body?.success || !body?.data?.application_no) {
+          if (body?.errors && typeof body.errors === 'object') {
+            Object.entries(body.errors).forEach(([k, msg]) => setFieldError(k, String(msg)));
+          }
+          if (formErrorEl) {
+            formErrorEl.textContent = body?.message || 'Unable to submit your enrollment request. Please check your details and try again.';
+            formErrorEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const appNo = String(body.data.application_no);
+        const courseTitle = enrollCourseMap[String(courseId)]?.title || 'Selected ACESD Course';
+
+        const msgEl = document.getElementById('enroll-success-message');
+        if (msgEl) {
+          msgEl.textContent = '';
+          const p1 = document.createTextNode(`Thank you, ${fullName}. Your enrollment inquiry for `);
+          const strong = document.createElement('strong');
+          strong.textContent = courseTitle;
+          const p2 = document.createTextNode(' has been registered for review.');
+          msgEl.append(p1, strong, p2);
+        }
+
+        const refEl = document.getElementById('enroll-success-ref');
+        if (refEl) refEl.textContent = appNo;
+
+        const courseEl = document.getElementById('enroll-success-course');
+        if (courseEl) courseEl.textContent = courseTitle;
+
+        enrollPageForm.reset();
+        formCardEl?.classList.add('hidden');
+        successPanelEl?.classList.remove('hidden');
+        successPanelEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch {
+        if (formErrorEl) {
+          formErrorEl.textContent = 'Unable to reach the enrollment server right now. Please try again.';
+          formErrorEl.classList.remove('hidden');
+        }
+      } finally {
+        pageInquirySubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origBtnHtml;
+        }
+      }
+    });
+  }
+
+  // ───── Dedicated Student Login & Dashboard Page ─────
+  const loginSection = document.getElementById('student-login-section');
+  const dashSection = document.getElementById('student-dashboard-section');
+  const studentLoginForm = document.getElementById('student-login-form');
+
+  if (loginSection && dashSection && studentLoginForm) {
+    const loginEmailInput = document.getElementById('login-email');
+    const loginPassInput = document.getElementById('login-password');
+    const loginPassToggle = document.getElementById('login-password-toggle');
+    const loginSubmitBtn = document.getElementById('login-submit-btn');
+    const loginSubmitLabel = document.getElementById('login-submit-label');
+    const loginErrEl = document.getElementById('login-error');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    const toggleRecoveryBtn = document.getElementById('toggle-recovery-btn');
+    const closeRecoveryBtn = document.getElementById('close-recovery-btn');
+    const recoveryPanel = document.getElementById('student-recovery-panel');
+    const recoveryReqForm = document.getElementById('recovery-request-form');
+    const recoveryCompForm = document.getElementById('recovery-complete-form');
+
+    const showLoginError = (msg) => {
+      if (!loginErrEl) return;
+      loginErrEl.textContent = msg;
+      loginErrEl.classList.toggle('hidden', !msg);
+    };
+
+    if (loginPassToggle && loginPassInput) {
+      loginPassToggle.addEventListener('click', () => {
+        const showPlain = loginPassInput.type === 'password';
+        loginPassInput.type = showPlain ? 'text' : 'password';
+        loginPassToggle.setAttribute('aria-pressed', showPlain ? 'true' : 'false');
+        loginPassToggle.setAttribute('aria-label', showPlain ? 'Hide password' : 'Show password');
+        loginPassToggle.querySelector('[data-eye-show]')?.classList.toggle('hidden', showPlain);
+        loginPassToggle.querySelector('[data-eye-hide]')?.classList.toggle('hidden', !showPlain);
+      });
+    }
+
+    const renderStudentDashboard = (me) => {
+      const acc = me?.account;
+      if (!acc) return;
+      const enrollments = Array.isArray(me.enrollments) ? me.enrollments : [];
+      const certs = Array.isArray(me.certificates) ? me.certificates : [];
+
+      const nameEl = document.getElementById('dash-student-name');
+      const codeEl = document.getElementById('dash-account-code');
+      const emailWrap = document.getElementById('dash-account-email-wrap');
+      const emailEl = document.getElementById('dash-account-email');
+      const enrCountEl = document.getElementById('dash-enrollment-count');
+      const enrListEl = document.getElementById('dash-enrollments-list');
+      const certCountEl = document.getElementById('dash-cert-count');
+      const certListEl = document.getElementById('dash-certs-list');
+
+      if (nameEl) nameEl.textContent = acc.full_name || 'Student';
+      if (codeEl) codeEl.textContent = acc.account_code || '';
+      if (emailEl && emailWrap) {
+        emailEl.textContent = acc.email || '';
+        emailWrap.classList.toggle('hidden', !acc.email);
+      }
+      if (enrCountEl) enrCountEl.textContent = String(enrollments.length);
+      if (certCountEl) certCountEl.textContent = String(certs.length);
+
+      if (enrListEl) {
+        enrListEl.textContent = '';
+        if (enrollments.length === 0) {
+          const emptyP = document.createElement('p');
+          emptyP.className = 'rounded-xl border border-dashed border-[#d9d6d0] bg-white/70 px-3.5 py-4 text-xs text-[#74716c]';
+          emptyP.textContent = 'No active course enrollments linked to this account yet.';
+          enrListEl.appendChild(emptyP);
+        } else {
+          enrollments.forEach((enr) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 rounded-xl border border-[#d9d6d0] bg-white px-3.5 py-3 text-xs';
+            const left = document.createElement('div');
+            left.className = 'min-w-0';
+            const title = document.createElement('p');
+            title.className = 'truncate font-semibold text-[#171717]';
+            title.textContent = enr.course_name || 'Course';
+            const prog = document.createElement('p');
+            prog.className = 'mt-0.5 text-[11px] text-[#74716c]';
+            const pct = enr.progress && typeof enr.progress.progress_percent === 'number'
+              ? enr.progress.progress_percent
+              : (typeof enr.progress_percent === 'number' ? enr.progress_percent : 0);
+            prog.textContent = `Progress: ${pct}%`;
+            left.append(title, prog);
+
+            const st = String(enr.sc_status || 'active');
+            const badge = document.createElement('span');
+            badge.className = 'shrink-0 rounded-full bg-[#1C5973]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#1C5973]';
+            badge.textContent = st.charAt(0).toUpperCase() + st.slice(1);
+            row.append(left, badge);
+            enrListEl.appendChild(row);
+          });
+        }
+      }
+
+      if (certListEl) {
+        certListEl.textContent = '';
+        if (certs.length === 0) {
+          const emptyP = document.createElement('p');
+          emptyP.className = 'rounded-xl border border-dashed border-[#d9d6d0] bg-white/70 px-3.5 py-4 text-xs text-[#74716c]';
+          emptyP.textContent = 'No issued certificates on record yet.';
+          certListEl.appendChild(emptyP);
+        } else {
+          certs.forEach((cert) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 rounded-xl border border-[#d9d6d0] bg-white px-3.5 py-3 text-xs';
+            const left = document.createElement('div');
+            left.className = 'min-w-0';
+            const title = document.createElement('p');
+            title.className = 'truncate font-semibold text-[#171717]';
+            title.textContent = cert.course_name || 'Certified Course';
+            const meta = document.createElement('p');
+            meta.className = 'mt-0.5 font-mono text-[11px] text-[#74716c]';
+            meta.textContent = cert.grade
+              ? `${cert.certificate_id || ''} · Grade ${cert.grade}`
+              : (cert.certificate_id || '');
+            left.append(title, meta);
+
+            const link = document.createElement('a');
+            link.href = `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(String(cert.certificate_id || ''))}`;
+            link.className = 'shrink-0 rounded-full bg-[#1C5973] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#144257]';
+            link.textContent = 'Verify';
+            row.append(left, link);
+            certListEl.appendChild(row);
+          });
+        }
+      }
+
+      loginSection.classList.add('hidden');
+      dashSection.classList.remove('hidden');
+    };
+
+    const clearStudentDashboard = () => {
+      dashSection.classList.add('hidden');
+      loginSection.classList.remove('hidden');
+      showLoginError('');
+    };
+
+    if (appConfig.isAuthenticated && appConfig.studentMe) {
+      renderStudentDashboard(appConfig.studentMe);
+    }
+
+    let loginSubmitting = false;
+    studentLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (loginSubmitting) return;
+
+      showLoginError('');
+      const email = String(loginEmailInput?.value || '').trim();
+      const password = String(loginPassInput?.value || '');
+
+      if (!email || !password) {
+        showLoginError('Please enter your registered email address and password.');
+        (!email ? loginEmailInput : loginPassInput)?.focus();
+        return;
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showLoginError('Please enter a valid registered email address.');
+        loginEmailInput?.focus();
+        return;
+      }
+
+      loginSubmitting = true;
+      if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+      if (loginSubmitLabel) loginSubmitLabel.textContent = 'Signing in...';
+
+      try {
+        const { ok, body } = await apiPost('student_login', { email, password });
+        if (!ok || !body?.success) {
+          showLoginError(body?.message || 'Invalid email or password.');
+          return;
+        }
+
+        if (body?.data?.csrf_token) {
+          csrfToken = String(body.data.csrf_token);
+        }
+
+        const meRes = await apiGet('student_me');
+        if (meRes.ok && meRes.body?.success && meRes.body?.data?.account) {
+          renderStudentDashboard(meRes.body.data);
+          studentLoginForm.reset();
+        } else {
+          showLoginError('Signed in, but unable to load student dashboard. Please refresh.');
+        }
+      } catch {
+        showLoginError('Network error while signing in. Please try again.');
+      } finally {
+        loginSubmitting = false;
+        if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+        if (loginSubmitLabel) loginSubmitLabel.textContent = 'Student Login';
+      }
+    });
+
+    logoutBtn?.addEventListener('click', async () => {
+      logoutBtn.disabled = true;
+      try {
+        await apiPost('student_logout', {});
+        const csrfRes = await apiGet('csrf');
+        if (csrfRes.ok && csrfRes.body?.data?.csrf_token) {
+          csrfToken = String(csrfRes.body.data.csrf_token);
+        }
+      } finally {
+        logoutBtn.disabled = false;
+        clearStudentDashboard();
+        studentLoginForm.reset();
+      }
+    });
+
+    // Account recovery toggle & forms (backed by student_request_reset & student_complete_reset)
+    toggleRecoveryBtn?.addEventListener('click', () => {
+      recoveryPanel?.classList.toggle('hidden');
+    });
+    closeRecoveryBtn?.addEventListener('click', () => {
+      recoveryPanel?.classList.add('hidden');
+    });
+
+    recoveryReqForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const emailEl = document.getElementById('recovery-email');
+      const statusEl = document.getElementById('recovery-request-status');
+      const btn = document.getElementById('recovery-request-btn');
+      const email = String(emailEl?.value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (statusEl) {
+          statusEl.textContent = 'Please enter a valid registered email address.';
+          statusEl.className = 'text-xs font-medium text-[#b45309]';
+        }
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const { body } = await apiPost('student_request_reset', { email });
+        if (statusEl) {
+          statusEl.textContent = body?.message || 'If an active account matches that email, reset instructions have been issued.';
+          statusEl.className = 'text-xs font-medium text-[#1C5973]';
+        }
+      } catch {
+        if (statusEl) {
+          statusEl.textContent = 'Network error while requesting password reset.';
+          statusEl.className = 'text-xs font-medium text-[#b45309]';
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    recoveryCompForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tokEl = document.getElementById('recovery-token');
+      const pwEl = document.getElementById('recovery-new-password');
+      const statusEl = document.getElementById('recovery-complete-status');
+      const btn = document.getElementById('recovery-complete-btn');
+      const token = String(tokEl?.value || '').trim();
+      const password = String(pwEl?.value || '');
+      if (!token || password.length < 8) {
+        if (statusEl) {
+          statusEl.textContent = 'Enter a valid reset token and a new password (minimum 8 characters).';
+          statusEl.className = 'text-xs font-medium text-[#b45309]';
+        }
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const { ok, body } = await apiPost('student_complete_reset', { token, password });
+        if (statusEl) {
+          statusEl.textContent = body?.message || (ok ? 'Password updated. You can now sign in.' : 'Password reset failed.');
+          statusEl.className = `text-xs font-medium ${ok && body?.success ? 'text-[#1C5973]' : 'text-[#b45309]'}`;
+        }
+        if (ok && body?.success) {
+          recoveryCompForm.reset();
+        }
+      } catch {
+        if (statusEl) {
+          statusEl.textContent = 'Network error while updating password.';
+          statusEl.className = 'text-xs font-medium text-[#b45309]';
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // ───── Dithered Footer Spotlight, Subscribe & Back to Top ─────
+  const dfBand = document.getElementById('df-band');
+  const dfField = document.getElementById('df-field');
+  if (dfBand && dfField) {
+    let dfFrame = 0;
+    dfBand.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = dfField.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      cancelAnimationFrame(dfFrame);
+      dfFrame = requestAnimationFrame(() => {
+        dfField.style.setProperty('--df-x', `${x}px`);
+        dfField.style.setProperty('--df-y', `${y}px`);
+        dfField.classList.add('df-lit');
+      });
+    });
+    dfBand.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(dfFrame);
+      dfField.classList.remove('df-lit');
+    });
+  }
+
+  document.getElementById('back-to-top-btn')?.addEventListener('click', () => {
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  });
+
+  const subForm = document.getElementById('footer-subscribe-form');
+  const subEmail = document.getElementById('df-email');
+  const subConsent = document.getElementById('df-consent');
+  const subBtn = document.getElementById('df-subscribe-btn');
+  const subStatus = document.getElementById('df-subscribe-status');
+  let submittingNewsletter = false;
+
+  subForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!subEmail || !subStatus || submittingNewsletter) return;
+
+    const email = String(subEmail.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      subStatus.textContent = 'Please enter a valid email address.';
+      subStatus.style.color = '#b45309';
+      subEmail.focus();
+      return;
+    }
+    if (subConsent && !subConsent.checked) {
+      subStatus.textContent = 'Please tick the consent box to receive batch updates.';
+      subStatus.style.color = '#b45309';
+      subConsent.focus();
+      return;
+    }
+
+    submittingNewsletter = true;
+    const origLabel = subBtn ? subBtn.textContent : 'Subscribe';
+    if (subBtn) {
+      subBtn.disabled = true;
+      subBtn.textContent = 'Saving...';
+    }
+    subStatus.textContent = '';
+
+    try {
+      const { ok, body } = await apiPost('newsletter_subscribe', {
+        email,
+        consent: subConsent ? subConsent.checked : true,
+      });
+      if (!ok || !body?.success) {
+        subStatus.textContent = body?.message || 'Unable to subscribe right now. Please try again.';
+        subStatus.style.color = '#b45309';
+        return;
+      }
+      subStatus.textContent = body.message || 'Subscribed to ACESD batch updates.';
+      subStatus.style.color = '#1C5973';
+      subForm.reset();
+    } catch {
+      subStatus.textContent = 'Network error while saving subscription. Please try again.';
+      subStatus.style.color = '#b45309';
+    } finally {
+      submittingNewsletter = false;
+      if (subBtn) {
+        subBtn.disabled = false;
+        subBtn.textContent = origLabel;
+      }
+    }
+  });
+});

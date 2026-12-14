@@ -1,0 +1,425 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Student Registration Inquiry Functions (PDO + Transactions)
+ */
+
+function generateApplicationNo(?string $year = null, ?PDO $pdo = null): string
+{
+    $pdo  = $pdo ?? getPdo();
+    $yr   = ($year !== null && preg_match('/^\d{4}$/', $year)) ? $year : date('Y');
+    $seq  = nextAtomicSequence(
+        $pdo,
+        'app_no:' . $yr,
+        static function (PDO $db) use ($yr): int {
+            $stmt = $db->prepare("SELECT MAX(CAST(SUBSTRING_INDEX(`application_no`, '-', -1) AS UNSIGNED)) FROM `student_inquiries` WHERE `application_no` LIKE :prefix");
+            $stmt->execute([':prefix' => "APP-{$yr}-%"]);
+            return (int)($stmt->fetchColumn() ?: 0);
+        }
+    );
+    return sprintf('APP-%s-%04d', $yr, $seq);
+}
+
+function createInquiry(array $data, ?string $photoFile = null): array
+{
+    $fullName  = normalizeText($data['full_name'] ?? '', 255);
+    $email     = strtolower(trim((string)($data['email'] ?? '')));
+    $mobile    = (string)preg_replace('/[^0-9]/', '', (string)($data['mobile'] ?? ''));
+    if (strlen($mobile) === 12 && str_starts_with($mobile, '91')) {
+        $mobile = substr($mobile, 2);
+    } elseif (strlen($mobile) === 11 && str_starts_with($mobile, '0')) {
+        $mobile = substr($mobile, 1);
+    }
+    $dob       = trim((string)($data['date_of_birth'] ?? ''));
+    $gender    = trim((string)($data['gender'] ?? ''));
+    $address   = normalizeText($data['address'] ?? '', 500);
+    $idemRaw   = trim((string)($data['idempotency_key'] ?? ''));
+    $idemKey   = ($idemRaw !== '' && preg_match('/^[A-Za-z0-9_\-]{16,64}$/', $idemRaw)) ? $idemRaw : null;
+    $regDate   = date('Y-m-d');
+    $courseIds = array_values(array_unique(array_filter(array_map('intval', (array)($data['course_ids'] ?? [])), static fn($id) => $id > 0)));
+    $publishedCourseIds = [];
+    $courseNames        = [];
+    foreach ($courseIds as $cid) {
+        $cRow = getActiveCourseBySlugOrId('', $cid);
+        if ($cRow) {
+            $publishedCourseIds[] = $cid;
+            $courseNames[]        = (string)$cRow['title'];
+        }
+    }
+
+    if ($fullName === '') {
+        return ['success' => false, 'code' => 422, 'message' => 'Full name is required.'];
+    }
+    if ($email !== '' && (!validateEmail($email) || mb_strlen($email) > 191)) {
+        return ['success' => false, 'code' => 422, 'message' => 'Invalid email address.'];
+    }
+    if (!validatePhone($mobile)) {
+        return ['success' => false, 'code' => 422, 'message' => 'Invalid mobile number.'];
+    }
+    if ($dob !== '' && !isValidDate($dob)) {
+        return ['success' => false, 'code' => 422, 'message' => 'Invalid date of birth.'];
+    }
+    if (empty($publishedCourseIds)) {
+        return ['success' => false, 'code' => 422, 'message' => 'Please select a valid published course.'];
+    }
+
+    $pdo          = getPdo();
+    $placeholders = implode(',', array_fill(0, count($publishedCourseIds), '?'));
+    $maxAttempts  = 3;
+
+    for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+        $pdo->beginTransaction();
+        try {
+            if ($idemKey !== null) {
+                $idemStmt = $pdo->prepare('SELECT `id`, `application_no`, `full_name` FROM `student_inquiries` WHERE `idempotency_key` = :idem LIMIT 1 FOR UPDATE');
+                $idemStmt->execute([':idem' => $idemKey]);
+                $existingIdem = $idemStmt->fetch();
+                if ($existingIdem) {
+                    $pdo->commit();
+                    return [
+                        'success'        => true,
+                        'idempotent'     => true,
+                        'application_no' => (string)$existingIdem['application_no'],
+                        'inquiry_id'     => (int)$existingIdem['id'],
+                        'full_name'      => (string)$existingIdem['full_name'],
+                    ];
+                }
+            }
+
+            if ($email !== '') {
+                $dup = $pdo->prepare("
+                    SELECT si.`id`
+                    FROM `student_inquiries` si
+                    INNER JOIN `student_inquiry_courses` sic ON sic.`inquiry_id` = si.`id`
+                    WHERE si.`status` = 'Pending'
+                      AND LOWER(TRIM(si.`email`)) = ?
+                      AND sic.`course_id` IN ({$placeholders})
+                    LIMIT 1
+                    FOR UPDATE
+                ");
+                $dup->execute(array_merge([$email], $publishedCourseIds));
+                if ($dup->fetch()) {
+                    $pdo->rollBack();
+                    return [
+                        'success'   => false,
+                        'duplicate' => true,
+                        'code'      => 409,
+                        'message'   => 'A registration application with this email is already under review for this course.',
+                    ];
+                }
+            }
+
+            $dupM = $pdo->prepare("
+                SELECT si.`id`
+                FROM `student_inquiries` si
+                INNER JOIN `student_inquiry_courses` sic ON sic.`inquiry_id` = si.`id`
+                WHERE si.`status` = 'Pending'
+                  AND si.`mobile` = ?
+                  AND sic.`course_id` IN ({$placeholders})
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $dupM->execute(array_merge([$mobile], $publishedCourseIds));
+            if ($dupM->fetch()) {
+                $pdo->rollBack();
+                return [
+                    'success'   => false,
+                    'duplicate' => true,
+                    'code'      => 409,
+                    'message'   => 'A registration application with this mobile number is already under review for this course.',
+                ];
+            }
+
+            $appNo = generateApplicationNo(null, $pdo);
+            $stmt  = $pdo->prepare('
+                INSERT INTO `student_inquiries`
+                (`application_no`, `idempotency_key`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
+                VALUES
+                (:app_no, :idem_key, :full_name, :email, :mobile, :dob, :gender, :address, :photo, :reg_date, "Pending")
+            ');
+            $stmt->execute([
+                ':app_no'    => $appNo,
+                ':idem_key'  => $idemKey,
+                ':full_name' => $fullName,
+                ':email'     => $email,
+                ':mobile'    => $mobile,
+                ':dob'       => $dob !== '' ? $dob : null,
+                ':gender'    => $gender !== '' ? $gender : null,
+                ':address'   => $address,
+                ':photo'     => $photoFile ?: '',
+                ':reg_date'  => $regDate,
+            ]);
+            $inquiryId = (int)$pdo->lastInsertId();
+
+            $ins = $pdo->prepare('INSERT INTO `student_inquiry_courses` (`inquiry_id`, `course_id`) VALUES (:iid, :cid)');
+            foreach ($publishedCourseIds as $cid) {
+                $ins->execute([':iid' => $inquiryId, ':cid' => $cid]);
+            }
+
+            $pdo->commit();
+
+            if ($email !== '' && function_exists('sendSystemMail') && defined('MAIL_DRIVER') && MAIL_DRIVER !== 'disabled') {
+                $courseSummary = implode(', ', $courseNames);
+                $bodyText      = "Hello {$fullName},\n\n"
+                    . "We have received your ACESD course enrollment inquiry.\n"
+                    . "Application Reference No.: {$appNo}\n"
+                    . "Course: {$courseSummary}\n"
+                    . "Status: Pending Admissions Review\n\n"
+                    . "Our admissions team will review your request and follow up shortly.\n";
+                try {
+                    sendSystemMail($email, "Enrollment Inquiry Received ({$appNo}) — " . APP_NAME, $bodyText);
+                } catch (Throwable $mailEx) {
+                    logAppError('Inquiry confirmation mail error: ' . $mailEx->getMessage(), 'warning');
+                }
+            }
+
+            return ['success' => true, 'application_no' => $appNo, 'inquiry_id' => $inquiryId, 'full_name' => $fullName];
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $sqlState = (string)$e->getCode();
+            $msg      = $e->getMessage();
+            $isRetryable = in_array($sqlState, ['40001', 'HY000', '23000'], true)
+                && (str_contains($msg, '1213') || str_contains($msg, '1205') || str_contains($msg, '1062') || stripos($msg, 'deadlock') !== false);
+            if ($isRetryable && $attempt < $maxAttempts) {
+                usleep(25000 * $attempt);
+                continue;
+            }
+            logAppError('createInquiry failed: ' . $msg);
+            return ['success' => false, 'code' => 500, 'message' => 'Unable to submit registration. Please try again.'];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            logAppError('createInquiry failed: ' . $e->getMessage());
+            return ['success' => false, 'code' => 500, 'message' => 'Unable to submit registration. Please try again.'];
+        }
+    }
+
+    return ['success' => false, 'code' => 500, 'message' => 'Unable to submit registration. Please try again.'];
+}
+
+function getInquiryById(int $id): ?array
+{
+    if ($id <= 0) {
+        return null;
+    }
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('SELECT i.*, u.`name` AS reviewer_name FROM `student_inquiries` i LEFT JOIN `users` u ON u.`id` = i.`reviewed_by` WHERE i.`id` = :id LIMIT 1');
+    $stmt->execute([':id' => $id]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+function getInquiryCourses(int $inquiryId): array
+{
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('SELECT c.`id`, c.`title` AS name FROM `student_inquiry_courses` sic INNER JOIN `courses` c ON c.`id` = sic.`course_id` WHERE sic.`inquiry_id` = :iid ORDER BY c.`title` ASC');
+    $stmt->execute([':iid' => $inquiryId]);
+    return $stmt->fetchAll();
+}
+
+function listInquiries(array $filters = [], int $page = 1, int $limit = 25): array
+{
+    $pdo    = getPdo();
+    $page   = max(1, $page);
+    $limit  = in_array($limit, [10, 25, 50, 100], true) ? $limit : 25;
+    $offset = ($page - 1) * $limit;
+
+    $where  = ['1=1'];
+    $params = [];
+
+    if (!empty($filters['search'])) {
+        $s = '%' . trim((string)$filters['search']) . '%';
+        $where[] = '(i.`application_no` LIKE :s1 OR i.`full_name` LIKE :s2 OR i.`email` LIKE :s3 OR i.`mobile` LIKE :s4)';
+        $params[':s1'] = $s;
+        $params[':s2'] = $s;
+        $params[':s3'] = $s;
+        $params[':s4'] = $s;
+    }
+    if (!empty($filters['status']) && $filters['status'] !== 'all') {
+        $where[] = 'i.`status` = :status';
+        $params[':status'] = (string)$filters['status'];
+    }
+    if (!empty($filters['course_id']) && (int)$filters['course_id'] > 0) {
+        $where[] = 'EXISTS (SELECT 1 FROM `student_inquiry_courses` sic WHERE sic.`inquiry_id` = i.`id` AND sic.`course_id` = :cid)';
+        $params[':cid'] = (int)$filters['course_id'];
+    }
+    if (!empty($filters['date_from'])) {
+        $where[] = 'DATE(i.`created_at`) >= :dfrom';
+        $params[':dfrom'] = (string)$filters['date_from'];
+    }
+    if (!empty($filters['date_to'])) {
+        $where[] = 'DATE(i.`created_at`) <= :dto';
+        $params[':dto'] = (string)$filters['date_to'];
+    }
+
+    $whereSql  = implode(' AND ', $where);
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `student_inquiries` i WHERE {$whereSql}");
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
+
+    $stmt = $pdo->prepare("SELECT i.* FROM `student_inquiries` i WHERE {$whereSql} ORDER BY i.`id` DESC LIMIT :limit OFFSET :offset");
+    foreach ($params as $k => $v) {
+        $stmt->bindValue($k, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+
+    // Batch-load courses for all inquiries on page
+    if (!empty($rows)) {
+        $ids          = array_map(static fn($r) => (int)$r['id'], $rows);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $cStmt        = $pdo->prepare("SELECT sic.`inquiry_id`, c.`id`, c.`title` AS name FROM `student_inquiry_courses` sic INNER JOIN `courses` c ON c.`id` = sic.`course_id` WHERE sic.`inquiry_id` IN ({$placeholders}) ORDER BY c.`title` ASC");
+        $cStmt->execute($ids);
+        $byInq = [];
+        foreach ($cStmt->fetchAll() as $cr) {
+            $byInq[(int)$cr['inquiry_id']][] = ['id' => (int)$cr['id'], 'name' => $cr['name']];
+        }
+        foreach ($rows as &$r) {
+            $r['courses'] = $byInq[(int)$r['id']] ?? [];
+        }
+        unset($r);
+    }
+
+    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'limit' => $limit];
+}
+
+function acceptInquiry(int $inquiryId, int $adminId, array $extraData = []): array
+{
+    $inquiry = getInquiryById($inquiryId);
+    if (!$inquiry) {
+        return ['success' => false, 'message' => 'Inquiry not found.'];
+    }
+    if ($inquiry['status'] !== 'Pending') {
+        return [
+            'success' => false,
+            'message' => $inquiry['status'] === 'Accepted'
+                ? 'This registration has already been accepted.'
+                : 'This registration has been rejected and cannot be accepted.',
+        ];
+    }
+
+    $courses = getInquiryCourses($inquiryId);
+    if (empty($courses)) {
+        return ['success' => false, 'message' => 'No courses found for this inquiry.'];
+    }
+
+    $registrationNo = normalizeText($extraData['registration_no'] ?? '', 100);
+    $enrollmentNo   = mb_substr(trim((string)($extraData['enrollment_no'] ?? '')), 0, 100);
+    $enrollmentNos  = (array)($extraData['enrollment_nos'] ?? []);
+    if ($enrollmentNo === '' && count($courses) === 1) {
+        $enrollmentNo = normalizeText($enrollmentNos[(int)$courses[0]['id']] ?? '', 100);
+    }
+
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $studentCode = generateStudentId();
+        $regDate     = $inquiry['registration_date'] ?: date('Y-m-d');
+
+        $stmt = $pdo->prepare('
+            INSERT INTO `students`
+            (`student_id`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `profile_photo`, `registration_date`, `status`)
+            VALUES
+            (:student_id, :reg_no, :enr_no, :full_name, :email, :mobile, :dob, :gender, :address, :photo, :reg_date, "Not Certified")
+        ');
+        $stmt->execute([
+            ':student_id' => $studentCode,
+            ':reg_no'     => $registrationNo,
+            ':enr_no'     => $enrollmentNo,
+            ':full_name'  => $inquiry['full_name'] ?? '',
+            ':email'      => $inquiry['email'] ?? '',
+            ':mobile'     => $inquiry['mobile'] ?? '',
+            ':dob'        => $inquiry['date_of_birth'] ?: null,
+            ':gender'     => $inquiry['gender'] ?: null,
+            ':address'    => $inquiry['address'] ?? '',
+            ':photo'      => $inquiry['profile_photo'] ?? '',
+            ':reg_date'   => $regDate,
+        ]);
+        $studentDbId = (int)$pdo->lastInsertId();
+
+        $ins = $pdo->prepare('INSERT INTO `student_courses` (`student_id`, `course_id`, `registration_no`, `enrollment_no`, `status`, `enrollment_source`) VALUES (:sid, :cid, :reg_no, :enr_no, "active", "inquiry")');
+        foreach ($courses as $course) {
+            $ins->execute([
+                ':sid'    => $studentDbId,
+                ':cid'    => (int)$course['id'],
+                ':reg_no' => $registrationNo,
+                ':enr_no' => $enrollmentNo,
+            ]);
+        }
+
+        $upd = $pdo->prepare('UPDATE `student_inquiries` SET `status` = "Accepted", `reviewed_by` = :admin_id, `reviewed_at` = :now WHERE `id` = :iid');
+        $upd->execute([
+            ':admin_id' => $adminId,
+            ':now'      => date('Y-m-d H:i:s'),
+            ':iid'      => $inquiryId,
+        ]);
+
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity('inquiry_accepted', 'student', $studentDbId, 'Accepted registration inquiry #' . $inquiryId . ' into student ' . $studentCode, $adminId > 0 ? $adminId : null);
+        }
+        return ['success' => true, 'student_id' => $studentCode, 'student_db_id' => $studentDbId];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('acceptInquiry failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to accept registration. Please try again.'];
+    }
+}
+
+function rejectInquiry(int $inquiryId, int $adminId, string $reason = ''): array
+{
+    $inquiry = getInquiryById($inquiryId);
+    if (!$inquiry) {
+        return ['success' => false, 'message' => 'Inquiry not found.'];
+    }
+    if ($inquiry['status'] === 'Accepted') {
+        return ['success' => false, 'message' => 'Cannot reject an already accepted registration.'];
+    }
+
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('UPDATE `student_inquiries` SET `status` = "Rejected", `admin_notes` = :notes, `reviewed_by` = :admin_id, `reviewed_at` = :now WHERE `id` = :iid');
+    $ok   = $stmt->execute([
+        ':notes'    => mb_substr(trim($reason), 0, 1000),
+        ':admin_id' => $adminId,
+        ':now'      => date('Y-m-d H:i:s'),
+        ':iid'      => $inquiryId,
+    ]);
+    return $ok ? ['success' => true] : ['success' => false, 'message' => 'Update failed.'];
+}
+
+function reopenInquiry(int $inquiryId, int $adminId): array
+{
+    $inquiry = getInquiryById($inquiryId);
+    if (!$inquiry) {
+        return ['success' => false, 'message' => 'Inquiry not found.'];
+    }
+    if ($inquiry['status'] !== 'Rejected') {
+        return ['success' => false, 'message' => 'Only rejected inquiries can be reopened.'];
+    }
+
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('UPDATE `student_inquiries` SET `status` = "Pending", `admin_notes` = NULL, `reviewed_by` = NULL, `reviewed_at` = NULL WHERE `id` = :iid');
+    $ok   = $stmt->execute([':iid' => $inquiryId]);
+    return $ok ? ['success' => true] : ['success' => false, 'message' => 'Update failed.'];
+}
+
+function getInquiryStats(): array
+{
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('SELECT `status`, COUNT(*) AS cnt FROM `student_inquiries` GROUP BY `status`');
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+    $stats = ['Pending' => 0, 'Accepted' => 0, 'Rejected' => 0];
+    foreach ($rows as $r) {
+        $stats[(string)$r['status']] = (int)$r['cnt'];
+    }
+    return $stats;
+}

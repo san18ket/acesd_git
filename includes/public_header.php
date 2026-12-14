@@ -1,0 +1,127 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('ACESD_BOOTSTRAPPED')) {
+    http_response_code(403);
+    exit('Direct access forbidden.');
+}
+
+$activePage   = (string)($activePublicPage ?? 'home');
+$isHomePage   = $activePage === 'home';
+$homeBase     = $isHomePage ? '' : appUrl('');
+$topHref      = $isHomePage ? '#top' : appUrl('');
+$coursesHref  = $homeBase . '#courses';
+$certHref     = $homeBase . '#certificate';
+$verifyHref   = appUrl('verify-certificate.php');
+$loginHref    = appUrl('student-login.php');
+$headerSite   = (string)($publicShell['siteName'] ?? 'ACESD');
+$headerLogo   = (string)($publicShell['logoAssetUrl'] ?? appUrl('assets/images/acesd-logo.jpg'));
+$headerEnroll = (string)($publicShell['enrollHref'] ?? appUrl('enroll.php'));
+
+$isCoursesActive = $activePage === 'syllabus';
+$isVerifyActive  = $activePage === 'verify-certificate';
+$isLoginActive   = $activePage === 'student-login';
+$isEnrollActive  = $activePage === 'enroll';
+?>
+  <header id="acesd-header" class="n3-drop sticky top-0 z-50">
+    <div id="acesd-navbar-bar" class="n3-nav-bar">
+      <nav aria-label="Primary" class="n3-frame mx-auto flex h-18 max-w-360 items-center justify-between lg:h-22">
+        <a href="<?= e($topHref) ?>" aria-label="<?= e($headerSite) ?> home" class="flex items-center gap-3 text-[#171717]">
+          <div class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] p-0.5 shadow-xs sm:size-12">
+            <img src="<?= e($headerLogo) ?>" alt="<?= e($headerSite) ?> Official Logo" class="size-full object-contain mix-blend-multiply" />
+          </div>
+          <div class="flex flex-col">
+            <span class="text-[20px] leading-none font-semibold tracking-[-0.03em] text-[#1C5973] sm:text-[22px]"><?= e($headerSite) ?></span>
+            <span class="hidden text-[11px] font-medium tracking-[0.04em] text-[#74716c] sm:block">CSE Tuition &amp; Certification</span>
+          </div>
+        </a>
+
+        <ul class="hidden items-center gap-9 lg:flex">
+          <li>
+            <a
+              href="<?= e($coursesHref) ?>"
+              <?= $isCoursesActive ? 'aria-current="page"' : '' ?>
+              class="inline-flex items-center py-2 text-[15.5px] transition-colors duration-200 <?= $isCoursesActive ? 'font-semibold text-[#1C5973]' : 'font-medium text-[#171717] hover:text-[#1C5973]' ?>"
+            >Courses</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($certHref) ?>"
+              class="inline-flex items-center py-2 text-[15.5px] font-medium text-[#171717] transition-colors duration-200 hover:text-[#1C5973]"
+            >Certificate</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($verifyHref) ?>"
+              <?= $isVerifyActive ? 'aria-current="page"' : '' ?>
+              class="inline-flex items-center py-2 text-[15.5px] transition-colors duration-200 <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'font-medium text-[#171717] hover:text-[#1C5973]' ?>"
+            >Verify Certificate</a>
+          </li>
+        </ul>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+          <a
+            href="<?= e($loginHref) ?>"
+            <?= $isLoginActive ? 'aria-current="page"' : '' ?>
+            class="hidden px-3 py-2 text-[15px] transition-colors duration-200 sm:inline-flex sm:items-center <?= $isLoginActive ? 'font-semibold text-[#1C5973]' : 'font-medium text-[#171717] hover:text-[#1C5973]' ?>"
+          >
+            Student Login
+          </a>
+
+          <a
+            href="<?= e($headerEnroll) ?>"
+            <?= $isEnrollActive ? 'aria-current="page"' : '' ?>
+            class="n3-flip inline-flex h-11 cursor-pointer items-center rounded-full px-3.5 text-[13.5px] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-12 sm:px-6 sm:text-[15.5px] <?= $isEnrollActive ? 'bg-[#1C5973]' : 'bg-[#171717]' ?>"
+          >
+            <span class="n3-flip-box">
+              <span class="n3-flip-face gap-2">Enroll Now <i data-lucide="arrow-right" class="size-4"></i></span>
+              <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2">Enroll Now <i data-lucide="arrow-right" class="size-4"></i></span>
+            </span>
+          </a>
+
+          <button
+            type="button"
+            id="mobile-menu-toggle"
+            aria-label="Open menu"
+            aria-expanded="false"
+            aria-controls="n3-mobile-menu"
+            class="grid size-11 cursor-pointer place-items-center rounded-full text-[#171717] lg:hidden"
+          >
+            <i data-lucide="menu" class="size-5"></i>
+          </button>
+        </div>
+      </nav>
+
+      <div id="n3-mobile-menu" class="n3-frame hidden pb-5 lg:hidden">
+        <ul class="flex flex-col border-t border-[#171717]/10 pt-2">
+          <li>
+            <a
+              href="<?= e($coursesHref) ?>"
+              <?= $isCoursesActive ? 'aria-current="page"' : '' ?>
+              class="mobile-nav-link flex h-12 items-center text-[16px] <?= $isCoursesActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+            >Courses</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($certHref) ?>"
+              class="mobile-nav-link flex h-12 items-center text-[16px] text-[#171717]"
+            >Certificate</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($verifyHref) ?>"
+              <?= $isVerifyActive ? 'aria-current="page"' : '' ?>
+              class="mobile-nav-link flex h-12 items-center text-[16px] <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+            >Verify Certificate</a>
+          </li>
+          <li>
+            <a
+              href="<?= e($loginHref) ?>"
+              <?= $isLoginActive ? 'aria-current="page"' : '' ?>
+              class="mobile-nav-link flex h-12 items-center text-[16px] font-medium <?= $isLoginActive ? 'font-semibold text-[#1C5973]' : 'text-[#1C5973]' ?>"
+            >Student Login</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </header>

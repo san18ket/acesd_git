@@ -1,0 +1,23 @@
+{
+  "name": "acesd-signature",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ACESD Signature frontend asset pipeline using Vite and Tailwind CSS v4",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/sync-index-html.mjs",
+    "preview": "vite preview",
+    "verify:build": "node scripts/verify-build.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
+    "@fortawesome/fontawesome-free": "^7.3.1"
+  }
+}

@@ -1,0 +1,25 @@
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+database/.init.lock
+
+# Node development dependencies (compiled assets in assets/dist/ ARE committed for cPanel deployment)
+node_modules/
+storage/.vite-hot
+
+# Logs, throttling cache, SQL dumps, and temporary files
+storage/logs/*.log
+storage/logs/*.log.*
+storage/logs/ratelimit/
+scratch/
+*.tmp
+*.bak
+*.sql
+*.zip
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
