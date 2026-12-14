@@ -34,9 +34,18 @@ function requiredDatabaseTables(): array
         'order_items'             => __DIR__ . '/tables/lms.php',
         'payments'                => __DIR__ . '/tables/lms.php',
         'student_lesson_progress' => __DIR__ . '/tables/lms.php',
-        'reference_sequences'     => __DIR__ . '/tables/extensions.php',
-        'newsletter_subscribers'  => __DIR__ . '/tables/extensions.php',
-        'schema_migrations'       => null,
+        'reference_sequences'            => __DIR__ . '/tables/extensions.php',
+        'newsletter_subscribers'         => __DIR__ . '/tables/extensions.php',
+        'institute_inquiries'            => __DIR__ . '/tables/partners.php',
+        'institute_accounts'             => __DIR__ . '/tables/partners.php',
+        'institute_courses'              => __DIR__ . '/tables/partners.php',
+        'certificate_requests'           => __DIR__ . '/tables/partners.php',
+        'institute_payments'             => __DIR__ . '/tables/partners.php',
+        'institute_payment_allocations'  => __DIR__ . '/tables/partners.php',
+        'notifications'                  => __DIR__ . '/tables/partners.php',
+        'admin_institute_access_grants'  => __DIR__ . '/tables/partners.php',
+        'admin_institute_sessions'       => __DIR__ . '/tables/partners.php',
+        'schema_migrations'              => null,
     ];
 }
 

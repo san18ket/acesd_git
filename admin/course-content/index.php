@@ -298,7 +298,7 @@ $flashError   = flashGet('lms_error');
                                                     <?php endif; ?>
                                                 </div>
                                                 <?php if ($rActive): ?>
-                                                    <form method="POST" class="inline" onsubmit="return confirm('Archive this learning resource?');">
+                                                    <form method="POST" class="inline">
                                                         <?= csrfField() ?>
                                                         <input type="hidden" name="course_id" value="<?= $selectedCourseId ?>" />
                                                         <input type="hidden" name="action" value="archive_resource" />
@@ -389,6 +389,5 @@ $flashError   = flashGet('lms_error');
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

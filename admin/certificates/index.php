@@ -432,7 +432,6 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
     <div id="actionPortalItems"></div>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 let _courseBtn = null, _actionBtn = null;
 

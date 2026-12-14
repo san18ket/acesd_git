@@ -1,0 +1,996 @@
+<?php
+declare(strict_types=1);
+
+$requiredPermission = 'certificate_requests_manage';
+require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/_request_row.php';
+
+$adminId = (int)($_SESSION['admin_id'] ?? 0);
+
+// Preserve current filter query string on non-AJAX POST fallback
+$currentQuery = $_GET;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        flashSet('cert_req_err', 'Security token invalid or expired.');
+    } else {
+        $reqId  = (int)($_POST['request_id'] ?? 0);
+        $action = (string)($_POST['action'] ?? '');
+        if ($reqId > 0 && in_array($action, ['under_review', 'correction_required', 'reject', 'waive_fee', 'approve', 'issue'], true)) {
+            $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
+            flashSet(!empty($res['success']) ? 'cert_req_ok' : 'cert_req_err', (string)($res['message'] ?? 'Updated.'));
+        }
+    }
+    $redir = 'requests.php' . (!empty($currentQuery) ? '?' . http_build_query($currentQuery) : '');
+    header('Location: ' . $redir);
+    exit;
+}
+
+$page          = max(1, (int)($_GET['page'] ?? 1));
+$limit         = 20;
+$status        = trim((string)($_GET['status'] ?? 'all'));
+$filter        = trim((string)($_GET['filter'] ?? ''));
+$centreId      = (int)($_GET['centre_id'] ?? 0);
+$centreCode    = trim((string)($_GET['centre_code'] ?? ''));
+$courseId      = (int)($_GET['course_id'] ?? 0);
+$paymentStatus = trim((string)($_GET['payment_status'] ?? 'all'));
+$search        = trim((string)($_GET['search'] ?? ''));
+$dateFrom      = trim((string)($_GET['date_from'] ?? ''));
+$dateTo        = trim((string)($_GET['date_to'] ?? ''));
+
+if ($filter === 'ready_for_approval' && $status === 'all') {
+    $status = 'ready_for_approval';
+}
+
+$filters = [
+    'status'          => $status,
+    'payment_pending' => $filter === 'payment_pending',
+    'ready_only'      => ($status === 'ready_for_approval' || $filter === 'ready_for_approval'),
+    'centre_id'       => $centreId,
+    'centre_code'     => $centreCode,
+    'course_id'       => $courseId,
+    'payment_status'  => $paymentStatus,
+    'search'          => $search,
+    'date_from'       => $dateFrom,
+    'date_to'         => $dateTo,
+];
+
+$stats      = getCertificateRequestStats(null);
+$list       = listCertificateRequests($filters, $page, $limit);
+$rows       = $list['rows'];
+$total      = $list['total'];
+$totalPages = max(1, (int)ceil($total / $limit));
+
+$centresList = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM `centres` WHERE `centre_type` = 'authorised_centre' ORDER BY `centre_name` ASC")->fetchAll();
+$coursesList = getPdo()->query("SELECT `id`, COALESCE(NULLIF(`title`, ''), `name`) AS `title`, `course_code` FROM `courses` ORDER BY `title` ASC")->fetchAll();
+
+$flashOk  = flashGet('cert_req_ok');
+$flashErr = flashGet('cert_req_err');
+$csrf     = ensureCsrfToken();
+
+$activeCard = 'all';
+if ($filter === 'payment_pending' || $status === 'payment_pending') {
+    $activeCard = 'payment_pending';
+} elseif ($status === 'ready_for_approval' || $filter === 'ready_for_approval') {
+    $activeCard = 'ready_for_approval';
+} elseif (in_array($status, ['under_review', 'approved', 'issued', 'correction_required', 'rejected'], true)) {
+    $activeCard = $status;
+}
+
+$summaryCards = [
+    ['key' => 'total',               'match' => 'all',                 'label' => 'Total Requests',       'href' => 'requests.php',                              'accent' => 'text-slate-700',   'ring' => 'border-slate-400'],
+    ['key' => 'payment_pending',     'match' => 'payment_pending',     'label' => 'Payment Pending',      'href' => 'requests.php?filter=payment_pending',       'accent' => 'text-rose-600',    'ring' => 'border-rose-500'],
+    ['key' => 'ready_for_approval',  'match' => 'ready_for_approval',  'label' => 'Ready for Approval',   'href' => 'requests.php?status=ready_for_approval',    'accent' => 'text-emerald-700', 'ring' => 'border-emerald-500'],
+    ['key' => 'under_review',        'match' => 'under_review',        'label' => 'Under Review',         'href' => 'requests.php?status=under_review',          'accent' => 'text-sky-600',     'ring' => 'border-sky-500'],
+    ['key' => 'approved',            'match' => 'approved',            'label' => 'Approved Requests',    'href' => 'requests.php?status=approved',              'accent' => 'text-indigo-600',  'ring' => 'border-indigo-500'],
+    ['key' => 'issued',              'match' => 'issued',              'label' => 'Issued Certificates',  'href' => 'requests.php?status=issued',                'accent' => 'text-emerald-600', 'ring' => 'border-emerald-600'],
+    ['key' => 'correction_required', 'match' => 'correction_required', 'label' => 'Correction Required',  'href' => 'requests.php?status=correction_required',   'accent' => 'text-orange-600',  'ring' => 'border-orange-500'],
+    ['key' => 'rejected',            'match' => 'rejected',            'label' => 'Rejected Requests',    'href' => 'requests.php?status=rejected',              'accent' => 'text-rose-700',    'ring' => 'border-rose-600'],
+];
+
+$paginationBase = array_filter([
+    'status'         => $status !== 'all' ? $status : null,
+    'filter'         => $filter !== '' ? $filter : null,
+    'centre_id'      => $centreId > 0 ? $centreId : null,
+    'centre_code'    => $centreCode !== '' ? $centreCode : null,
+    'course_id'      => $courseId > 0 ? $courseId : null,
+    'payment_status' => $paymentStatus !== 'all' ? $paymentStatus : null,
+    'search'         => $search !== '' ? $search : null,
+    'date_from'      => $dateFrom !== '' ? $dateFrom : null,
+    'date_to'        => $dateTo !== '' ? $dateTo : null,
+], static fn($v) => $v !== null);
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
+    <title>Certificate Requests — ACESD Admin</title>
+    <style>
+        .creq-kpi-card { transition: all .18s ease; border: 2px solid transparent; }
+        .creq-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,45,84,.08); }
+        .creq-kpi-active { background: #f8fbff !important; box-shadow: 0 6px 18px rgba(0,45,84,.10); }
+        .creq-dots-btn::after { display: none !important; }
+        #creqActionPortal {
+            position: fixed;
+            z-index: 99999;
+            min-width: 220px;
+            max-width: min(260px, calc(100vw - 16px));
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 6px;
+            box-shadow: 0 14px 38px rgba(0, 45, 84, .18), 0 4px 12px rgba(2, 132, 199, .08);
+            display: none;
+        }
+        #creqActionPortal.show { display: block; }
+        #creqActionPortalList { list-style: none; margin: 0; padding: 0; }
+        #creqActionPortalList .dropdown-item {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        #creqActionPortalList .dropdown-item:hover { background: #f1f5f9; }
+        #creqActionPortalList .dropdown-item.text-danger { color: #dc2626; }
+        #creqActionPortalList .dropdown-item.text-danger:hover { background: #fef2f2; }
+        #creqActionPortalList .dropdown-divider { margin: 5px 0; border-top: 1px solid #e2e8f0; }
+        .creq-kv-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; font-size: 0.82rem; }
+        .creq-kv-row:last-child { border-bottom: 0; }
+        .creq-modal-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 14px; }
+        .creq-modal-tab { border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; border-radius: 10px; padding: 7px 14px; font-weight: 600; font-size: 0.78rem; cursor: pointer; transition: all .15s; }
+        .creq-modal-tab.active { background: #002d54; border-color: #002d54; color: #fff; }
+        .creq-tab-pane { display: none; }
+        .creq-tab-pane.active { display: block; }
+    </style>
+</head>
+<body>
+    <?php include __DIR__ . '/../includes/header.php'; ?>
+
+    <div class="page-header flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">Certificate Management</div>
+            <h1 class="page-title">External Institute Certificate Requests</h1>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="fees.php" class="btn btn-sm btn-outline-primary"><i class="fas fa-rupee-sign mr-1"></i> Certification Fees</a>
+            <a href="../institute-payments/index.php?status=pending" class="btn btn-sm btn-outline-info"><i class="fas fa-receipt mr-1"></i> Verify Payments</a>
+            <a href="index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-certificate mr-1"></i> Issued Certificates</a>
+        </div>
+    </div>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><i class="fas fa-check-circle mr-1"></i> <?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><i class="fas fa-exclamation-triangle mr-1"></i> <?= e($flashErr) ?></div><?php endif; ?>
+    <div id="creqAjaxAlert" class="hidden rounded-2xl mb-3" role="alert"></div>
+
+    <!-- 8 Clickable Summary KPI Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 mb-4 text-xs">
+        <?php foreach ($summaryCards as $sc):
+            $isAct = ($activeCard === $sc['match']);
+        ?>
+        <a href="<?= e($sc['href']) ?>"
+           class="glass-card creq-kpi-card p-3 block no-underline <?= $isAct ? ('creq-kpi-active ' . $sc['ring']) : '' ?>">
+            <div class="font-semibold <?= e($sc['accent']) ?> leading-tight"><?= e($sc['label']) ?></div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1" data-kpi="<?= e($sc['key']) ?>"><?= (int)($stats[$sc['key']] ?? 0) ?></div>
+        </a>
+        <?php endforeach; ?>
+    </div>
+
+    <!-- Comprehensive Search & Filters -->
+    <div class="glass-card mb-4">
+        <form method="GET" action="requests.php" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end text-xs">
+            <div class="lg:col-span-3">
+                <label class="font-semibold text-slate-600 mb-1 block">Search</label>
+                <input type="text" name="search" class="form-control form-control-sm" value="<?= e($search) ?>" placeholder="Req No., Student, ID, Course, Cert ID..." />
+            </div>
+            <div class="lg:col-span-3">
+                <label class="font-semibold text-slate-600 mb-1 block">Institute</label>
+                <select name="centre_id" class="form-select form-select-sm">
+                    <option value="0">All Authorised Institutes</option>
+                    <?php foreach ($centresList as $cl): ?>
+                    <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>>
+                        <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="lg:col-span-2">
+                <label class="font-semibold text-slate-600 mb-1 block">Centre Code</label>
+                <input type="text" name="centre_code" class="form-control form-control-sm font-mono" value="<?= e($centreCode) ?>" placeholder="e.g. ACESD-ATC-0001" />
+            </div>
+            <div class="lg:col-span-2">
+                <label class="font-semibold text-slate-600 mb-1 block">Course</label>
+                <select name="course_id" class="form-select form-select-sm">
+                    <option value="0">All Courses</option>
+                    <?php foreach ($coursesList as $co): ?>
+                    <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>>
+                        <?= e($co['title']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="lg:col-span-2">
+                <label class="font-semibold text-slate-600 mb-1 block">Payment Status</label>
+                <select name="payment_status" class="form-select form-select-sm">
+                    <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
+                    <option value="unpaid" <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
+                    <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Payment Submitted</option>
+                    <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partially Paid</option>
+                    <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Fully Paid &amp; Verified</option>
+                    <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Fee Waived</option>
+                    <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Payment Rejected</option>
+                </select>
+            </div>
+            <div class="lg:col-span-3">
+                <label class="font-semibold text-slate-600 mb-1 block">Request Status / Eligibility</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Request Statuses</option>
+                    <option value="ready_for_approval" <?= $status === 'ready_for_approval' ? 'selected' : '' ?>>Ready for Approval</option>
+                    <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
+                    <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
+                    <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
+                    <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
+                    <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
+                    <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
+                    <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
+                </select>
+            </div>
+            <div class="lg:col-span-2">
+                <label class="font-semibold text-slate-600 mb-1 block">From Date</label>
+                <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($dateFrom) ?>" />
+            </div>
+            <div class="lg:col-span-2">
+                <label class="font-semibold text-slate-600 mb-1 block">To Date</label>
+                <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($dateTo) ?>" />
+            </div>
+            <div class="lg:col-span-5 flex gap-2 justify-end">
+                <button type="submit" class="btn btn-sm btn-primary px-4" style="background:#002d54;border-color:#002d54;">
+                    <i class="fas fa-filter mr-1"></i> Apply Filters
+                </button>
+                <a href="requests.php" class="btn btn-sm btn-outline-secondary px-3">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Requests Table & Mobile Cards -->
+    <div class="glass-card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs text-slate-500">
+            <span>Showing <strong><?= count($rows) ?></strong> of <strong><?= (int)$total ?></strong> certificate request(s)</span>
+            <span>Sorted by actionable queue priority</span>
+        </div>
+
+        <?php if (empty($rows)): ?>
+            <div class="py-12 text-center text-slate-500">
+                <i class="fas fa-inbox text-3xl text-slate-300 mb-2 block"></i>
+                <div class="font-semibold text-slate-700">No certificate requests match these filters.</div>
+                <div class="text-xs mt-1">Adjust or reset your filters to view requests.</div>
+            </div>
+        <?php else: ?>
+            <!-- Desktop Table -->
+            <div class="table-responsive hidden lg:block">
+                <table class="table no-card-convert align-middle text-xs mb-0">
+                    <thead>
+                        <tr>
+                            <th>Request Ref &amp; Date</th>
+                            <th>Student &amp; ID</th>
+                            <th>Institute &amp; Code</th>
+                            <th>Course &amp; Completion</th>
+                            <th>Fee Breakdown</th>
+                            <th>Request &amp; Payment Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="creqTableBody">
+                        <?php foreach ($rows as $r): ?>
+                            <?= renderCertRequestDesktopRow($r) ?>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile / Tablet Responsive Cards -->
+            <div class="grid gap-3 lg:hidden" id="creqMobileCards">
+                <?php foreach ($rows as $r): ?>
+                    <?= renderCertRequestMobileCard($r) ?>
+                <?php endforeach; ?>
+            </div>
+
+            <?php if ($totalPages > 1): ?>
+            <nav class="mt-4 flex flex-wrap justify-center gap-1">
+                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                <a href="requests.php?<?= e(http_build_query($paginationBase + ['page' => $p])) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary' : 'btn-outline-secondary' ?>"><?= $p ?></a>
+                <?php endfor; ?>
+            </nav>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+
+    <!-- 1. Approve Certificate Request Confirmation Modal -->
+    <div class="modal fade" id="approveReqModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="approveReqForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                <input type="hidden" name="action" value="approve" />
+                <input type="hidden" name="request_id" id="appReqId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900">
+                        <i class="fas fa-check-circle text-emerald-600 mr-2"></i>Approve Certificate Request
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-3 text-xs">
+                    <div id="appPayBanner" class="p-2.5 rounded-xl font-semibold flex items-center gap-2"></div>
+
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono text-slate-900" id="appReqNo"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Student Name</span><strong class="text-slate-900" id="appStuName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Student ID</span><strong class="font-mono text-sky-700" id="appStuCode"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Institute Name</span><strong class="text-slate-900" id="appInstName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Centre Code</span><strong class="font-mono text-slate-800" id="appCentreCode"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Course Name</span><strong class="text-slate-900" id="appCourseName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Course Completion Status</span><strong class="text-emerald-700" id="appCompStatus"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Certification Fee</span><strong class="font-mono" id="appFee"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment Amount</span><strong class="font-mono text-emerald-700" id="appPaid"></strong></div>
+                        <div class="creq-kv-row" id="appWaivedRow"><span class="text-slate-500">Waived Amount</span><strong class="font-mono text-purple-700" id="appWaived"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Outstanding Amount</span><strong class="font-mono" id="appOutst"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Payment Status</span><strong id="appPayStatus"></strong></div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Approving this request will make the student eligible for official ACESD certificate issuance.
+                    </div>
+                    <div id="appModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="appConfirmBtn" class="btn btn-sm btn-success font-semibold px-3">
+                        <i class="fas fa-check-circle mr-1"></i> Confirm Approval
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Authorize Fee Waiver Confirmation Modal -->
+    <div class="modal fade" id="waiveFeeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="waiveFeeForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                <input type="hidden" name="action" value="waive_fee" />
+                <input type="hidden" name="request_id" id="waiveReqId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900">
+                        <i class="fas fa-hand-holding-heart text-purple-600 mr-2"></i>Authorize Fee Waiver
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-3 text-xs">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono text-slate-900" id="waiveReqNo"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Student Name</span><strong class="text-slate-900" id="waiveStuName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Institute Name</span><strong class="text-slate-900" id="waiveInstName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Course Name</span><strong class="text-slate-900" id="waiveCourseName"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Original Certification Fee</span><strong class="font-mono" id="waiveOrigFee"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment Amount</span><strong class="font-mono text-emerald-700" id="waivePaid"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Current Outstanding Amount</span><strong class="font-mono text-rose-700" id="waiveOutst"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Amount to be Waived</span><strong class="font-mono text-purple-700 text-sm" id="waiveTargetAmt"></strong></div>
+                    </div>
+
+                    <div>
+                        <label class="form-label font-semibold text-slate-700 mb-1">Authorization Category</label>
+                        <select id="waivePresetSelect" class="form-select form-select-sm mb-2">
+                            <option value="">-- Select a waiver category or type custom reason below --</option>
+                            <option value="Scholarship">Scholarship</option>
+                            <option value="Complimentary Certification">Complimentary Certification</option>
+                            <option value="Special Institute Agreement">Special Institute Agreement</option>
+                            <option value="Promotional Certification">Promotional Certification</option>
+                            <option value="Other Authorized Reason">Other Authorized Reason</option>
+                        </select>
+                        <label class="form-label font-semibold text-slate-700 mb-1">Mandatory Waiver Reason <span class="text-rose-600">*</span></label>
+                        <textarea name="reason" id="waiveReasonInput" rows="2" required minlength="3" maxlength="255" class="form-control form-control-sm" placeholder="Enter exact authorized waiver justification..."></textarea>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        This action will waive the outstanding certification fee and may make this request eligible for approval without further payment. The waived amount will not be recorded as received revenue.
+                    </div>
+                    <div id="waiveModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="waiveConfirmBtn" class="btn btn-sm btn-primary font-semibold px-3" style="background:#6d28d9;border-color:#6d28d9;">
+                        <i class="fas fa-hand-holding-heart mr-1"></i> Confirm Fee Waiver
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Issue Official Certificate Modal -->
+    <div class="modal fade" id="issueCertModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="issueCertForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                <input type="hidden" name="action" value="issue" />
+                <input type="hidden" name="request_id" id="issueReqId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900">
+                        <i class="fas fa-award text-sky-700 mr-2"></i>Issue Official ACESD Certificate
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-3 text-xs">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono" id="issueReqNo"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Student</span><strong id="issueStu"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Course</span><strong id="issueCourse"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Fee Status</span><strong id="issuePay"></strong></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="form-label font-semibold text-slate-600 mb-1">Registration No.</label>
+                            <input type="text" name="registration_no" id="issueRegNo" class="form-control form-control-sm font-mono" />
+                        </div>
+                        <div>
+                            <label class="form-label font-semibold text-slate-600 mb-1">Enrollment No.</label>
+                            <input type="text" name="enrollment_no" id="issueEnrollNo" class="form-control form-control-sm font-mono" />
+                        </div>
+                        <div>
+                            <label class="form-label font-semibold text-slate-600 mb-1">Grade</label>
+                            <input type="text" name="grade" id="issueGrade" class="form-control form-control-sm font-mono" maxlength="10" />
+                        </div>
+                    </div>
+                    <div id="issueModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="issueConfirmBtn" class="btn btn-sm btn-primary font-semibold px-3" style="background:#002d54;border-color:#002d54;">
+                        <i class="fas fa-award mr-1"></i> Issue Official Certificate
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Correction Modal -->
+    <div class="modal fade" id="correctionReqModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="correctionReqForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                <input type="hidden" name="action" value="correction_required" />
+                <input type="hidden" name="request_id" id="corrReqId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900">Request Corrections (<span id="corrReqNo"></span>)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-2 text-xs">
+                    <label class="form-label font-semibold text-slate-700">Correction Instructions <span class="text-rose-600">*</span></label>
+                    <textarea name="correction_notes" id="corrNotesInput" rows="3" required class="form-control form-control-sm" placeholder="Describe clearly what the institute must correct..."></textarea>
+                    <div id="corrModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="corrConfirmBtn" class="btn btn-sm btn-warning font-semibold">Return for Correction</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Reject Modal -->
+    <div class="modal fade" id="rejectReqModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="rejectReqForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                <input type="hidden" name="action" value="reject" />
+                <input type="hidden" name="request_id" id="rejReqId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900">Reject Certificate Request (<span id="rejReqNo"></span>)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-2 text-xs">
+                    <label class="form-label font-semibold text-slate-700">Rejection Reason <span class="text-rose-600">*</span></label>
+                    <textarea name="reason" id="rejReasonInput" rows="3" required class="form-control form-control-sm" placeholder="Enter reason for rejecting this certificate request..."></textarea>
+                    <div id="rejModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="rejConfirmBtn" class="btn btn-sm btn-danger font-semibold">Confirm Rejection</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Request Details / Payment Details / Activity History Modal -->
+    <div class="modal fade" id="detailsReqModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <div class="modal-header border-bottom">
+                    <div>
+                        <h5 class="modal-title font-bold text-slate-900">Certificate Request <span class="font-mono text-sky-700" id="detReqNo"></span></h5>
+                        <div class="text-xs text-slate-500" id="detSubtitle"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-xs">
+                    <div class="creq-modal-tabs" role="tablist">
+                        <button type="button" class="creq-modal-tab active js-det-tab" id="detTabBtnOverview" data-pane="#detPaneOverview">Overview</button>
+                        <button type="button" class="creq-modal-tab js-det-tab" id="detTabBtnPayments" data-pane="#detPanePayments">Payment Details</button>
+                        <button type="button" class="creq-modal-tab js-det-tab" id="detTabBtnActivity" data-pane="#detPaneActivity">Activity History</button>
+                    </div>
+                    <div>
+                        <div class="creq-tab-pane active" id="detPaneOverview"><div id="detOverviewBody" class="py-4 text-center text-slate-500">Loading...</div></div>
+                        <div class="creq-tab-pane" id="detPanePayments"><div id="detPaymentsBody" class="py-4 text-center text-slate-500">Loading...</div></div>
+                        <div class="creq-tab-pane" id="detPaneActivity"><div id="detActivityBody" class="py-4 text-center text-slate-500">Loading...</div></div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Secondary Action Portal (mounted to document.body outside glass-card/table-responsive overflow) -->
+    <div id="creqActionPortal" role="menu" aria-hidden="true">
+        <ul id="creqActionPortalList"></ul>
+    </div>
+
+    <?php include __DIR__ . '/../includes/footer.php'; ?>
+    <script>
+    (() => {
+        const CSRF_TOKEN = <?= json_encode($csrf) ?>;
+        const ACTION_URL = 'request_actions.php';
+
+        function openModalById(id) {
+            const m = document.getElementById(id);
+            if (!m) return;
+            m.classList.add('show');
+            m.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModalById(id) {
+            const m = document.getElementById(id);
+            if (!m) return;
+            m.classList.remove('show');
+            m.setAttribute('aria-hidden', 'true');
+            if (!document.querySelector('.modal.show')) {
+                document.body.style.overflow = '';
+            }
+        }
+
+        let _activeDotsBtn = null;
+        const actionPortal = document.getElementById('creqActionPortal');
+        const actionPortalList = document.getElementById('creqActionPortalList');
+        if (actionPortal && actionPortal.parentElement !== document.body) {
+            document.body.appendChild(actionPortal);
+        }
+
+        function positionPortalMenu(dotsBtn) {
+            if (!dotsBtn || !actionPortal) return;
+            const rect = dotsBtn.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) {
+                closeAllDropdowns();
+                return;
+            }
+            const mw = Math.max(220, actionPortal.offsetWidth || 220);
+            const mh = actionPortal.offsetHeight || 220;
+            const leftPos = Math.max(8, Math.min(window.innerWidth - mw - 8, rect.right - mw));
+            let topPos = rect.bottom + 6;
+            if (topPos + mh > window.innerHeight - 8 && rect.top - mh - 6 >= 8) {
+                topPos = rect.top - mh - 6;
+            }
+            topPos = Math.max(8, Math.min(window.innerHeight - mh - 8, topPos));
+            actionPortal.style.left = leftPos + 'px';
+            actionPortal.style.top = topPos + 'px';
+        }
+
+        function closeAllDropdowns() {
+            if (actionPortal) {
+                actionPortal.classList.remove('show');
+                actionPortal.setAttribute('aria-hidden', 'true');
+            }
+            if (_activeDotsBtn) {
+                _activeDotsBtn.setAttribute('aria-expanded', 'false');
+                _activeDotsBtn = null;
+            }
+        }
+
+        function activateDetailsTab(btnId) {
+            document.querySelectorAll('.js-det-tab').forEach(b => {
+                const isTarget = b.id === btnId;
+                b.classList.toggle('active', isTarget);
+                const pane = document.querySelector(b.getAttribute('data-pane') || '');
+                if (pane) {
+                    pane.classList.toggle('active', isTarget);
+                }
+            });
+        }
+
+        function escHtml(v) {
+            return String(v ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showPageAlert(ok, msg) {
+            const box = document.getElementById('creqAjaxAlert');
+            if (!box) return;
+            box.className = 'rounded-2xl mb-3 alert ' + (ok ? 'alert-success' : 'alert-danger');
+            box.innerHTML = `<i class="fas ${ok ? 'fa-check-circle' : 'fa-exclamation-triangle'} mr-1"></i> ${escHtml(msg)}`;
+            box.classList.remove('hidden');
+            box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function updateKpiStats(stats) {
+            if (!stats || typeof stats !== 'object') return;
+            Object.entries(stats).forEach(([k, v]) => {
+                const el = document.querySelector(`[data-kpi="${k}"]`);
+                if (el) el.textContent = String(v);
+            });
+        }
+
+        function swapUpdatedRow(res) {
+            if (!res || !res.request) return;
+            const rid = String(res.request.id);
+            if (res.row_html) {
+                const tr = document.querySelector(`#creqTableBody tr[data-req-id="${rid}"]`);
+                if (tr) {
+                    const tmp = document.createElement('tbody');
+                    tmp.innerHTML = res.row_html.trim();
+                    const newTr = tmp.firstElementChild;
+                    if (newTr) tr.replaceWith(newTr);
+                }
+            }
+            if (res.card_html) {
+                const card = document.querySelector(`#creqMobileCards .creq-mobile-card[data-req-id="${rid}"]`);
+                if (card) {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = res.card_html.trim();
+                    const newCard = tmp.firstElementChild;
+                    if (newCard) card.replaceWith(newCard);
+                }
+            }
+            if (res.stats) updateKpiStats(res.stats);
+        }
+
+        async function submitActionPost(formData, errEl, submitBtn, modalId) {
+            const origHtml = submitBtn ? submitBtn.innerHTML : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Processing...';
+            }
+            if (errEl) errEl.classList.add('hidden');
+
+            try {
+                const resp = await fetch(ACTION_URL, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData
+                });
+                const res = await resp.json();
+                if (!resp.ok || !res.success) {
+                    const m = res.message || 'Operation failed.';
+                    if (errEl) {
+                        errEl.textContent = m;
+                        errEl.classList.remove('hidden');
+                    } else {
+                        showPageAlert(false, m);
+                    }
+                    return;
+                }
+                if (modalId) {
+                    closeModalById(modalId);
+                }
+                swapUpdatedRow(res);
+                showPageAlert(true, res.message || 'Updated.');
+            } catch (e) {
+                const m = 'Network error while updating request.';
+                if (errEl) {
+                    errEl.textContent = m;
+                    errEl.classList.remove('hidden');
+                } else {
+                    showPageAlert(false, m);
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origHtml;
+                }
+            }
+        }
+
+        // Parse data-req safely
+        function parseReqAttr(btn) {
+            try { return JSON.parse(btn.getAttribute('data-req') || '{}'); } catch { return {}; }
+        }
+
+        // Open modals, floating 3-dot action portal, tabs, and quick actions via event delegation
+        document.addEventListener('click', ev => {
+            const dotsBtn = ev.target.closest('.creq-dots-btn');
+            if (dotsBtn) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (_activeDotsBtn === dotsBtn && actionPortal?.classList.contains('show')) {
+                    closeAllDropdowns();
+                    return;
+                }
+                const wrap = dotsBtn.closest('.creq-action-menu');
+                const tpl = wrap?.querySelector('template.creq-menu-tpl');
+                if (!tpl || !actionPortal || !actionPortalList) return;
+                actionPortalList.innerHTML = tpl.innerHTML;
+                closeAllDropdowns();
+                _activeDotsBtn = dotsBtn;
+                dotsBtn.setAttribute('aria-expanded', 'true');
+                actionPortal.style.left = '-9999px';
+                actionPortal.style.top = '-9999px';
+                actionPortal.classList.add('show');
+                actionPortal.setAttribute('aria-hidden', 'false');
+                positionPortalMenu(dotsBtn);
+                return;
+            }
+
+            if (!ev.target.closest('#creqActionPortal') && !ev.target.closest('.creq-dots-btn')) {
+                closeAllDropdowns();
+            }
+
+            const tabBtn = ev.target.closest('.js-det-tab');
+            if (tabBtn) {
+                activateDetailsTab(tabBtn.id);
+                return;
+            }
+
+            const appBtn = ev.target.closest('.js-open-approve');
+            if (appBtn) {
+                closeAllDropdowns();
+                const r = parseReqAttr(appBtn);
+                document.getElementById('appReqId').value = r.id || '';
+                document.getElementById('appReqNo').textContent = r.request_no || '';
+                document.getElementById('appStuName').textContent = r.student_name || '';
+                document.getElementById('appStuCode').textContent = r.student_code || '';
+                document.getElementById('appInstName').textContent = r.centre_name || '';
+                document.getElementById('appCentreCode').textContent = r.centre_code || '';
+                document.getElementById('appCourseName').textContent = r.course_name || '';
+                document.getElementById('appCompStatus').textContent = (r.completion_status || 'Completed') + (r.completion_date ? ` (${r.completion_date})` : '');
+                document.getElementById('appFee').textContent = '₹' + (r.certification_fee || '0.00');
+                document.getElementById('appPaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
+                document.getElementById('appWaived').textContent = '₹' + (r.waived_amount || '0.00');
+                document.getElementById('appWaivedRow').style.display = r.is_waived ? 'flex' : 'none';
+                document.getElementById('appOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
+                document.getElementById('appPayStatus').textContent = r.payment_status_label || '';
+
+                const banner = document.getElementById('appPayBanner');
+                if (r.is_waived) {
+                    banner.className = 'p-2.5 rounded-xl font-semibold flex items-center gap-2 bg-purple-50 border border-purple-200 text-purple-800';
+                    banner.innerHTML = '<i class="fas fa-hand-holding-heart"></i> <span>Certification Fee Waiver Authorized</span>';
+                } else {
+                    banner.className = 'p-2.5 rounded-xl font-semibold flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800';
+                    banner.innerHTML = '<i class="fas fa-check-circle"></i> <span>Payment Successfully Verified</span>';
+                }
+                document.getElementById('appModalErr').classList.add('hidden');
+                openModalById('approveReqModal');
+                return;
+            }
+
+            const waiveBtn = ev.target.closest('.js-open-waive');
+            if (waiveBtn) {
+                closeAllDropdowns();
+                const r = parseReqAttr(waiveBtn);
+                document.getElementById('waiveReqId').value = r.id || '';
+                document.getElementById('waiveReqNo').textContent = r.request_no || '';
+                document.getElementById('waiveStuName').textContent = r.student_name || '';
+                document.getElementById('waiveInstName').textContent = r.centre_name || '';
+                document.getElementById('waiveCourseName').textContent = r.course_name || '';
+                document.getElementById('waiveOrigFee').textContent = '₹' + (r.certification_fee || '0.00');
+                document.getElementById('waivePaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
+                document.getElementById('waiveOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
+                document.getElementById('waiveTargetAmt').textContent = '₹' + (r.outstanding_amount || '0.00');
+                document.getElementById('waivePresetSelect').value = '';
+                document.getElementById('waiveReasonInput').value = '';
+                document.getElementById('waiveModalErr').classList.add('hidden');
+                openModalById('waiveFeeModal');
+                return;
+            }
+
+            const issueBtn = ev.target.closest('.js-open-issue');
+            if (issueBtn) {
+                closeAllDropdowns();
+                const r = parseReqAttr(issueBtn);
+                document.getElementById('issueReqId').value = r.id || '';
+                document.getElementById('issueReqNo').textContent = r.request_no || '';
+                document.getElementById('issueStu').textContent = `${r.student_name || ''} (${r.student_code || ''})`;
+                document.getElementById('issueCourse').textContent = r.course_name || '';
+                document.getElementById('issuePay').textContent = `${r.payment_status_label || ''} (Fee ₹${r.certification_fee || '0.00'})`;
+                document.getElementById('issueRegNo').value = r.effective_reg_no || '';
+                document.getElementById('issueEnrollNo').value = r.effective_enroll_no || '';
+                document.getElementById('issueGrade').value = r.grade || '';
+                document.getElementById('issueModalErr').classList.add('hidden');
+                openModalById('issueCertModal');
+                return;
+            }
+
+            const corrBtn = ev.target.closest('.js-open-correction');
+            if (corrBtn) {
+                closeAllDropdowns();
+                const r = parseReqAttr(corrBtn);
+                document.getElementById('corrReqId').value = r.id || '';
+                document.getElementById('corrReqNo').textContent = r.request_no || '';
+                document.getElementById('corrNotesInput').value = r.correction_notes || '';
+                document.getElementById('corrModalErr').classList.add('hidden');
+                openModalById('correctionReqModal');
+                return;
+            }
+
+            const rejBtn = ev.target.closest('.js-open-reject');
+            if (rejBtn) {
+                closeAllDropdowns();
+                const r = parseReqAttr(rejBtn);
+                document.getElementById('rejReqId').value = r.id || '';
+                document.getElementById('rejReqNo').textContent = r.request_no || '';
+                document.getElementById('rejReasonInput').value = '';
+                document.getElementById('rejModalErr').classList.add('hidden');
+                openModalById('rejectReqModal');
+                return;
+            }
+
+            const quickBtn = ev.target.closest('.js-quick-action');
+            if (quickBtn) {
+                closeAllDropdowns();
+                const fd = new FormData();
+                fd.append('csrf_token', CSRF_TOKEN);
+                fd.append('request_id', quickBtn.getAttribute('data-req-id') || '');
+                fd.append('action', quickBtn.getAttribute('data-action') || '');
+                submitActionPost(fd, null, quickBtn, null);
+                return;
+            }
+
+            const detBtn = ev.target.closest('.js-open-details');
+            if (detBtn) {
+                closeAllDropdowns();
+                openDetailsModal(detBtn.getAttribute('data-req-id') || '', detBtn.getAttribute('data-tab') || 'overview');
+            }
+        });
+        const syncOpenDropdownPosition = () => {
+            if (_activeDotsBtn && actionPortal?.classList.contains('show')) {
+                positionPortalMenu(_activeDotsBtn);
+            }
+        };
+        window.addEventListener('scroll', syncOpenDropdownPosition, true);
+        window.addEventListener('resize', syncOpenDropdownPosition);
+        document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeAllDropdowns(); });
+
+        document.getElementById('waivePresetSelect')?.addEventListener('change', function() {
+            const inp = document.getElementById('waiveReasonInput');
+            if (!inp) return;
+            if (this.value && this.value !== 'Other Authorized Reason') {
+                inp.value = this.value;
+            } else if (this.value === 'Other Authorized Reason') {
+                inp.value = '';
+                inp.focus();
+            }
+        });
+
+        document.getElementById('approveReqForm')?.addEventListener('submit', function(ev) {
+            ev.preventDefault();
+            submitActionPost(new FormData(this), document.getElementById('appModalErr'), document.getElementById('appConfirmBtn'), 'approveReqModal');
+        });
+
+        document.getElementById('waiveFeeForm')?.addEventListener('submit', function(ev) {
+            ev.preventDefault();
+            const rVal = (document.getElementById('waiveReasonInput')?.value || '').trim();
+            const errEl = document.getElementById('waiveModalErr');
+            if (rVal.length < 3) {
+                errEl.textContent = 'Please provide a mandatory waiver authorization reason (at least 3 characters).';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            submitActionPost(new FormData(this), errEl, document.getElementById('waiveConfirmBtn'), 'waiveFeeModal');
+        });
+
+        document.getElementById('issueCertForm')?.addEventListener('submit', function(ev) {
+            ev.preventDefault();
+            submitActionPost(new FormData(this), document.getElementById('issueModalErr'), document.getElementById('issueConfirmBtn'), 'issueCertModal');
+        });
+
+        document.getElementById('correctionReqForm')?.addEventListener('submit', function(ev) {
+            ev.preventDefault();
+            submitActionPost(new FormData(this), document.getElementById('corrModalErr'), document.getElementById('corrConfirmBtn'), 'correctionReqModal');
+        });
+
+        document.getElementById('rejectReqForm')?.addEventListener('submit', function(ev) {
+            ev.preventDefault();
+            submitActionPost(new FormData(this), document.getElementById('rejModalErr'), document.getElementById('rejConfirmBtn'), 'rejectReqModal');
+        });
+
+        async function openDetailsModal(reqId, tabKey) {
+            const modalEl = document.getElementById('detailsReqModal');
+            document.getElementById('detReqNo').textContent = '#' + reqId;
+            document.getElementById('detSubtitle').textContent = 'Loading request details...';
+            document.getElementById('detOverviewBody').innerHTML = '<div class="py-4 text-center text-slate-500">Loading...</div>';
+            document.getElementById('detPaymentsBody').innerHTML = '<div class="py-4 text-center text-slate-500">Loading...</div>';
+            document.getElementById('detActivityBody').innerHTML = '<div class="py-4 text-center text-slate-500">Loading...</div>';
+
+            const tabBtnId = tabKey === 'payments' ? 'detTabBtnPayments' : (tabKey === 'activity' ? 'detTabBtnActivity' : 'detTabBtnOverview');
+            activateDetailsTab(tabBtnId);
+            openModalById('detailsReqModal');
+
+            try {
+                const resp = await fetch(`${ACTION_URL}?detail=1&request_id=${encodeURIComponent(reqId)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const d = await resp.json();
+                if (!resp.ok || !d.success || !d.request) {
+                    document.getElementById('detOverviewBody').innerHTML = `<div class="alert alert-danger">${escHtml(d.message || 'Unable to load details.')}</div>`;
+                    return;
+                }
+                const r = d.request;
+                const el = d.eligibility || {};
+                document.getElementById('detReqNo').textContent = r.request_no || '';
+                document.getElementById('detSubtitle').textContent = `${r.student_name || ''} (${r.student_code || ''}) — ${r.centre_name || ''}`;
+
+                document.getElementById('detOverviewBody').innerHTML = `
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div class="creq-kv-row"><span class="text-slate-500">Status</span><strong>${escHtml(d.status_meta?.label || r.status)}</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Payment Status</span><strong>${escHtml(d.pay_meta?.label || el.effective_payment_status)}</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Student</span><strong>${escHtml(r.student_name)} (${escHtml(r.student_code)})</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Institute</span><strong>${escHtml(r.centre_name)} (${escHtml(r.centre_code)})</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Course &amp; Completion</span><strong>${escHtml(r.course_name)} — ${escHtml(r.completion_date)} (Grade: ${escHtml(r.grade || '—')})</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Certification Fee</span><strong class="font-mono">₹${escHtml(el.certification_fee || r.certification_fee)}</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment</span><strong class="font-mono text-emerald-700">₹${escHtml(el.verified_paid_amount || '0.00')}</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Waived Amount</span><strong class="font-mono text-purple-700">₹${escHtml(el.waived_amount || '0.00')}</strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Outstanding Balance</span><strong class="font-mono">₹${escHtml(el.outstanding_amount || '0.00')}</strong></div>
+                        ${el.is_waived ? `<div class="creq-kv-row"><span class="text-slate-500">Waiver Reason</span><strong class="text-purple-800">${escHtml(r.fee_waiver_reason || '')}</strong></div>` : ''}
+                        ${r.correction_notes ? `<div class="creq-kv-row"><span class="text-slate-500">Correction Notes</span><strong class="text-orange-700">${escHtml(r.correction_notes)}</strong></div>` : ''}
+                        ${r.rejection_reason ? `<div class="creq-kv-row"><span class="text-slate-500">Rejection Reason</span><strong class="text-rose-700">${escHtml(r.rejection_reason)}</strong></div>` : ''}
+                        ${r.official_cert_code ? `<div class="creq-kv-row"><span class="text-slate-500">Official Certificate</span><strong class="font-mono text-emerald-700">${escHtml(r.official_cert_code)}</strong></div>` : ''}
+                    </div>
+                `;
+
+                const pays = Array.isArray(d.payments) ? d.payments : [];
+                if (pays.length === 0) {
+                    document.getElementById('detPaymentsBody').innerHTML = el.is_waived
+                        ? `<div class="p-4 rounded-xl bg-purple-50 border border-purple-200 text-purple-900">Certification fee waiver authorized (₹${escHtml(el.waived_amount)}). Reason: <strong>${escHtml(r.fee_waiver_reason || '')}</strong></div>`
+                        : '<div class="py-6 text-center text-slate-500">No payment allocations recorded for this request yet.</div>';
+                } else {
+                    document.getElementById('detPaymentsBody').innerHTML = pays.map(p => `
+                        <div class="border border-slate-200 rounded-xl p-3 mb-2">
+                            <div class="flex justify-between items-center font-bold">
+                                <span class="font-mono text-slate-900">${escHtml(p.payment_no)} ${p.receipt_no ? `• ${escHtml(p.receipt_no)}` : ''}</span>
+                                <span class="badge ${p.status === 'verified' ? 'bg-emerald-100 text-emerald-800' : (p.status === 'pending_verification' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')}">${escHtml(String(p.status || '').replace(/_/g, ' '))}</span>
+                            </div>
+                            <div class="mt-1 text-slate-600">Allocated: <strong class="font-mono">₹${escHtml(p.allocated_amount)}</strong> &bull; Method: ${escHtml(p.payment_method)} &bull; Ref: <span class="font-mono">${escHtml(p.transaction_reference || 'N/A')}</span> &bull; Date: ${escHtml(p.payment_date)}</div>
+                            ${p.proof_path ? `<div class="mt-1"><a href="../institute-payments/proof.php?id=${encodeURIComponent(p.payment_id)}" target="_blank" class="text-sky-700 underline"><i class="fas fa-paperclip mr-1"></i>View Proof</a></div>` : ''}
+                            ${p.status === 'verified' ? `<div class="mt-1"><a href="../institute-payments/receipt.php?id=${encodeURIComponent(p.payment_id)}" target="_blank" class="text-emerald-700 underline"><i class="fas fa-receipt mr-1"></i>View Receipt</a></div>` : ''}
+                        </div>
+                    `).join('');
+                }
+
+                const acts = Array.isArray(d.activities) ? d.activities : [];
+                document.getElementById('detActivityBody').innerHTML = acts.length === 0
+                    ? '<div class="py-6 text-center text-slate-500">No audit activity entries recorded yet.</div>'
+                    : acts.map(a => `
+                        <div class="border-b border-slate-100 py-2">
+                            <div class="flex justify-between"><strong class="text-slate-800">${escHtml(a.action)}</strong><span class="text-slate-400">${escHtml(a.created_at)}</span></div>
+                            <div class="text-slate-600 mt-0.5">${escHtml(a.summary)}</div>
+                            <div class="text-[11px] text-slate-400">By ${escHtml(a.admin_name || 'System')}</div>
+                        </div>
+                    `).join('');
+            } catch {
+                document.getElementById('detOverviewBody').innerHTML = '<div class="alert alert-danger">Unable to load request details.</div>';
+            }
+        }
+    })();
+    </script>
+</body>
+</html>

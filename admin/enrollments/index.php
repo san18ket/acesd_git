@@ -226,14 +226,14 @@ $flashError   = flashGet('enr_error');
                                             </form>
                                         <?php endif; ?>
                                         <?php if ($st === 'active'): ?>
-                                            <form method="POST" class="inline" onsubmit="return confirm('Suspend course access?');">
+                                            <form method="POST" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="set_status" />
                                                 <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
                                                 <input type="hidden" name="new_status" value="suspended" />
                                                 <button type="submit" class="btn btn-sm bg-amber-600 text-white">Suspend</button>
                                             </form>
-                                            <form method="POST" class="inline" onsubmit="return confirm('Revoke course access?');">
+                                            <form method="POST" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="set_status" />
                                                 <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
@@ -263,6 +263,5 @@ $flashError   = flashGet('enr_error');
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

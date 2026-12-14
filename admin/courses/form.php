@@ -396,7 +396,6 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
 
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
     <script>
     adminInitCharCounter('shortDescInput', 'shortDescCounter', 500);
     (function() {

@@ -241,7 +241,6 @@ $csrf         = ensureCsrfToken();
         <input type="hidden" name="id" id="archiveCoursePortalId" value="" />
     </form>
 
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
     <script>
     const CSRF_TOKEN = <?= json_encode($csrf) ?>;
     let _activeCourseActionBtn = null;
@@ -300,7 +299,6 @@ $csrf         = ensureCsrfToken();
         archiveBtn.append(arcWrap, document.createTextNode(' Archive Course'));
         archiveBtn.addEventListener('click', () => {
             closeCourseActionPortal();
-            if (!confirm('Archive this course (set status to Draft/Hidden)?')) return;
             const idInput = document.getElementById('archiveCoursePortalId');
             const form = document.getElementById('archiveCoursePortalForm');
             if (idInput && form) {

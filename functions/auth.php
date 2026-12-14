@@ -47,8 +47,13 @@ function userCanAccess(string $permission): bool
         'reports_view'            => ['admin'],
         'reports_export'          => ['admin'],
         'logs_view'               => ['admin'],
-        'users_manage'            => ['admin'],
-        'settings_manage'         => ['admin'],
+        'users_manage'                  => ['admin'],
+        'settings_manage'               => ['admin'],
+        'institute_applications_manage' => ['admin'],
+        'institute_payments_manage'     => ['admin'],
+        'certificate_requests_manage'   => ['admin'],
+        'institute_portal_view'         => ['admin'],
+        'institute_portal_manage'       => ['admin'],
     ];
 
     $perms = $allowed[$permission] ?? [];
@@ -341,14 +346,23 @@ function attemptAdminLogin(string $username, string $password): array
 
 function logoutAdmin(): void
 {
+    if (function_exists('revokeAllDelegatedContextsForAdminSession')) {
+        revokeAllDelegatedContextsForAdminSession();
+    }
     unset(
         $_SESSION['admin_id'],
         $_SESSION['admin_name'],
         $_SESSION['admin_email'],
         $_SESSION['admin_role'],
-        $_SESSION['last_activity']
+        $_SESSION['last_activity'],
+        $_SESSION['inst_admin_contexts']
     );
-    if (empty($_SESSION['student_account_id']) && PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+    if (
+        empty($_SESSION['student_account_id'])
+        && empty($_SESSION['institute_account_id'])
+        && PHP_SAPI !== 'cli'
+        && session_status() === PHP_SESSION_ACTIVE
+    ) {
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();

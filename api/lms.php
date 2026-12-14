@@ -356,7 +356,7 @@ if ($method === 'POST') {
     switch ($action) {
         case 'student_register':
             $retryWait = 0;
-            if (isAuthRateLimited('api_stu_register', 'student_register', 6, 12, 300, $retryWait)) {
+            if (isAuthRateLimited('api_stu_register', 'student_register', 20, 40, 300, $retryWait)) {
                 header('Retry-After: ' . $retryWait);
                 $jsonErr('Too many registration attempts. Please try again later.', 429);
             }
@@ -365,6 +365,7 @@ if ($method === 'POST') {
                 recordAuthFailure('api_stu_register', 'student_register', 300);
                 jsonValidationError((string)($res['message'] ?? 'Registration failed.'), (array)($res['errors'] ?? []), 422);
             }
+            resetAuthFailures('api_stu_register', 'student_register');
             $jsonOk([
                 'account_id'   => $res['account_id'] ?? null,
                 'account_code' => $res['account_code'] ?? '',
@@ -473,6 +474,8 @@ if ($method === 'POST') {
                 header('Retry-After: ' . max(1, (int)$rlInq['retry_after']));
                 $jsonErr('Too many inquiry submissions. Please wait before trying again.', 429);
             }
+            unset($body['submitted_by_institute_id'], $body['registration_source']);
+            $body['registration_source'] = 'self';
             $res = createInquiry($body);
             if (empty($res['success'])) {
                 $code = !empty($res['code']) ? (int)$res['code'] : 422;

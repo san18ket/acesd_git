@@ -12,6 +12,7 @@ $filters = [
     'search'        => trim((string)($_GET['search'] ?? '')),
     'status'        => trim((string)($_GET['status'] ?? 'all')),
     'course_id'     => (int)($_GET['course_id'] ?? 0),
+    'centre_id'     => (int)($_GET['centre_id'] ?? 0),
     'payment_scope' => trim((string)($_GET['payment_scope'] ?? 'all')),
     'date_from'     => trim((string)($_GET['date_from'] ?? '')),
     'date_to'       => trim((string)($_GET['date_to'] ?? '')),
@@ -25,12 +26,13 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     streamReportCsv($reportType, $filters);
 }
 
-$page       = max(1, (int)($_GET['page'] ?? 1));
-$limit      = 25;
-$dataset    = getReportDataset($reportType, $filters, $page, $limit, false);
-$total      = $dataset['total'];
-$totalPages = max(1, (int)ceil($total / $limit));
-$courses    = getAllCourses();
+$page        = max(1, (int)($_GET['page'] ?? 1));
+$limit       = 25;
+$dataset     = getReportDataset($reportType, $filters, $page, $limit, false);
+$total       = $dataset['total'];
+$totalPages  = max(1, (int)ceil($total / $limit));
+$courses     = getAllCourses();
+$centresList = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM `centres` WHERE `centre_type` = 'authorised_centre' ORDER BY `centre_name` ASC")->fetchAll();
 ?>
 <!doctype html>
 <html lang="en">
@@ -45,11 +47,14 @@ $courses    = getAllCourses();
             <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Reports &amp; Analytics</div>
             <h1 class="page-title"><?= e($dataset['title']) ?> (<?= number_format($total) ?>)</h1>
         </div>
-        <?php if (userCanAccess('reports_export')): ?>
-            <a href="?type=<?= urlencode($reportType) ?>&search=<?= urlencode($filters['search']) ?>&status=<?= urlencode($filters['status']) ?>&course_id=<?= (int)$filters['course_id'] ?>&payment_scope=<?= urlencode($filters['payment_scope']) ?>&date_from=<?= urlencode($filters['date_from']) ?>&date_to=<?= urlencode($filters['date_to']) ?>&export=csv" class="btn-primary-grad">
-                <i class="fas fa-file-csv mr-1"></i> Export Formula-Safe CSV
-            </a>
-        <?php endif; ?>
+        <div class="flex flex-wrap gap-2 no-print">
+            <button type="button" onclick="window.print()" class="btn btn-outline-secondary"><i class="fas fa-print mr-1"></i> Print Report</button>
+            <?php if (userCanAccess('reports_export')): ?>
+                <a href="?<?= e(http_build_query(array_merge($filters, ['type' => $reportType, 'export' => 'csv']))) ?>" class="btn-primary-grad">
+                    <i class="fas fa-file-csv mr-1"></i> Export Formula-Safe CSV
+                </a>
+            <?php endif; ?>
+        </div>
     </div>
 
     <?php if (!empty($dataset['summary'])): ?>
@@ -120,6 +125,15 @@ $courses    = getAllCourses();
                 <label class="form-label">Status Filter (Optional)</label>
                 <input type="text" name="status" class="form-control" value="<?= $filters['status'] === 'all' ? '' : e($filters['status']) ?>" placeholder="e.g. active, valid, paid" />
             </div>
+            <div class="md:col-span-3">
+                <label class="form-label">Authorized Institute</label>
+                <select name="centre_id" class="form-select">
+                    <option value="0">All Institutes</option>
+                    <?php foreach ($centresList as $cl): ?>
+                        <option value="<?= (int)$cl['id'] ?>" <?= (int)$filters['centre_id'] === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
         </form>
     </div>
 
@@ -156,7 +170,7 @@ $courses    = getAllCourses();
                 <span class="text-slate-500">Page <?= $page ?> of <?= $totalPages ?></span>
                 <div class="flex gap-1">
                     <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
-                        <a href="?type=<?= urlencode($reportType) ?>&page=<?= $p ?>&search=<?= urlencode($filters['search']) ?>&status=<?= urlencode($filters['status']) ?>&course_id=<?= (int)$filters['course_id'] ?>&payment_scope=<?= urlencode($filters['payment_scope']) ?>&date_from=<?= urlencode($filters['date_from']) ?>&date_to=<?= urlencode($filters['date_to']) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary-grad' : 'btn-outline-secondary' ?>"><?= $p ?></a>
+                        <a href="?<?= e(http_build_query(array_merge($filters, ['type' => $reportType, 'page' => $p]))) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary-grad' : 'btn-outline-secondary' ?>"><?= $p ?></a>
                     <?php endfor; ?>
                 </div>
             </div>
@@ -165,6 +179,5 @@ $courses    = getAllCourses();
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

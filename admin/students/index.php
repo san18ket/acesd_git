@@ -2,25 +2,46 @@
 $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-$page     = max(1, (int)($_GET['page'] ?? 1));
-$limitRaw = (int)($_GET['limit'] ?? 25);
-$limit    = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
-$search   = trim((string)($_GET['search'] ?? ''));
-$status   = trim((string)($_GET['status'] ?? 'all'));
-$courseId = (int)($_GET['course_id'] ?? 0);
-$filters  = ['search' => $search, 'status' => $status, 'course_id' => $courseId];
-$list     = listStudents($filters, $page, $limit);
-$courses  = getAllCourses();
-$csrf     = ensureCsrfToken();
-$totalPages = $list['total'] > 0 ? (int)ceil($list['total'] / $limit) : 1;
+$page           = max(1, (int)($_GET['page'] ?? 1));
+$limitRaw       = (int)($_GET['limit'] ?? 25);
+$limit          = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
+$search         = trim((string)($_GET['search'] ?? ''));
+$status         = trim((string)($_GET['status'] ?? 'all'));
+$courseId       = (int)($_GET['course_id'] ?? 0);
+$instScope      = trim((string)($_GET['institute_scope'] ?? 'all'));
+$centreId       = (int)($_GET['centre_id'] ?? 0);
+$centreCode     = trim((string)($_GET['centre_code'] ?? ''));
+$regSource      = trim((string)($_GET['registration_source'] ?? 'all'));
+$trainingStatus = trim((string)($_GET['training_status'] ?? 'all'));
+$dateFrom       = trim((string)($_GET['date_from'] ?? ''));
+$dateTo         = trim((string)($_GET['date_to'] ?? ''));
+
+$filters = [
+    'search'              => $search,
+    'status'              => $status,
+    'course_id'           => $courseId,
+    'institute_scope'     => $instScope,
+    'centre_id'           => $centreId,
+    'centre_code'         => $centreCode,
+    'registration_source' => $regSource,
+    'training_status'     => $trainingStatus,
+    'date_from'           => $dateFrom,
+    'date_to'             => $dateTo,
+];
+$list         = listStudents($filters, $page, $limit);
+$courses      = getAllCourses();
+$centresList  = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM `centres` WHERE `centre_type` = 'authorised_centre' ORDER BY `centre_name` ASC")->fetchAll();
+$csrf         = ensureCsrfToken();
+$totalPages   = $list['total'] > 0 ? (int)ceil($list['total'] / $limit) : 1;
 
 $flashSuccess = '';
 $flashError   = '';
-if (!empty($_GET['added']))     $flashSuccess = 'Student added successfully.';
-if (!empty($_GET['updated']))   $flashSuccess = 'Student updated successfully.';
-if (!empty($_GET['deleted']))   $flashSuccess = 'Student deleted successfully.';
-if (!empty($_GET['certified'])) $flashSuccess = 'Course certified! Certificate ID: ' . htmlspecialchars($_GET['certified']);
-if (!empty($_GET['error']))     $flashError   = htmlspecialchars($_GET['error']);
+if (!empty($_GET['added']))        $flashSuccess = 'Student added successfully.';
+if (!empty($_GET['accepted_sid'])) $flashSuccess = 'Inquiry accepted! Student moved to All Students (Student ID: ' . htmlspecialchars($_GET['accepted_sid']) . ').';
+if (!empty($_GET['updated']))      $flashSuccess = 'Student updated successfully.';
+if (!empty($_GET['deleted']))      $flashSuccess = 'Student deleted successfully.';
+if (!empty($_GET['certified']))    $flashSuccess = 'Course certified! Certificate ID: ' . htmlspecialchars($_GET['certified']);
+if (!empty($_GET['error']))        $flashError   = htmlspecialchars($_GET['error']);
 
 // Load per-course cert status for each student row
 $studentCertData = [];
@@ -563,12 +584,52 @@ foreach ($list['rows'] as $row) {
     <div class="glass-card mb-3" style="padding:1.2rem 1.5rem;">
         <form method="GET" class="filter-form">
             <div class="grid grid-cols-12 gap-2 items-end">
-                <div class="col-span-12 md:col-span-4">
+                <div class="col-span-12 md:col-span-3">
                     <label class="text-xs font-bold text-slate-500 block mb-1">Search</label>
                     <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="ID, Reg No., Enroll No., name, email…" style="width:100%;">
                 </div>
+                <div class="col-span-6 md:col-span-3">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Institute Scope</label>
+                    <select name="institute_scope" style="width:100%;">
+                        <option value="all" <?= $instScope === 'all' ? 'selected' : '' ?>>All Institutes (ACETECH + Partners)</option>
+                        <option value="acetech" <?= $instScope === 'acetech' ? 'selected' : '' ?>>ACETECH Only</option>
+                        <option value="external_partner" <?= $instScope === 'external_partner' ? 'selected' : '' ?>>External Partner Institutes</option>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-3">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Individual Institute</label>
+                    <select name="centre_id" style="width:100%;">
+                        <option value="0">Any Institute</option>
+                        <?php foreach ($centresList as $cl): ?>
+                            <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cl['centre_name'] . ' (' . ($cl['centre_code'] ?? '') . ')') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-3">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Centre Code</label>
+                    <input type="text" name="centre_code" value="<?= htmlspecialchars($centreCode) ?>" placeholder="e.g. ACESD-ATC-0001" style="width:100%;">
+                </div>
                 <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Status</label>
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Reg Source</label>
+                    <select name="registration_source" style="width:100%;">
+                        <option value="all" <?= $regSource === 'all' ? 'selected' : '' ?>>All Sources</option>
+                        <option value="self" <?= $regSource === 'self' ? 'selected' : '' ?>>Self Registration</option>
+                        <option value="institute" <?= $regSource === 'institute' ? 'selected' : '' ?>>Institute Registration</option>
+                        <option value="acetech" <?= $regSource === 'acetech' ? 'selected' : '' ?>>ACETECH Transfer</option>
+                        <option value="legacy" <?= $regSource === 'legacy' ? 'selected' : '' ?>>Other / Legacy</option>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-2">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Training Status</label>
+                    <select name="training_status" style="width:100%;">
+                        <option value="all" <?= $trainingStatus === 'all' ? 'selected' : '' ?>>All Training</option>
+                        <option value="active" <?= $trainingStatus === 'active' ? 'selected' : '' ?>>Active</option>
+                        <option value="completed" <?= $trainingStatus === 'completed' ? 'selected' : '' ?>>Completed</option>
+                        <option value="certified" <?= $trainingStatus === 'certified' ? 'selected' : '' ?>>Certified</option>
+                    </select>
+                </div>
+                <div class="col-span-6 md:col-span-2">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Cert Status</label>
                     <select name="status" style="width:100%;">
                         <option value="all"              <?= $status === 'all'               ? 'selected' : '' ?>>All Status</option>
                         <option value="Certified"        <?= $status === 'Certified'         ? 'selected' : '' ?>>Certified</option>
@@ -576,7 +637,7 @@ foreach ($list['rows'] as $row) {
                         <option value="Not Certified"    <?= $status === 'Not Certified'     ? 'selected' : '' ?>>Not Certified</option>
                     </select>
                 </div>
-                <div class="col-span-6 md:col-span-3">
+                <div class="col-span-6 md:col-span-2">
                     <label class="text-xs font-bold text-slate-500 block mb-1">Course</label>
                     <select name="course_id" style="width:100%;">
                         <option value="0">All Courses</option>
@@ -586,7 +647,14 @@ foreach ($list['rows'] as $row) {
                     </select>
                 </div>
                 <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Per Page</label>
+                    <label class="text-xs font-bold text-slate-500 block mb-1">From / To Date</label>
+                    <div class="flex gap-1">
+                        <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>" style="width:50%;border:1px solid #e5e7eb;border-radius:10px;padding:7px 6px;font-size:.75rem;">
+                        <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>" style="width:50%;border:1px solid #e5e7eb;border-radius:10px;padding:7px 6px;font-size:.75rem;">
+                    </div>
+                </div>
+                <div class="col-span-6 md:col-span-1">
+                    <label class="text-xs font-bold text-slate-500 block mb-1">Rows</label>
                     <select name="limit" style="width:100%;">
                         <?php foreach ([10, 25, 50, 100] as $l): ?>
                             <option value="<?= $l ?>" <?= $limit === $l ? 'selected' : '' ?>><?= $l ?></option>
@@ -609,6 +677,7 @@ foreach ($list['rows'] as $row) {
                     <tr>
                         <th style="padding:14px 16px;">Student</th>
                         <th style="padding:14px 16px;">Student ID</th>
+                        <th style="padding:14px 16px;">Institute &amp; Source</th>
                         <th style="padding:14px 16px;">Contact</th>
                         <th style="padding:14px 16px;min-width:270px;">Courses</th>
                         <th style="padding:14px 16px;">Registered</th>
@@ -618,7 +687,7 @@ foreach ($list['rows'] as $row) {
                 </thead>
                 <tbody>
                 <?php if (empty($list['rows'])): ?>
-                    <tr class="empty-row-card"><td colspan="7">
+                    <tr class="empty-row-card"><td colspan="8">
                         <div class="empty-state"><i class="fas fa-user-graduate"></i>
                             <div class="font-bold mb-1">No students found</div>
                             <div class="text-xs">Try changing your search or filters.</div>
@@ -654,6 +723,17 @@ foreach ($list['rows'] as $row) {
                         <td class="stu-td-id" style="padding:12px 16px;">
                             <span class="card-field-label"><i class="fas fa-id-card"></i> ID:</span>
                             <code class="stu-code-badge" style="font-size:.78rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($stu['student_id'] ?? '') ?></code>
+                        </td>
+                        <td style="padding:12px 16px;">
+                            <div class="text-xs font-bold text-slate-800"><?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct')) ?></div>
+                            <?php if (!empty($stu['centre_codes'])): ?>
+                                <div class="font-mono text-[11px] text-sky-700"><?= htmlspecialchars(implode(', ', (array)$stu['centre_codes'])) ?></div>
+                            <?php endif; ?>
+                            <div class="mt-0.5 flex flex-wrap gap-1">
+                                <?php foreach ((array)($stu['registration_sources'] ?? []) as $srcLbl): ?>
+                                    <span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;"><?= htmlspecialchars(ucfirst((string)$srcLbl)) ?></span>
+                                <?php endforeach; ?>
+                            </div>
                         </td>
                         <td class="stu-td-contact" style="padding:12px 16px;">
                             <span class="card-field-label"><i class="fas fa-phone"></i> Phone:</span>
@@ -753,6 +833,9 @@ foreach ($list['rows'] as $row) {
                             <span class="status-pill <?= $statusClass ?>">
                                 <i class="<?= $statusIcon ?> mr-1"></i><?= htmlspecialchars($stuStatus) ?>
                             </span>
+                            <?php if (!empty($stu['training_statuses'])): ?>
+                                <div class="text-[11px] text-slate-500 mt-1">Enroll: <?= htmlspecialchars(implode(', ', array_map('ucfirst', (array)$stu['training_statuses']))) ?></div>
+                            <?php endif; ?>
                         </td>
                         <td class="stu-td-actions" style="padding:12px 16px;">
                             <?php
@@ -808,7 +891,19 @@ foreach ($list['rows'] as $row) {
                 Showing <?= number_format(($page - 1) * $limit + 1) ?>&ndash;<?= number_format(min($page * $limit, $list['total'])) ?> of <?= number_format($list['total']) ?> students
             </div>
             <div class="flex gap-1 flex-wrap">
-                <?php $baseUrl = 'index.php?search=' . urlencode($search) . '&status=' . urlencode($status) . '&course_id=' . $courseId . '&limit=' . $limit; ?>
+                <?php $baseUrl = 'index.php?' . http_build_query([
+                    'search'              => $search,
+                    'status'              => $status,
+                    'course_id'           => $courseId,
+                    'institute_scope'     => $instScope,
+                    'centre_id'           => $centreId,
+                    'centre_code'         => $centreCode,
+                    'registration_source' => $regSource,
+                    'training_status'     => $trainingStatus,
+                    'date_from'           => $dateFrom,
+                    'date_to'             => $dateTo,
+                    'limit'               => $limit,
+                ]); ?>
                 <a href="<?= $baseUrl ?>&page=1" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angles-left"></i></a>
                 <a href="<?= $baseUrl ?>&page=<?= max(1, $page - 1) ?>" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angle-left"></i></a>
                 <?php $start = max(1, $page - 2); $end = min($totalPages, $page + 2);
@@ -936,11 +1031,10 @@ foreach ($list['rows'] as $row) {
 </div>
 
 <!-- Action Portal (renders outside table, fixed to viewport) -->
-<div id="actionPortal" id="actionPortal">
+<div id="actionPortal">
     <div id="actionPortalItems"></div>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 const _ajaxHandlerUrl = <?= json_encode(adminUrl('ajax/handler.php')) ?>;
 const _certViewBaseUrl = <?= json_encode(adminUrl('certificates/view.php')) ?>;
@@ -1245,13 +1339,13 @@ function saveSingleCourseNumbers(studentId, courseId, btnEl) {
                 refreshStudentRowCell(studentId);
             } else {
                 btnEl.innerHTML = origHtml;
-                alert(res.message || 'Failed to update course identifiers.');
+                adminShowToast('error', res.message || 'Failed to update course identifiers.');
             }
         })
         .catch(() => {
             btnEl.disabled = false;
             btnEl.innerHTML = origHtml;
-            alert('Network error while saving course identifiers.');
+            adminShowToast('error', 'Network error while saving course identifiers.');
         });
 }
 
@@ -1468,13 +1562,13 @@ if (certifyForm) {
         const enrInput = document.getElementById('cm-enroll-no');
         if (!regInput.value.trim()) {
             e.preventDefault();
-            alert('Registration No. is required to certify this course.');
+            adminShowToast('error', 'Registration No. is required to certify this course.');
             regInput.focus();
             return false;
         }
         if (!enrInput.value.trim()) {
             e.preventDefault();
-            alert('Enrollment No. is required to certify this course.');
+            adminShowToast('error', 'Enrollment No. is required to certify this course.');
             enrInput.focus();
             return false;
         }

@@ -223,8 +223,9 @@ function flashGet(string $key): string
 function isUniqueColumnValue(string $table, string $column, string $value, int $excludeId = 0): bool
 {
     $allowed = [
-        'courses' => ['course_code', 'slug'],
-        'centres' => ['centre_code'],
+        'courses'            => ['course_code', 'slug'],
+        'centres'            => ['centre_code', 'authorization_ref'],
+        'institute_accounts' => ['username', 'email'],
     ];
     if (!isset($allowed[$table]) || !in_array($column, $allowed[$table], true)) {
         throw new InvalidArgumentException('Unsupported uniqueness check target.');

@@ -136,7 +136,7 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
       </ul>
     </nav>
     <nav aria-label="ACESD Institute">
-      <p class="text-sm font-semibold text-foreground">ACESD Institute</p>
+      <p class="text-sm font-semibold text-foreground">ACESD Partners &amp; Portals</p>
       <ul class="mt-4 space-y-2.5">
         <li>
           <a href="<?= e($loginHref) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
@@ -144,18 +144,28 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
           </a>
         </li>
         <li>
+          <a href="<?= e(function_exists('instituteUrl') ? instituteUrl('login.php') : appUrl('institute/login.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
+            Institute Login
+          </a>
+        </li>
+        <li>
+          <a href="<?= e(appUrl('become-a-partner.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
+            Become a Partner
+          </a>
+        </li>
+        <li>
+          <a href="<?= e(appUrl('verify-institute.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
+            Verify Authorized Institute
+          </a>
+        </li>
+        <li>
           <a href="<?= e(appUrl('enroll.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
-            Enroll in Batch
+            Register Student
           </a>
         </li>
         <li>
           <a href="<?= e($governanceHref) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
             Governance &amp; Standards
-          </a>
-        </li>
-        <li>
-          <a href="<?= e($certHref) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
-            Reg. No. E-3864
           </a>
         </li>
         <li>

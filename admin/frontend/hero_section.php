@@ -207,7 +207,6 @@ $hero = getHeroSection();
 
     <div class="toast-container" id="toastContainer"></div>
 
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
     <script>
         const _td = document.getElementById('toastData');
         if (_td) {

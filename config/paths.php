@@ -13,6 +13,7 @@ define('DATABASE_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'database');
 define('FUNCTIONS_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'functions');
 define('INCLUDES_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'includes');
 define('ADMIN_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'admin');
+define('INSTITUTE_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'institute');
 define('ASSETS_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'assets');
 define('UPLOADS_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'uploads');
 define('STORAGE_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'storage');
@@ -89,6 +90,24 @@ function adminUrl(string $path = ''): string
 }
 
 /**
+ * Build a URL relative to the institute directory, preserving delegated admin tab context (?ctx=...) when active.
+ */
+function instituteUrl(string $path = '', ?string $ctx = null): string
+{
+    $clean = ltrim($path, '/');
+    $url   = appUrl('institute/' . $clean);
+    $activeCtx = $ctx;
+    if ($activeCtx === null && defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '') {
+        $activeCtx = INSTITUTE_ACTIVE_CONTEXT;
+    }
+    if ($activeCtx !== null && $activeCtx !== '') {
+        $sep = str_contains($url, '?') ? '&' : '?';
+        $url .= $sep . 'ctx=' . rawurlencode($activeCtx);
+    }
+    return $url;
+}
+
+/**
  * Build a full absolute URL derived from validated APP_URL (QR codes, canonical links, etc.).
  */
 function appFullUrl(string $path = ''): string
@@ -108,6 +127,7 @@ function uploadDiskDir(string $category): string
         'courses_thumbnails' => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'courses' . DIRECTORY_SEPARATOR . 'thumbnails',
         'courses_syllabus'   => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'courses' . DIRECTORY_SEPARATOR . 'syllabus',
         'students'           => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'students',
+        'payment_proofs'     => STORAGE_PATH . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'payment_proofs',
     ];
     return $map[$category] ?? UPLOADS_PATH;
 }

@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../includes/auth.php';
+
+$authCourses = getInstituteAuthorizedCourses(INSTITUTE_CENTRE_ID, true);
+$flashOk     = '';
+$flashErr    = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    instituteAssertWritable(instituteUrl('profile/index.php'));
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        $flashErr = 'Security token invalid or expired.';
+    } else {
+        $phone   = trim((string)($_POST['phone'] ?? ''));
+        $email   = strtolower(trim((string)($_POST['email'] ?? '')));
+        $website = trim((string)($_POST['website'] ?? ''));
+        if ($email !== '' && !validateEmail($email)) {
+            $flashErr = 'Invalid email address.';
+        } elseif ($website !== '' && !validateHttpUrl($website)) {
+            $flashErr = 'Invalid website URL (must start with http:// or https://).';
+        } else {
+            getPdo()->prepare('UPDATE `centres` SET `phone` = :ph, `email` = :em, `website` = :wb, `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id')
+                ->execute([':ph' => $phone, ':em' => $email, ':wb' => $website !== '' ? $website : null, ':id' => INSTITUTE_CENTRE_ID]);
+            $__instCentre = getCentreById(INSTITUTE_CENTRE_ID);
+            logAdminActivity(
+                'institute_profile_update',
+                'centre',
+                INSTITUTE_CENTRE_ID,
+                'Updated contact details for centre ' . $__instCentre['centre_code'],
+                INSTITUTE_IS_DELEGATED ? INSTITUTE_ADMIN_ID : null
+            );
+            $flashOk = 'Contact details updated successfully.';
+        }
+    }
+}
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
+    <title>Institute Profile — <?= e($__instCentre['centre_name'] ?? 'Institute Portal') ?></title>
+</head>
+<body>
+    <?php include __DIR__ . '/../includes/header.php'; ?>
+
+    <div class="page-header flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <div class="text-xs font-semibold text-slate-500 uppercase">Profile &amp; Governance</div>
+            <h1 class="page-title">Institute Profile</h1>
+        </div>
+        <a href="<?= e(instituteUrl('profile/authorization-certificate.php')) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
+            <i class="fas fa-file-contract mr-1"></i> View Authorization Certificate
+        </a>
+    </div>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card">
+            <h5 class="font-bold text-sm mb-3">Official ACESD Authorization Record (Read-Only)</h5>
+            <dl class="grid grid-cols-2 gap-2 text-xs">
+                <dt class="text-slate-500">Institute Name</dt><dd class="font-bold"><?= e($__instCentre['centre_name']) ?></dd>
+                <dt class="text-slate-500">Centre Code</dt><dd class="font-mono font-bold text-sky-700"><?= e($__instCentre['centre_code'] ?? '') ?></dd>
+                <dt class="text-slate-500">Authorization Ref</dt><dd class="font-mono font-bold"><?= e($__instCentre['authorization_ref'] ?: '—') ?></dd>
+                <dt class="text-slate-500">Authorization Date</dt><dd><?= !empty($__instCentre['authorized_at']) ? e(date('d M Y', strtotime((string)$__instCentre['authorized_at']))) : '—' ?></dd>
+                <dt class="text-slate-500">Authorization Status</dt><dd><span class="badge bg-emerald-100 text-emerald-800"><?= e(ucfirst((string)($__instCentre['auth_status'] ?? 'active'))) ?></span></dd>
+                <dt class="text-slate-500">Authorized Courses</dt><dd><strong><?= count($authCourses) ?></strong> active course(s)</dd>
+                <dt class="text-slate-500">Registered Address</dt><dd><?= e($__instCentre['address_line'] . ', ' . $__instCentre['city'] . ', ' . $__instCentre['state'] . ' - ' . $__instCentre['pincode']) ?></dd>
+            </dl>
+        </div>
+
+        <div class="glass-card">
+            <h5 class="font-bold text-sm mb-3">Contact Details</h5>
+            <form method="POST" class="space-y-3">
+                <?= instituteCsrfField() ?>
+                <div><label class="form-label text-xs font-bold">Phone Number</label><input type="text" name="phone" class="form-control" value="<?= e($__instCentre['phone'] ?? '') ?>" /></div>
+                <div><label class="form-label text-xs font-bold">Official Email</label><input type="email" name="email" class="form-control" value="<?= e($__instCentre['email'] ?? '') ?>" /></div>
+                <div><label class="form-label text-xs font-bold">Website URL</label><input type="url" name="website" class="form-control" value="<?= e($__instCentre['website'] ?? '') ?>" /></div>
+                <button type="submit" <?= instituteIsReadOnly() ? 'disabled' : '' ?> class="btn btn-primary" style="background:#002d54;border-color:#002d54;">Update Contact Info</button>
+            </form>
+        </div>
+    </div>
+
+    <?php include __DIR__ . '/../includes/footer.php'; ?>
+</body>
+</html>

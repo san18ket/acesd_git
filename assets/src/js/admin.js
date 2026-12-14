@@ -364,6 +364,62 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Delegated modal controller compatible with Bootstrap data-bs-* attributes & show.bs.modal
+  function openModal(modal, triggerEl) {
+    if (!modal) return;
+    const ev = new CustomEvent('show.bs.modal', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'relatedTarget', { value: triggerEl || null, enumerable: true });
+    modal.dispatchEvent(ev);
+    if (ev.defaultPrevented) return;
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.modal.show')) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-bs-toggle="modal"]');
+    if (toggleBtn) {
+      const sel = toggleBtn.getAttribute('data-bs-target') || toggleBtn.getAttribute('href');
+      if (sel && sel.startsWith('#')) {
+        const modal = document.querySelector(sel);
+        if (modal) {
+          e.preventDefault();
+          openModal(modal, toggleBtn);
+          return;
+        }
+      }
+    }
+
+    const dismissBtn = e.target.closest('[data-bs-dismiss="modal"]');
+    if (dismissBtn) {
+      e.preventDefault();
+      closeModal(dismissBtn.closest('.modal'));
+      return;
+    }
+
+    if (e.target.classList && e.target.classList.contains('modal') && e.target.classList.contains('show')) {
+      closeModal(e.target);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const openModals = document.querySelectorAll('.modal.show');
+      if (openModals.length) {
+        closeModal(openModals[openModals.length - 1]);
+      }
+    }
+  });
+
   initAllResponsiveTables();
 
   let resizeTimer = 0;

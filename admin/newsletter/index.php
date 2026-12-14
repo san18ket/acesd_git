@@ -169,6 +169,5 @@ $flashError   = flashGet('nl_error');
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

@@ -194,7 +194,10 @@ function certifyStudentCourse(
         return ['success' => false, 'message' => 'This course is already certified for this student.'];
     }
 
-    $pdo->beginTransaction();
+    $startedTxn = !$pdo->inTransaction();
+    if ($startedTxn) {
+        $pdo->beginTransaction();
+    }
     try {
         $regVal = mb_substr(trim((string)($registrationNo ?? '')), 0, 100);
         $enrVal = mb_substr(trim((string)($enrollmentNo ?? '')), 0, 100);
@@ -209,7 +212,7 @@ function certifyStudentCourse(
             $updStu->execute([':reg' => $newStuReg, ':enr' => $newStuEnr, ':sid' => $studentId]);
         }
 
-        $certificateId = generateCertificateId();
+        $certificateId = generateCertificateId(null, $pdo);
         $issueDate     = date('Y-m-d');
         $gradeVal      = normalizeText($grade, 10);
 
@@ -235,7 +238,9 @@ function certifyStudentCourse(
         $ins->execute([':cert_db_id' => $certDbId, ':cid' => $courseId]);
 
         recalculateStudentStatus($studentId);
-        $pdo->commit();
+        if ($startedTxn) {
+            $pdo->commit();
+        }
 
         if (function_exists('logAdminActivity')) {
             logAdminActivity(
@@ -248,6 +253,7 @@ function certifyStudentCourse(
 
         return [
             'success'        => true,
+            'cert_db_id'     => $certDbId,
             'certificate_id' => $certificateId,
             'student_id'     => $studentId,
             'course_id'      => $courseId,
@@ -255,7 +261,7 @@ function certifyStudentCourse(
             'issue_date'     => $issueDate,
         ];
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
+        if ($startedTxn && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         logAppError('certifyStudentCourse failed: ' . $e->getMessage());
@@ -420,15 +426,23 @@ function verifyCertificateCode(string $certificateCode): array
     ];
 }
 
-function getCertificateDataForView(string $certificateId = '', int $studentId = 0): ?array
+function getCertificateDataForView(string $certificateId = '', int $studentId = 0, int $certDbId = 0): ?array
 {
-    if ($certificateId === '' && $studentId <= 0) {
+    if ($certificateId === '' && $studentId <= 0 && $certDbId <= 0) {
         return null;
     }
 
-    $pdo    = getPdo();
-    $where  = $certificateId !== '' ? 'c.`certificate_id` = :val' : 'c.`student_id` = :val';
-    $param  = $certificateId !== '' ? $certificateId : $studentId;
+    $pdo   = getPdo();
+    if ($certificateId !== '') {
+        $where = 'c.`certificate_id` = :val';
+        $param = $certificateId;
+    } elseif ($certDbId > 0) {
+        $where = 'c.`id` = :val';
+        $param = $certDbId;
+    } else {
+        $where = 'c.`student_id` = :val';
+        $param = $studentId;
+    }
     $stmt   = $pdo->prepare("
         SELECT c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
                COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`student_id` AS student_code, s.`email`, s.`mobile`,

@@ -40,7 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode($result);
                 exit;
             }
-            header('Location: inquiries.php?' . ($result['success'] ? 'accepted=1&sid=' . urlencode($result['student_id'] ?? '') : 'error=' . urlencode($result['message'] ?? 'Error')));
+            if ($result['success']) {
+                header('Location: index.php?accepted_sid=' . urlencode($result['student_id'] ?? ''));
+            } else {
+                header('Location: inquiries.php?error=' . urlencode($result['message'] ?? 'Error'));
+            }
             exit;
         }
 
@@ -78,7 +82,7 @@ $page     = max(1, (int)($_GET['page']   ?? 1));
 $limitRaw = (int)($_GET['limit'] ?? 25);
 $limit    = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
 $search   = trim((string)($_GET['search']    ?? ''));
-$status   = trim((string)($_GET['status']    ?? 'all'));
+$status   = trim((string)($_GET['status']    ?? 'Pending'));
 $courseId = (int)($_GET['course_id'] ?? 0);
 $dateRange = trim((string)($_GET['date_range'] ?? 'all'));
 
@@ -315,9 +319,14 @@ $canManage = userCanAccess('students_manage');
             <h4 class="mb-0 mt-1" style="font-weight:800;">Registration Inquiries</h4>
             <div class="text-xs text-slate-500 mt-1">Review and manage registration applications submitted from the website.</div>
         </div>
-        <a href="inquiries.php" class="btn-primary-grad-sm" style="padding:10px 20px;font-size:.85rem;border-radius:12px;text-decoration:none;">
-            <i class="fas fa-sync-alt mr-1"></i> Refresh
-        </a>
+        <div class="flex flex-wrap gap-2">
+            <a href="rejected.php" style="padding:10px 18px;font-size:.85rem;border-radius:12px;text-decoration:none;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+                <i class="fas fa-user-times"></i> Rejected Students (<?= (int)$stats['Rejected'] ?>)
+            </a>
+            <a href="inquiries.php" class="btn-primary-grad-sm" style="padding:10px 20px;font-size:.85rem;border-radius:12px;text-decoration:none;">
+                <i class="fas fa-sync-alt mr-1"></i> Refresh
+            </a>
+        </div>
     </div>
 
     <!-- Stats Cards -->
@@ -458,6 +467,10 @@ $canManage = userCanAccess('students_manage');
                         <td class="inq-td-app" style="padding:12px 16px;">
                             <span class="card-field-label"><i class="fas fa-file-signature"></i> Application</span>
                             <div><code style="font-size:.75rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= $appNo ?></code></div>
+                            <?php if (!empty($row['centre_name'])): ?>
+                                <div class="text-xs font-semibold text-sky-700 mt-1"><?= htmlspecialchars((string)$row['centre_name']) ?> (<?= htmlspecialchars((string)($row['centre_code'] ?? '')) ?>)</div>
+                            <?php endif; ?>
+                            <div class="mt-0.5"><span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;">Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?></span></div>
                         </td>
                         <td class="inq-td-student" style="padding:12px 16px;">
                             <div class="flex items-center gap-2">
@@ -689,7 +702,6 @@ $canManage = userCanAccess('students_manage');
     </div>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 function closeModal(id) {
     document.getElementById(id).classList.remove('open');
@@ -801,8 +813,8 @@ document.getElementById('acceptForm').addEventListener('submit', function(e) {
     .then(res => {
         closeModal('acceptModal');
         if (res.success) {
-            showToast('Registration accepted. Student ID: ' + (res.student_id || ''), 'success');
-            setTimeout(() => location.reload(), 1200);
+            showToast('Registration accepted. Moving to All Students... Student ID: ' + (res.student_id || ''), 'success');
+            setTimeout(() => { window.location.href = 'index.php?accepted_sid=' + encodeURIComponent(res.student_id || ''); }, 700);
         } else {
             showToast(res.message || 'Unable to accept registration.', 'error');
             btn.disabled = false;

@@ -112,7 +112,7 @@ $flashError   = flashGet('sa_error');
                             <button type="submit" class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700"><i class="fas fa-check mr-1"></i> Activate Account</button>
                         </form>
                     <?php else: ?>
-                        <form method="POST" class="inline" onsubmit="return confirm('Suspend this student account?');">
+                        <form method="POST" class="inline">
                             <?= csrfField() ?>
                             <input type="hidden" name="account_id" value="<?= $accountId ?>" />
                             <input type="hidden" name="action" value="set_status" />
@@ -234,6 +234,5 @@ $flashError   = flashGet('sa_error');
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

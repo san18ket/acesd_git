@@ -18,6 +18,7 @@ $statCourses      = $fetchCount($pdo, 'SELECT COUNT(*) FROM `courses` WHERE `sta
 $statPendingInq   = $fetchCount($pdo, "SELECT COUNT(*) FROM `student_inquiries` WHERE `status` = 'Pending'");
 $centreStats      = getCentreCountsByType();
 $dashMetrics      = function_exists('getAdminDashboardMetrics') ? getAdminDashboardMetrics() : [];
+$atpStats         = function_exists('getAccurateSystemMonitoringStats') ? getAccurateSystemMonitoringStats() : [];
 
 $topStmt = $pdo->prepare('
     SELECT c.`id`, c.`course_code`, c.`title`, c.`duration`, COUNT(sc.`id`) AS enrolled_count
@@ -292,6 +293,143 @@ if (userCanAccess('students_view')) {
             </div>
         </div>
 
+        <?php if (!empty($atpStats)): ?>
+        <!-- AUTHORIZED TRAINING PARTNER & CERTIFICATION MONITORING -->
+        <div class="glass-card mb-6">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <div>
+                    <h6 class="font-bold mb-0 text-sm text-[#082038]">
+                        <i class="fas fa-network-wired mr-2 text-[#0284c7]"></i> Authorized Training Partners &amp; Certification Overview
+                    </h6>
+                    <div class="text-xs text-slate-500">Live centralized monitoring across ACETECH and external authorized training institutes</div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="centres/applications.php" class="btn btn-sm btn-outline-primary">Applications (<?= (int)($atpStats['pending_applications'] ?? 0) ?>)</a>
+                    <a href="centres/index.php?type=authorised_centre" class="btn btn-sm btn-outline-primary">Authorised Centres</a>
+                    <a href="certificates/requests.php" class="btn btn-sm btn-outline-primary">Cert Requests</a>
+                    <a href="institute-payments/index.php?status=pending" class="btn btn-sm btn-outline-primary">Institute Payments</a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs mb-4">
+                <a href="centres/index.php?type=authorised_centre" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Total / Active / Susp.</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1">
+                        <?= (int)$atpStats['total_institutes'] ?> /
+                        <span class="text-emerald-700"><?= (int)$atpStats['active_institutes'] ?></span> /
+                        <span class="text-amber-700"><?= (int)$atpStats['suspended_institutes'] ?></span>
+                    </div>
+                </a>
+                <a href="centres/applications.php?status=pending" class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 no-underline block hover:bg-white">
+                    <div class="text-amber-800 font-semibold">Pending Applications</div>
+                    <div class="text-lg font-extrabold text-amber-900 mt-1"><?= (int)$atpStats['pending_applications'] ?></div>
+                </a>
+                <a href="students/index.php" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Unique Students / Enr.</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['unique_students'] ?> / <span class="text-sky-700"><?= (int)$atpStats['total_enrollments'] ?></span></div>
+                </a>
+                <a href="students/index.php?institute_scope=acetech" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">ACETECH / Partners</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['acetech_students'] ?> / <span class="text-indigo-700"><?= (int)$atpStats['partner_students'] ?></span></div>
+                </a>
+                <a href="students/index.php?registration_source=self" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Self / Inst Enr.</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['self_reg_enrollments'] ?> / <span class="text-teal-700"><?= (int)$atpStats['inst_reg_enrollments'] ?></span></div>
+                </a>
+                <a href="students/inquiries.php?status=Pending" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Pending Inquiries</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['pending_student_inquiries'] ?></div>
+                </a>
+                <a href="students/index.php?training_status=active" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Active / Comp Enroll.</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['active_enrollments'] ?> / <?= (int)$atpStats['completed_enrollments'] ?></div>
+                </a>
+                <a href="certificates/requests.php" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Cert Requests / Appr.</div>
+                    <div class="text-lg font-extrabold text-[#082038] mt-1"><?= (int)$atpStats['cert_requests_total'] ?> / <span class="text-indigo-700"><?= (int)$atpStats['cert_requests_approved'] ?></span></div>
+                </a>
+                <a href="certificates/requests.php?filter=payment_pending" class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 no-underline block hover:bg-white">
+                    <div class="text-rose-800 font-semibold">Payment Pending Req.</div>
+                    <div class="text-lg font-extrabold text-rose-900 mt-1"><?= (int)$atpStats['cert_requests_pay_pending'] ?></div>
+                </a>
+                <a href="certificates/index.php" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 no-underline block hover:bg-white">
+                    <div class="text-slate-500 font-semibold">Issued Certificates</div>
+                    <div class="text-lg font-extrabold text-emerald-700 mt-1"><?= (int)$atpStats['issued_certificates'] ?></div>
+                </a>
+                <a href="institute-payments/index.php?status=verified" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 no-underline block hover:bg-white">
+                    <div class="text-emerald-800 font-semibold">Verified Cert Revenue</div>
+                    <div class="text-lg font-extrabold text-emerald-900 mt-1">&#8377;<?= number_format((float)$atpStats['verified_cert_revenue'], 2) ?></div>
+                </a>
+                <a href="institute-payments/index.php?view=outstanding" class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 no-underline block hover:bg-white">
+                    <div class="text-amber-800 font-semibold">Outstanding Cert Fees</div>
+                    <div class="text-lg font-extrabold text-amber-900 mt-1">&#8377;<?= number_format((float)$atpStats['outstanding_cert_fees'], 2) ?></div>
+                </a>
+            </div>
+
+            <!-- Charts & Distributions -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="font-bold text-slate-800 mb-2">Institute-wise Student Distribution</div>
+                    <?php $instDist = (array)($atpStats['institute_distribution'] ?? []);
+                    $maxDist = max(1, ...array_map(static fn($d) => (int)$d['enrollments'], $instDist ?: [['enrollments' => 1]]));
+                    if (empty($instDist)): ?>
+                        <div class="text-slate-400">No partner enrollments yet.</div>
+                    <?php else: foreach ($instDist as $idRow): $pct = (int)round(((int)$idRow['enrollments'] / $maxDist) * 100); ?>
+                        <div class="mb-2">
+                            <div class="flex justify-between"><span><?= e($idRow['centre_name']) ?></span><strong><?= (int)$idRow['unique_students'] ?> stu / <?= (int)$idRow['enrollments'] ?> enr</strong></div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-1"><div class="bg-[#0284c7] h-1.5 rounded-full" style="width:<?= $pct ?>%"></div></div>
+                        </div>
+                    <?php endforeach; endif; ?>
+                </div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="font-bold text-slate-800 mb-2">Registration Source Distribution (Enrollments)</div>
+                    <?php
+                    $srcDist = [
+                        'Self Registration' => (int)($atpStats['self_reg_enrollments'] ?? 0),
+                        'Institute Registration' => (int)($atpStats['inst_reg_enrollments'] ?? 0),
+                        'ACETECH Transfer' => (int)($atpStats['acetech_enrollments'] ?? 0),
+                        'Legacy / Other' => (int)($atpStats['legacy_other_enrollments'] ?? 0),
+                    ];
+                    $srcMax = max(1, ...array_values($srcDist));
+                    foreach ($srcDist as $sLbl => $sVal): $pct = (int)round(($sVal / $srcMax) * 100); ?>
+                        <div class="mb-2">
+                            <div class="flex justify-between"><span><?= e($sLbl) ?></span><strong><?= $sVal ?></strong></div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-1"><div class="bg-[#002d54] h-1.5 rounded-full" style="width:<?= $pct ?>%"></div></div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="font-bold text-slate-800 mb-2">Monthly Trends (Last 6 Months)</div>
+                    <?php
+                    $byMonth = [];
+                    foreach ((array)($atpStats['monthly_registrations'] ?? []) as $mr) {
+                        $byMonth[$mr['ym']]['reg'] = (int)$mr['cnt'];
+                    }
+                    foreach ((array)($atpStats['monthly_certificates'] ?? []) as $mc) {
+                        $byMonth[$mc['ym']]['cert'] = (int)$mc['cnt'];
+                    }
+                    foreach ((array)($atpStats['monthly_payments'] ?? []) as $mp) {
+                        $byMonth[$mp['ym']]['pay'] = (float)$mp['total_amt'];
+                    }
+                    ksort($byMonth);
+                    ?>
+                    <div class="space-y-1.5">
+                        <?php if (empty($byMonth)): ?>
+                            <div class="text-slate-400">No recent monthly activity yet.</div>
+                        <?php else: foreach ($byMonth as $ymKey => $mv): ?>
+                        <div class="flex justify-between items-center py-1 border-b border-slate-200/60">
+                            <span class="font-mono font-bold"><?= e((string)$ymKey) ?></span>
+                            <span>Reg: <strong><?= (int)($mv['reg'] ?? 0) ?></strong></span>
+                            <span>Cert: <strong><?= (int)($mv['cert'] ?? 0) ?></strong></span>
+                            <span class="text-emerald-700">&#8377;<?= number_format((float)($mv['pay'] ?? 0), 0) ?></span>
+                        </div>
+                        <?php endforeach; endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <?php if (!empty($recentInquiries)): ?>
         <div class="glass-card mb-6">
             <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
@@ -330,6 +468,5 @@ if (userCanAccess('students_view')) {
         <?php include __DIR__ . '/includes/footer.php'; ?>
     </div>
 
-    <script src="assets/js/sidebar_navbar.js"></script>
 </body>
 </html>

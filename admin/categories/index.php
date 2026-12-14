@@ -164,7 +164,7 @@ $formStatus   = $editCat ? (string)$editCat['status'] : '1';
                                                         <?= (int)$cat['status'] === 1 ? 'Hide' : 'Activate' ?>
                                                     </button>
                                                 </form>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Delete this category? Linked courses will become Uncategorized without data loss.');">
+                                                <form method="POST" class="inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="delete_category" />
                                                     <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
@@ -184,6 +184,5 @@ $formStatus   = $editCat ? (string)$editCat['status'] : '1';
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

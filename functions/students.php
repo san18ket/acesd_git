@@ -179,6 +179,52 @@ function listStudents(array $filters = [], int $page = 1, int $limit = 10): arra
         $params[':cid'] = (int)$filters['course_id'];
     }
 
+    if (!empty($filters['institute_scope']) && $filters['institute_scope'] !== 'all') {
+        $scope = (string)$filters['institute_scope'];
+        if ($scope === 'acetech') {
+            $where[] = "UPPER(COALESCE(s.`source_system`, '')) = 'ACETECH'";
+        } elseif ($scope === 'external_partners') {
+            $where[] = 'EXISTS (SELECT 1 FROM `student_courses` scI WHERE scI.`student_id` = s.`id` AND scI.`centre_id` IS NOT NULL)';
+        }
+    }
+
+    if (!empty($filters['centre_id']) && (int)$filters['centre_id'] > 0) {
+        $where[] = 'EXISTS (SELECT 1 FROM `student_courses` scC WHERE scC.`student_id` = s.`id` AND scC.`centre_id` = :flt_centre_id)';
+        $params[':flt_centre_id'] = (int)$filters['centre_id'];
+    }
+
+    if (!empty($filters['centre_code'])) {
+        $where[] = 'EXISTS (SELECT 1 FROM `student_courses` scCC INNER JOIN `centres` ceCC ON ceCC.`id` = scCC.`centre_id` WHERE scCC.`student_id` = s.`id` AND UPPER(ceCC.`centre_code`) = UPPER(:flt_ccode))';
+        $params[':flt_ccode'] = trim((string)$filters['centre_code']);
+    }
+
+    if (!empty($filters['registration_source']) && $filters['registration_source'] !== 'all') {
+        $rsrc = (string)$filters['registration_source'];
+        if ($rsrc === 'self') {
+            $where[] = "EXISTS (SELECT 1 FROM `student_courses` scR WHERE scR.`student_id` = s.`id` AND scR.`registration_source` = 'self')";
+        } elseif ($rsrc === 'institute') {
+            $where[] = "EXISTS (SELECT 1 FROM `student_courses` scR WHERE scR.`student_id` = s.`id` AND scR.`registration_source` = 'institute')";
+        } elseif ($rsrc === 'acetech') {
+            $where[] = "(UPPER(COALESCE(s.`source_system`, '')) = 'ACETECH' OR EXISTS (SELECT 1 FROM `student_courses` scR WHERE scR.`student_id` = s.`id` AND scR.`registration_source` = 'acetech'))";
+        } elseif ($rsrc === 'legacy') {
+            $where[] = "UPPER(COALESCE(s.`source_system`, '')) != 'ACETECH' AND NOT EXISTS (SELECT 1 FROM `student_courses` scR WHERE scR.`student_id` = s.`id` AND scR.`registration_source` IN ('self','institute','acetech'))";
+        }
+    }
+
+    if (!empty($filters['training_status']) && $filters['training_status'] !== 'all') {
+        $where[] = 'EXISTS (SELECT 1 FROM `student_courses` scT WHERE scT.`student_id` = s.`id` AND scT.`status` = :tr_status)';
+        $params[':tr_status'] = (string)$filters['training_status'];
+    }
+
+    if (!empty($filters['date_from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$filters['date_from'])) {
+        $where[] = 'COALESCE(s.`registration_date`, DATE(s.`created_at`)) >= :flt_df';
+        $params[':flt_df'] = (string)$filters['date_from'];
+    }
+    if (!empty($filters['date_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$filters['date_to'])) {
+        $where[] = 'COALESCE(s.`registration_date`, DATE(s.`created_at`)) <= :flt_dt';
+        $params[':flt_dt'] = (string)$filters['date_to'];
+    }
+
     $whereSql = implode(' AND ', $where);
 
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `students` s WHERE {$whereSql}");
@@ -195,19 +241,58 @@ function listStudents(array $filters = [], int $page = 1, int $limit = 10): arra
     $stmt->execute();
     $rows = $stmt->fetchAll();
 
-    // Batch-load courses to prevent N+1 queries
+    // Batch-load courses, institutes & sources to prevent N+1 queries
     if (!empty($rows)) {
         $ids          = array_map(static fn($r) => (int)$r['id'], $rows);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $cStmt        = $pdo->prepare("SELECT sc.`student_id`, COALESCE(NULLIF(c.`title`, ''), c.`name`) AS name FROM `student_courses` sc INNER JOIN `courses` c ON c.`id` = sc.`course_id` WHERE sc.`student_id` IN ({$placeholders}) ORDER BY name ASC");
+        $cStmt        = $pdo->prepare("
+            SELECT sc.`student_id`, sc.`status` AS training_status, sc.`registration_source`, sc.`centre_id`,
+                   COALESCE(NULLIF(c.`title`, ''), c.`name`) AS name,
+                   ce.`centre_code`, ce.`centre_name`
+            FROM `student_courses` sc
+            INNER JOIN `courses` c ON c.`id` = sc.`course_id`
+            LEFT JOIN `centres` ce ON ce.`id` = sc.`centre_id`
+            WHERE sc.`student_id` IN ({$placeholders})
+            ORDER BY name ASC
+        ");
         $cStmt->execute($ids);
         $coursesByStudent = [];
+        $metaByStudent    = [];
         foreach ($cStmt->fetchAll() as $cr) {
-            $coursesByStudent[(int)$cr['student_id']][] = $cr['name'];
+            $sid = (int)$cr['student_id'];
+            $coursesByStudent[$sid][] = $cr['name'];
+            if (!isset($metaByStudent[$sid])) {
+                $metaByStudent[$sid] = ['institutes' => [], 'sources' => [], 'training_statuses' => []];
+            }
+            if (!empty($cr['centre_name'])) {
+                $metaByStudent[$sid]['institutes'][$cr['centre_code']] = $cr['centre_name'] . ' (' . $cr['centre_code'] . ')';
+            }
+            if (!empty($cr['registration_source'])) {
+                $metaByStudent[$sid]['sources'][$cr['registration_source']] = true;
+            }
+            if (!empty($cr['training_status'])) {
+                $metaByStudent[$sid]['training_statuses'][$cr['training_status']] = true;
+            }
         }
         foreach ($rows as &$r) {
+            $sid          = (int)$r['id'];
             $r            = hydrateStudentRow($r);
-            $r['courses'] = $coursesByStudent[(int)$r['id']] ?? [];
+            $r['courses'] = $coursesByStudent[$sid] ?? [];
+            $meta         = $metaByStudent[$sid] ?? ['institutes' => [], 'sources' => [], 'training_statuses' => []];
+            $isAcetech    = strtoupper(trim((string)($r['source_system'] ?? ''))) === 'ACETECH';
+            if (!empty($meta['institutes'])) {
+                $r['institute_label'] = implode(', ', array_values($meta['institutes']));
+            } elseif ($isAcetech) {
+                $r['institute_label'] = 'ACETECH (Own Institute)';
+            } else {
+                $r['institute_label'] = 'ACESD Direct / Legacy';
+            }
+            $srcKeys = array_keys($meta['sources']);
+            if ($isAcetech && !in_array('acetech', $srcKeys, true)) {
+                $srcKeys[] = 'acetech';
+            }
+            $r['registration_sources'] = !empty($srcKeys) ? $srcKeys : ['legacy'];
+            $r['training_statuses']    = array_keys($meta['training_statuses']);
         }
         unset($r);
     }
@@ -488,4 +573,277 @@ function updateStudentCourseIdentifiers(int $studentId, int $courseId, string $r
         logAppError('updateStudentCourseIdentifiers failed: ' . $e->getMessage());
         return ['success' => false, 'message' => 'Database error while updating course identifiers.'];
     }
+}
+
+/**
+ * Direct student & enrollment registration by an Authorized Institute (single or bulk CSV).
+ * Enforces active institute status, course authorization, and preserves `registration_source = 'institute'`.
+ */
+function registerInstituteStudentDirect(
+    int $centreId,
+    array $data,
+    ?string $photoFile = null,
+    ?int $instAccountId = null,
+    ?int $adminId = null
+): array {
+    if ($centreId <= 0) {
+        return ['success' => false, 'message' => 'Invalid institute context.'];
+    }
+    $centre = function_exists('getCentreById') ? getCentreById($centreId) : null;
+    if (!$centre || $centre['centre_type'] !== 'authorised_centre' || ($centre['auth_status'] ?? 'active') !== 'active' || (int)$centre['status'] !== 1) {
+        return ['success' => false, 'message' => 'Institute authorization is not active.'];
+    }
+
+    $fullName   = normalizeText($data['full_name'] ?? '', 255);
+    $email      = strtolower(trim((string)($data['email'] ?? '')));
+    $mobile     = (string)preg_replace('/[^0-9]/', '', (string)($data['mobile'] ?? ''));
+    if (strlen($mobile) === 12 && str_starts_with($mobile, '91')) {
+        $mobile = substr($mobile, 2);
+    } elseif (strlen($mobile) === 11 && str_starts_with($mobile, '0')) {
+        $mobile = substr($mobile, 1);
+    }
+    $dob        = trim((string)($data['date_of_birth'] ?? ''));
+    $gender     = trim((string)($data['gender'] ?? ''));
+    $address    = normalizeText($data['address'] ?? '', 1000);
+    $city       = normalizeText($data['city'] ?? '', 100);
+    $state      = normalizeText($data['state'] ?? '', 100);
+    $pincode    = normalizeText($data['pincode'] ?? '', 20);
+    $regDate    = trim((string)($data['registration_date'] ?? date('Y-m-d')));
+    $batchCode  = normalizeText($data['batch_code'] ?? $data['batch_name'] ?? '', 100);
+    $regNo      = normalizeText($data['registration_no'] ?? '', 100);
+    $enrollNo   = mb_substr(trim((string)($data['enrollment_no'] ?? '')), 0, 100);
+    $expComp    = trim((string)($data['expected_completion_date'] ?? ''));
+    $rawCids    = $data['course_ids'] ?? (!empty($data['course_id']) ? [$data['course_id']] : []);
+    $courseIds  = array_values(array_unique(array_filter(array_map('intval', (array)$rawCids), static fn($v) => $v > 0)));
+    $existingStudentId = (int)($data['existing_student_id'] ?? 0);
+
+    if ($existingStudentId <= 0) {
+        if ($fullName === '' || !validateEmail($email) || !validatePhone($mobile)) {
+            return ['success' => false, 'message' => 'Full name, valid email, and valid 10-digit mobile number are required.'];
+        }
+        if (($dob !== '' && !isValidDate($dob)) || ($regDate !== '' && !isValidDate($regDate)) || ($expComp !== '' && !isValidDate($expComp))) {
+            return ['success' => false, 'message' => 'Invalid date format (expected YYYY-MM-DD).'];
+        }
+    } elseif ($expComp !== '' && !isValidDate($expComp)) {
+        return ['success' => false, 'message' => 'Invalid expected completion date.'];
+    }
+
+    if (empty($courseIds)) {
+        return ['success' => false, 'message' => 'Please select at least one authorized course.'];
+    }
+
+    foreach ($courseIds as $cid) {
+        if (!function_exists('isCourseAuthorizedForInstitute') || !isCourseAuthorizedForInstitute($centreId, $cid)) {
+            return ['success' => false, 'message' => 'Course #' . $cid . ' is not authorized for this institute.'];
+        }
+    }
+
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        if ($existingStudentId > 0) {
+            // Verify existing student actually belongs to this institute (multi-tenant isolation)
+            $ownChk = $pdo->prepare('
+                SELECT s.`id`, s.`student_id`
+                FROM `students` s
+                WHERE s.`id` = :sid
+                  AND EXISTS (SELECT 1 FROM `student_courses` sc WHERE sc.`student_id` = s.`id` AND sc.`centre_id` = :cid)
+                LIMIT 1
+                FOR UPDATE
+            ');
+            $ownChk->execute([':sid' => $existingStudentId, ':cid' => $centreId]);
+            $ownStu = $ownChk->fetch();
+            if (!$ownStu) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Existing student not found in your institute records.'];
+            }
+            $studentDbId = (int)$ownStu['id'];
+            $studentCode = (string)$ownStu['student_id'];
+        } else {
+            $studentCode = generateStudentId(null, $pdo);
+            $insStu      = $pdo->prepare('
+                INSERT INTO `students`
+                (`student_id`, `name`, `pfp`, `registration_no`, `enrollment_no`, `full_name`, `email`, `mobile`, `date_of_birth`, `gender`, `address`, `city`, `state`, `pincode`, `profile_photo`, `registration_date`, `status`)
+                VALUES
+                (:sid, :name, :pfp, :reg, :enr, :fname, :email, :mob, :dob, :gender, :addr, :city, :state, :pin, :photo, :rdate, "Not Certified")
+            ');
+            $insStu->execute([
+                ':sid'    => $studentCode,
+                ':name'   => $fullName,
+                ':pfp'    => $photoFile ?: '',
+                ':reg'    => $regNo,
+                ':enr'    => $enrollNo,
+                ':fname'  => $fullName,
+                ':email'  => $email,
+                ':mob'    => $mobile,
+                ':dob'    => $dob !== '' ? $dob : null,
+                ':gender' => $gender !== '' ? $gender : null,
+                ':addr'   => $address,
+                ':city'   => $city !== '' ? $city : null,
+                ':state'  => $state !== '' ? $state : null,
+                ':pin'    => $pincode !== '' ? $pincode : null,
+                ':photo'  => $photoFile ?: '',
+                ':rdate'  => $regDate !== '' ? $regDate : date('Y-m-d'),
+            ]);
+            $studentDbId = (int)$pdo->lastInsertId();
+        }
+
+        $chkEnr = $pdo->prepare('SELECT `id` FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1');
+        $insSc  = $pdo->prepare('
+            INSERT INTO `student_courses`
+            (`student_id`, `course_id`, `centre_id`, `registration_no`, `enrollment_no`, `batch_code`, `expected_completion_date`, `status`, `enrollment_source`, `registration_source`, `registered_by_institute_id`)
+            VALUES
+            (:sid, :cid, :centre_id, :reg, :enr, :batch, :exp, "active", "manual", "institute", :inst_id)
+        ');
+        foreach ($courseIds as $cid) {
+            $chkEnr->execute([':sid' => $studentDbId, ':cid' => $cid]);
+            if ($chkEnr->fetch()) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Student is already enrolled in one of the selected courses.'];
+            }
+            $insSc->execute([
+                ':sid'       => $studentDbId,
+                ':cid'       => $cid,
+                ':centre_id' => $centreId,
+                ':reg'       => $regNo,
+                ':enr'       => $enrollNo,
+                ':batch'     => $batchCode !== '' ? $batchCode : null,
+                ':exp'       => $expComp !== '' ? $expComp : null,
+                ':inst_id'   => $instAccountId,
+            ]);
+        }
+
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity(
+                'institute_student_registered',
+                'student',
+                $studentDbId,
+                "Institute {$centre['centre_code']} registered student {$studentCode} (" . count($courseIds) . " course(s), source=institute).",
+                $adminId
+            );
+        }
+        return [
+            'success'         => true,
+            'student_db_id'   => $studentDbId,
+            'student_id'      => $studentCode,
+            'registration_no' => $regNo,
+            'enrollment_no'   => $enrollNo,
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('registerInstituteStudentDirect failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to register student. Please check input details.'];
+    }
+}
+
+function listInstituteEnrollments(int $centreId, array $filters = [], int $page = 1, int $limit = 20): array
+{
+    $pdo    = getPdo();
+    $page   = max(1, $page);
+    $limit  = max(1, min(100, $limit));
+    $offset = ($page - 1) * $limit;
+
+    $where  = ['sc.`centre_id` = :centre_id'];
+    $params = [':centre_id' => $centreId];
+
+    if (!empty($filters['search'])) {
+        $s = '%' . trim((string)$filters['search']) . '%';
+        $where[] = '(s.`student_id` LIKE :s1 OR COALESCE(NULLIF(s.`full_name`, ""), s.`name`) LIKE :s2 OR s.`email` LIKE :s3 OR s.`mobile` LIKE :s4 OR sc.`enrollment_no` LIKE :s5 OR sc.`registration_no` LIKE :s6 OR COALESCE(sc.`batch_code`, "") LIKE :s7)';
+        for ($i = 1; $i <= 7; $i++) {
+            $params[":s{$i}"] = $s;
+        }
+    }
+    if (!empty($filters['status']) && $filters['status'] !== 'all') {
+        $where[] = 'sc.`status` = :st';
+        $params[':st'] = (string)$filters['status'];
+    }
+    if (!empty($filters['cert_status']) && $filters['cert_status'] !== 'all') {
+        $where[] = 'sc.`certification_status` = :cst';
+        $params[':cst'] = (string)$filters['cert_status'];
+    }
+    $regSrcFilter = $filters['registration_source'] ?? $filters['source'] ?? '';
+    if (!empty($regSrcFilter) && $regSrcFilter !== 'all') {
+        $where[] = 'sc.`registration_source` = :rsrc';
+        $params[':rsrc'] = (string)$regSrcFilter;
+    }
+    if (!empty($filters['course_id']) && (int)$filters['course_id'] > 0) {
+        $where[] = 'sc.`course_id` = :cid';
+        $params[':cid'] = (int)$filters['course_id'];
+    }
+
+    $whereSql  = implode(' AND ', $where);
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `student_courses` sc INNER JOIN `students` s ON s.`id` = sc.`student_id` WHERE {$whereSql}");
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
+
+    $sql = "
+        SELECT sc.*, sc.`id` AS student_course_id, sc.`status` AS sc_status, sc.`batch_code` AS batch_name,
+               s.`id` AS student_db_id, s.`student_id` AS student_code,
+               COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name,
+               COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS student_name,
+               s.`email`, s.`mobile`, COALESCE(NULLIF(s.`profile_photo`, ''), s.`pfp`) AS profile_photo,
+               s.`registration_date`, s.`registration_date` AS enrollment_date,
+               COALESCE(NULLIF(co.`title`, ''), co.`name`) AS course_name,
+               COALESCE(NULLIF(co.`title`, ''), co.`name`) AS course_title,
+               co.`course_code`, co.`certification_fee`,
+               cr.`id` AS cert_req_id, cr.`request_no` AS cert_req_no, cr.`status` AS cert_req_status, cr.`payment_status` AS cert_req_payment_status,
+               cert.`certificate_id` AS issued_cert_code, cert.`certificate_id` AS issued_certificate_id
+        FROM `student_courses` sc
+        INNER JOIN `students` s ON s.`id` = sc.`student_id`
+        INNER JOIN `courses` co ON co.`id` = sc.`course_id`
+        LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`active_student_course_id` = sc.`id`
+        LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id` AND cert.`status` = 'valid'
+        WHERE {$whereSql}
+        ORDER BY sc.`id` DESC
+        LIMIT :limit OFFSET :offset
+    ";
+    $stmt = $pdo->prepare($sql);
+    foreach ($params as $k => $v) {
+        $stmt->bindValue($k, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return ['rows' => $stmt->fetchAll(), 'total' => $total, 'page' => $page, 'limit' => $limit];
+}
+
+function getInstituteStudentScoped(int $centreId, int $studentDbId): ?array
+{
+    if ($centreId <= 0 || $studentDbId <= 0) {
+        return null;
+    }
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('
+        SELECT s.*
+        FROM `students` s
+        WHERE s.`id` = :sid
+          AND EXISTS (SELECT 1 FROM `student_courses` sc WHERE sc.`student_id` = s.`id` AND sc.`centre_id` = :cid)
+        LIMIT 1
+    ');
+    $stmt->execute([':sid' => $studentDbId, ':cid' => $centreId]);
+    $student = $stmt->fetch();
+    if (!$student) {
+        return null;
+    }
+    $student = hydrateStudentRow($student);
+
+    // Strictly load ONLY enrollments belonging to this institute ($centreId)
+    $eStmt = $pdo->prepare('
+        SELECT sc.*, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`, co.`certification_fee`,
+               cr.`id` AS cert_req_id, cr.`request_no` AS cert_req_no, cr.`status` AS cert_req_status, cr.`payment_status` AS cert_req_payment_status,
+               cert.`certificate_id` AS issued_cert_code, cert.`issue_date` AS cert_issue_date, cert.`grade` AS cert_grade
+        FROM `student_courses` sc
+        INNER JOIN `courses` co ON co.`id` = sc.`course_id`
+        LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`active_student_course_id` = sc.`id`
+        LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id` AND cert.`status` = "valid"
+        WHERE sc.`student_id` = :sid AND sc.`centre_id` = :cid
+        ORDER BY sc.`id` DESC
+    ');
+    $eStmt->execute([':sid' => $studentDbId, ':cid' => $centreId]);
+    $student['institute_enrollments'] = $eStmt->fetchAll();
+    return $student;
 }

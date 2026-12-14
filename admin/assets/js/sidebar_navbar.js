@@ -1,3 +1,6 @@
+if (!window.__acesdSidebarNavbarInit) {
+window.__acesdSidebarNavbarInit = true;
+
 // Profile dropdown toggle (Desktop & Mobile Topbar)
 const profileWrap = document.getElementById("profileWrap");
 const profileDropdown = document.getElementById("profileDropdown");
@@ -117,7 +120,12 @@ function resolveActiveNav() {
   if (path.includes('/courses/roadmap.php'))          return { group: 'course', navId: 'navCourseRoadmap' };
   if (path.includes('/courses/'))                     return { group: 'course', navId: 'navCourses' };
 
+  if (path.includes('/centres/applications.php'))     return { group: 'centre', navId: 'navCentreApplications' };
+  if (path.includes('/centres/accounts.php'))         return { group: 'centre', navId: 'navInstituteAccounts' };
+  if (path.includes('/centres/details.php'))          return { group: 'centre', navId: 'navCentresAuth' };
   if (path.includes('/centres/add.php'))              return { group: 'centre', navId: 'navAddCentre' };
+  if (path.includes('/centres/edit.php'))             return { group: 'centre', navId: 'navCentresAll' };
+  if (path.includes('/centres/form.php'))             return { group: 'centre', navId: params.get('id') ? 'navCentresAll' : 'navAddCentre' };
   if (path.includes('/centres/')) {
     const t = params.get('type') || '';
     if (t === 'enrollment_office') return { group: 'centre', navId: 'navCentresOffices' };
@@ -125,18 +133,44 @@ function resolveActiveNav() {
     return { group: 'centre', navId: 'navCentresAll' };
   }
 
+  if (path.includes('/certificates/fees.php'))        return { group: 'certMgmt', navId: 'navCertFees' };
+  if (path.includes('/certificates/requests.php')) {
+    const f = params.get('filter') || '';
+    const s = params.get('status') || '';
+    if (f === 'payment_pending') return { group: 'certMgmt', navId: 'navCertPaymentPending' };
+    if (s === 'under_review') return { group: 'certMgmt', navId: 'navCertUnderReview' };
+    if (s === 'approved') return { group: 'certMgmt', navId: 'navCertApproved' };
+    if (s === 'rejected') return { group: 'certMgmt', navId: 'navCertRejected' };
+    if (s === 'correction_required') return { group: 'certMgmt', navId: 'navCertCorrection' };
+    return { group: 'certMgmt', navId: 'navCertRequests' };
+  }
+  if (path.includes('/certificates/'))                return { group: 'certMgmt', navId: 'navCertIssued' };
+
+  if (path.includes('/institute-payments/')) {
+    const st = params.get('status') || '';
+    const vw = params.get('view') || '';
+    if (st === 'pending') return { group: 'instPay', navId: 'navInstPayPending' };
+    if (st === 'verified') return { group: 'instPay', navId: 'navInstPayVerified' };
+    if (st === 'rejected') return { group: 'instPay', navId: 'navInstPayRejected' };
+    if (vw === 'outstanding') return { group: 'instPay', navId: 'navInstPayOutstanding' };
+    if (vw === 'receipts') return { group: 'instPay', navId: 'navInstPayReceipts' };
+    if (vw === 'history') return { group: 'instPay', navId: 'navInstPayHistory' };
+    return { group: 'instPay', navId: 'navInstPayOverview' };
+  }
+
   if (path.includes('/student-accounts/'))            return { group: 'student', navId: 'navStudentAccounts' };
   if (path.includes('/enrollments/'))                 return { group: 'student', navId: 'navEnrollments' };
   if (path.includes('/progress/'))                    return { group: 'student', navId: 'navProgress' };
   if (path.includes('/students/add.php'))             return { group: 'student', navId: 'navAddStudent' };
   if (path.includes('/students/inquiries.php'))       return { group: 'student', navId: 'navInquiries' };
+  if (path.includes('/students/rejected.php'))        return { group: 'student', navId: 'navRejectedStudents' };
   if (path.includes('/students/'))                    return { group: 'student', navId: 'navStudents' };
-  if (path.includes('/certificates/'))                return { group: 'student', navId: 'navCertifiedStudents' };
 
   if (path.includes('/orders/'))                      return { group: 'commerce', navId: 'navOrders' };
   if (path.includes('/payments/sandbox.php'))         return { group: 'commerce', navId: 'navSandbox' };
   if (path.includes('/payments/'))                    return { group: 'commerce', navId: 'navPayments' };
   if (path.includes('/reports/'))                     return { group: null, navId: 'navReports' };
+  if (path.includes('/notifications/'))               return { group: null, navId: 'navNotifications' };
   if (path.includes('/settings/activity_logs.php'))   return { group: 'settings', navId: 'navActivityLogs' };
   if (path.includes('/settings/'))                    return { group: 'settings', navId: 'navSettings' };
 
@@ -146,7 +180,8 @@ function resolveActiveNav() {
   return null;
 }
 
-const activeEntry = resolveActiveNav();
+const isInstitutePortal = !!document.getElementById('instNavDashboard') || window.location.pathname.replace(/\\/g, '/').toLowerCase().includes('/institute/');
+const activeEntry = isInstitutePortal ? null : resolveActiveNav();
 if (activeEntry) {
   if (activeEntry.group) {
     document.getElementById(activeEntry.group + 'Toggle')?.classList.add('open');
@@ -155,9 +190,9 @@ if (activeEntry) {
   document.getElementById(activeEntry.navId)?.classList.add('active');
 }
 
-// Submenu toggle helper
-const allToggles  = ['frontendToggle', 'courseToggle', 'centreToggle', 'studentToggle', 'commerceToggle', 'settingsToggle'];
-const allSubmenus = ['frontendSubmenu', 'courseSubmenu', 'centreSubmenu', 'studentSubmenu', 'commerceSubmenu', 'settingsSubmenu'];
+// Submenu toggle helper (Main Admin only; Institute Portal binds its own 4 submenu toggles)
+const allToggles  = ['frontendToggle', 'courseToggle', 'centreToggle', 'certMgmtToggle', 'instPayToggle', 'studentToggle', 'commerceToggle', 'settingsToggle'];
+const allSubmenus = ['frontendSubmenu', 'courseSubmenu', 'centreSubmenu', 'certMgmtSubmenu', 'instPaySubmenu', 'studentSubmenu', 'commerceSubmenu', 'settingsSubmenu'];
 
 function getActiveToggleId() {
   return activeEntry?.group ? activeEntry.group + 'Toggle' : null;
@@ -180,18 +215,22 @@ function initSubmenu(toggleId, submenuId) {
     if (!isOpen) {
       toggle.classList.add('open');
       submenu?.classList.add('open');
-    } else if (toggleId === activeToggleId) {
+    } else {
       toggle.classList.remove('open');
       submenu?.classList.remove('open');
     }
   });
 }
-initSubmenu('frontendToggle', 'frontendSubmenu');
-initSubmenu('courseToggle', 'courseSubmenu');
-initSubmenu('centreToggle', 'centreSubmenu');
-initSubmenu('studentToggle', 'studentSubmenu');
-initSubmenu('commerceToggle', 'commerceSubmenu');
-initSubmenu('settingsToggle', 'settingsSubmenu');
+if (!isInstitutePortal) {
+  initSubmenu('frontendToggle', 'frontendSubmenu');
+  initSubmenu('courseToggle', 'courseSubmenu');
+  initSubmenu('centreToggle', 'centreSubmenu');
+  initSubmenu('certMgmtToggle', 'certMgmtSubmenu');
+  initSubmenu('instPayToggle', 'instPaySubmenu');
+  initSubmenu('studentToggle', 'studentSubmenu');
+  initSubmenu('commerceToggle', 'commerceSubmenu');
+  initSubmenu('settingsToggle', 'settingsSubmenu');
+}
 
 // Desktop sidebar collapse (icon-only)
 const collapseBtn = document.getElementById("sidebarCollapseBtn");
@@ -217,6 +256,8 @@ window.addEventListener("resize", () => {
   else if (window.innerWidth <= 1200) { navbar.style.left = "calc(260px + 1rem)"; }
   else { navbar.style.left = "calc(290px + 1rem)"; }
 });
+
+} // end __acesdSidebarNavbarInit guard
 
 /* ============================================================
    SHARED ADMIN UI UTILITIES
@@ -289,12 +330,12 @@ function adminToggleStatus(cfg) {
         }
       } else {
         checkbox.checked = !checkbox.checked;
-        alert(data.message || 'Status update failed.');
+        adminShowToast('error', data.message || 'Status update failed.');
       }
     })
     .catch(() => {
       checkbox.checked = !checkbox.checked;
-      alert('Network error updating status.');
+      adminShowToast('error', 'Network error updating status.');
     })
     .finally(() => {
       checkbox.disabled = false;

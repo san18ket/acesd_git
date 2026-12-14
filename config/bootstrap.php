@@ -151,6 +151,10 @@ $functionModules = [
     'learning_progress.php',
     'newsletter.php',
     'reports.php',
+    'notifications.php',
+    'partners.php',
+    'certificate_requests.php',
+    'institute_payments.php',
 ];
 
 foreach ($functionModules as $moduleFile) {

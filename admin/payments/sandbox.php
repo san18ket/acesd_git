@@ -230,7 +230,7 @@ $flashError   = flashGet('sbx_error');
                                     <div class="inline-flex gap-1">
                                         <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="btn btn-sm btn-outline-secondary">Details</a>
                                         <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
-                                            <form method="POST" class="inline" onsubmit="return confirm('Cancel this pending sandbox order?');">
+                                            <form method="POST" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="cancel_order" />
                                                 <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>" />
@@ -249,6 +249,5 @@ $flashError   = flashGet('sbx_error');
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

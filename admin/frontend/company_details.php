@@ -365,7 +365,6 @@ $company = getCompanyDetails();
 
     <div class="toast-container" id="toastContainer"></div>
 
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
     <script>
       var _td = document.getElementById('toastData');
       if (_td) {

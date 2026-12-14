@@ -33,7 +33,14 @@ $__mvInitial    = strtoupper(mb_substr($__mvAdminName !== '' ? $__mvAdminName : 
         </div>
     </a>
 
+    <?php $__mvUnread = function_exists('getUnreadNotificationCount') ? getUnreadNotificationCount('admin', 0) : 0; ?>
     <div class="mv-dash-top-actions">
+        <a href="<?= e(adminUrl('notifications/index.php')) ?>" class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1" style="width:36px;height:36px;" aria-label="Notifications">
+            <i class="fas fa-bell text-xs"></i>
+            <?php if ($__mvUnread > 0): ?>
+            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px]"><?= $__mvUnread > 99 ? '99+' : $__mvUnread ?></span>
+            <?php endif; ?>
+        </a>
         <div class="mv-dash-dropdown mv-dash-profile-dropdown" id="mvProfileDropdown">
             <button
                 type="button"

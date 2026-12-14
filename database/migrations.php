@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 9;
+const LATEST_SCHEMA_VERSION = 11;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -386,8 +386,12 @@ function verifyDatabaseCompatibility(PDO $pdo, bool $checkMigrationRecords = tru
 
     $requiredCols = [
         'students'        => ['id', 'student_id', 'name', 'pfp', 'age', 'mobile', 'school_name', 'email', 'city', 'state', 'course_name', 'course_fees', 'balance_fees', 'aadhar', 'date_of_joining', 'batch', 'CID', 'registration_no', 'enrollment_no', 'full_name', 'profile_photo', 'father_name', 'mother_name', 'alt_mobile', 'date_of_birth', 'gender', 'address', 'pincode', 'registration_date', 'status', 'source_system', 'source_student_id', 'import_batch_id', 'imported_at', 'created_at', 'updated_at'],
-        'courses'         => ['id', 'name', 'description', 'thumb', 'students', 'start_date', 'duration', 'original_price', 'discount_price', 'show_fees', 'includes', 'roadmap', 'syllabus', 'is_active', 'course_code', 'title', 'slug', 'short_description', 'full_syllabus', 'eligibility', 'thumbnail_path', 'display_order', 'status', 'category_id', 'created_at', 'updated_at'],
-        'student_courses' => ['id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'order_id', 'created_at', 'updated_at'],
+        'courses'         => ['id', 'name', 'description', 'thumb', 'students', 'start_date', 'duration', 'original_price', 'discount_price', 'show_fees', 'certification_fee', 'includes', 'roadmap', 'syllabus', 'is_active', 'course_code', 'title', 'slug', 'short_description', 'full_syllabus', 'eligibility', 'thumbnail_path', 'display_order', 'status', 'category_id', 'created_at', 'updated_at'],
+        'centres'         => ['id', 'centre_type', 'ownership_type', 'centre_code', 'centre_name', 'auth_status', 'authorization_ref', 'status'],
+        'student_courses' => ['id', 'student_id', 'course_id', 'centre_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'registration_source', 'order_id', 'created_at', 'updated_at'],
+        'student_inquiries' => ['id', 'application_no', 'centre_id', 'registration_source', 'full_name', 'email', 'mobile', 'status'],
+        'certificate_requests' => ['id', 'request_no', 'centre_id', 'student_course_id', 'certification_fee', 'fee_waived', 'waived_amount', 'fee_waived_by', 'fee_waived_at', 'status', 'payment_status'],
+        'institute_payments' => ['id', 'payment_no', 'centre_id', 'amount', 'payment_method', 'status', 'receipt_no'],
         'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'grade', 'issued_by', 'created_at', 'updated_at'],
         'certificate_courses' => ['id', 'certificate_id', 'course_id', 'created_at'],
         'import_batches'  => ['id', 'batch_id', 'source_system', 'status', 'total_records', 'imported_records', 'failed_records', 'log_summary', 'created_by', 'created_at', 'updated_at'],
@@ -521,6 +525,14 @@ function getAvailableMigrations(): array
         9 => [
             'name' => '009_legacy_compatibility_restoration',
             'file' => __DIR__ . '/migrations/009_legacy_compatibility_restoration.php',
+        ],
+        10 => [
+            'name' => '010_authorized_training_partners',
+            'file' => __DIR__ . '/migrations/010_authorized_training_partners.php',
+        ],
+        11 => [
+            'name' => '011_certificate_fee_waiver_audit',
+            'file' => __DIR__ . '/migrations/011_certificate_fee_waiver_audit.php',
         ],
     ];
 }

@@ -298,7 +298,6 @@ $formCourseIds = $_SERVER['REQUEST_METHOD'] === 'POST'
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 // Edit photo preview
 (function() {

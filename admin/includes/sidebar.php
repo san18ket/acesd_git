@@ -87,12 +87,53 @@ $__logoSrc  = $__logoUrl;
             </div>
             <div class="nav-submenu" id="centreSubmenu">
                 <div class="nav-submenu-inner">
+                    <?php if (userCanAccess('institute_applications_manage')): ?>
+                    <a href="<?= e(adminUrl('centres/applications.php')) ?>" class="nav-sub-item" id="navCentreApplications"><span class="sub-icon sub-icon-1"><i class="fas fa-file-signature"></i></span><span class="sub-label">Institute Applications</span></a>
+                    <?php endif; ?>
+                    <a href="<?= e(adminUrl('centres/index.php?type=authorised_centre')) ?>" class="nav-sub-item" id="navCentresAuth"><span class="sub-icon sub-icon-4"><i class="fas fa-building"></i></span><span class="sub-label">Authorised Centres</span></a>
+                    <?php if (userCanAccess('institute_applications_manage')): ?>
+                    <a href="<?= e(adminUrl('centres/accounts.php')) ?>" class="nav-sub-item" id="navInstituteAccounts"><span class="sub-icon sub-icon-2"><i class="fas fa-user-lock"></i></span><span class="sub-label">Institute Accounts</span></a>
+                    <?php endif; ?>
                     <a href="<?= e(adminUrl('centres/add.php')) ?>" class="nav-sub-item" id="navAddCentre"><span class="sub-icon sub-icon-1"><i class="fas fa-plus-circle"></i></span><span class="sub-label">Add Office / Centre</span></a>
                     <a href="<?= e(adminUrl('centres/index.php')) ?>" class="nav-sub-item" id="navCentresAll"><span class="sub-icon sub-icon-2"><i class="fas fa-globe"></i></span><span class="sub-label">All Locations</span></a>
                     <a href="<?= e(adminUrl('centres/index.php?type=enrollment_office')) ?>" class="nav-sub-item" id="navCentresOffices"><span class="sub-icon sub-icon-3"><i class="fas fa-landmark"></i></span><span class="sub-label">Official Enrollment Offices</span></a>
-                    <a href="<?= e(adminUrl('centres/index.php?type=authorised_centre')) ?>" class="nav-sub-item" id="navCentresAuth"><span class="sub-icon sub-icon-4"><i class="fas fa-building"></i></span><span class="sub-label">Authorised Centres</span></a>
                 </div>
             </div>
+
+            <div class="nav-item nav-item-has-sub" id="certMgmtToggle">
+                <i class="fas fa-award"></i><span>Certificate Management</span>
+                <i class="fas fa-chevron-down nav-arrow"></i>
+            </div>
+            <div class="nav-submenu" id="certMgmtSubmenu">
+                <div class="nav-submenu-inner">
+                    <a href="<?= e(adminUrl('certificates/requests.php')) ?>" class="nav-sub-item" id="navCertRequests"><span class="sub-icon sub-icon-1"><i class="fas fa-inbox"></i></span><span class="sub-label">Certificate Requests</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?filter=payment_pending')) ?>" class="nav-sub-item" id="navCertPaymentPending"><span class="sub-icon sub-icon-2"><i class="fas fa-hourglass-half"></i></span><span class="sub-label">Payment Pending</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?status=under_review')) ?>" class="nav-sub-item" id="navCertUnderReview"><span class="sub-icon sub-icon-3"><i class="fas fa-search"></i></span><span class="sub-label">Under Review</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?status=approved')) ?>" class="nav-sub-item" id="navCertApproved"><span class="sub-icon sub-icon-4"><i class="fas fa-check-double"></i></span><span class="sub-label">Approved Requests</span></a>
+                    <a href="<?= e(adminUrl('certificates/index.php')) ?>" class="nav-sub-item" id="navCertIssued"><span class="sub-icon sub-icon-1"><i class="fas fa-certificate"></i></span><span class="sub-label">Issued Certificates</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?status=rejected')) ?>" class="nav-sub-item" id="navCertRejected"><span class="sub-icon sub-icon-2"><i class="fas fa-times-circle"></i></span><span class="sub-label">Rejected Requests</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?status=correction_required')) ?>" class="nav-sub-item" id="navCertCorrection"><span class="sub-icon sub-icon-3"><i class="fas fa-edit"></i></span><span class="sub-label">Correction Required</span></a>
+                    <a href="<?= e(adminUrl('certificates/fees.php')) ?>" class="nav-sub-item" id="navCertFees"><span class="sub-icon sub-icon-4"><i class="fas fa-rupee-sign"></i></span><span class="sub-label">Certification Fees</span></a>
+                </div>
+            </div>
+
+            <?php if (userCanAccess('institute_payments_manage')): ?>
+            <div class="nav-item nav-item-has-sub" id="instPayToggle">
+                <i class="fas fa-file-invoice-dollar"></i><span>Institute Payments</span>
+                <i class="fas fa-chevron-down nav-arrow"></i>
+            </div>
+            <div class="nav-submenu" id="instPaySubmenu">
+                <div class="nav-submenu-inner">
+                    <a href="<?= e(adminUrl('institute-payments/index.php')) ?>" class="nav-sub-item" id="navInstPayOverview"><span class="sub-icon sub-icon-1"><i class="fas fa-chart-pie"></i></span><span class="sub-label">Payment Overview</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?status=pending')) ?>" class="nav-sub-item" id="navInstPayPending"><span class="sub-icon sub-icon-2"><i class="fas fa-clock"></i></span><span class="sub-label">Pending Verification</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?status=verified')) ?>" class="nav-sub-item" id="navInstPayVerified"><span class="sub-icon sub-icon-3"><i class="fas fa-check-circle"></i></span><span class="sub-label">Verified Payments</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?status=rejected')) ?>" class="nav-sub-item" id="navInstPayRejected"><span class="sub-icon sub-icon-4"><i class="fas fa-ban"></i></span><span class="sub-label">Rejected Payments</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?view=outstanding')) ?>" class="nav-sub-item" id="navInstPayOutstanding"><span class="sub-icon sub-icon-1"><i class="fas fa-exclamation-triangle"></i></span><span class="sub-label">Outstanding Payments</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?view=receipts')) ?>" class="nav-sub-item" id="navInstPayReceipts"><span class="sub-icon sub-icon-2"><i class="fas fa-receipt"></i></span><span class="sub-label">Payment Receipts</span></a>
+                    <a href="<?= e(adminUrl('institute-payments/index.php?view=history')) ?>" class="nav-sub-item" id="navInstPayHistory"><span class="sub-icon sub-icon-3"><i class="fas fa-history"></i></span><span class="sub-label">Institute Payment History</span></a>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <div class="nav-item nav-item-has-sub" id="studentToggle">
                 <i class="fas fa-user-graduate"></i><span>Student Management</span>
@@ -103,6 +144,7 @@ $__logoSrc  = $__logoUrl;
                     <a href="<?= e(adminUrl('students/index.php')) ?>" class="nav-sub-item" id="navStudents"><span class="sub-icon sub-icon-1"><i class="fas fa-list"></i></span><span class="sub-label">All Students</span></a>
                     <a href="<?= e(adminUrl('students/add.php')) ?>" class="nav-sub-item" id="navAddStudent"><span class="sub-icon sub-icon-2"><i class="fas fa-user-plus"></i></span><span class="sub-label">Add Student</span></a>
                     <a href="<?= e(adminUrl('students/inquiries.php')) ?>" class="nav-sub-item" id="navInquiries"><span class="sub-icon sub-icon-3"><i class="fas fa-inbox"></i></span><span class="sub-label">Student Inquiries</span></a>
+                    <a href="<?= e(adminUrl('students/rejected.php')) ?>" class="nav-sub-item" id="navRejectedStudents"><span class="sub-icon sub-icon-4"><i class="fas fa-user-times"></i></span><span class="sub-label">Rejected Students</span></a>
                     <a href="<?= e(adminUrl('certificates/index.php')) ?>" class="nav-sub-item" id="navCertifiedStudents"><span class="sub-icon sub-icon-4"><i class="fas fa-certificate"></i></span><span class="sub-label">Certified Students</span></a>
                     <?php if (userCanAccess('student_accounts_manage')): ?>
                     <a href="<?= e(adminUrl('student-accounts/index.php')) ?>" class="nav-sub-item" id="navStudentAccounts"><span class="sub-icon sub-icon-1"><i class="fas fa-user-shield"></i></span><span class="sub-label">Student Accounts</span></a>
@@ -143,6 +185,10 @@ $__logoSrc  = $__logoUrl;
                 <i class="fas fa-chart-bar"></i><span>Reports &amp; Exports</span>
             </a>
             <?php endif; ?>
+
+            <a href="<?= e(adminUrl('notifications/index.php')) ?>" class="nav-item" id="navNotifications">
+                <i class="fas fa-bell"></i><span>Notifications</span>
+            </a>
 
             <?php if (userCanAccess('settings_manage') || userCanAccess('logs_view')): ?>
             <div class="nav-item nav-item-has-sub" id="settingsToggle">

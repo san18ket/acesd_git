@@ -489,6 +489,5 @@ $initials = strtoupper(mb_substr($student['full_name'] ?? 'S', 0, 1));
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

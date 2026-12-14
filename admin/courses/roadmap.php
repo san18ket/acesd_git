@@ -174,7 +174,7 @@ $flashError       = flashGet('roadmap_error');
                             <i class="fas fa-save"></i> Save Flowchart Roadmap
                         </button>
                         <?php if ($isUsingCustom): ?>
-                            <button type="submit" name="action" value="clear_custom" class="btn btn-outline-secondary" onclick="return confirm('Clear custom flowchart stages and let syllabus.php auto-derive from syllabus modules?');">
+                            <button type="submit" name="action" value="clear_custom" class="btn btn-outline-secondary">
                                 <i class="fas fa-undo mr-1"></i> Reset to Auto-Derived
                             </button>
                         <?php endif; ?>
@@ -205,7 +205,6 @@ $flashError       = flashGet('roadmap_error');
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
 
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
     <?php if ($selectedCourse): ?>
     <script>
     (function() {
@@ -354,9 +353,6 @@ $flashError       = flashGet('roadmap_error');
         if (importBtn) {
             importBtn.addEventListener('click', function() {
                 if (!SUGGESTED_STAGES.length) return;
-                if (builder.querySelectorAll('.roadmap-stage-card').length > 0 && !confirm('Replace the current editor stages with stages imported from LMS Modules / Syllabus?')) {
-                    return;
-                }
                 builder.innerHTML = '';
                 SUGGESTED_STAGES.forEach(function(st) {
                     createStageCard(st.phase, st.title, st.summary);

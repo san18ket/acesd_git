@@ -158,7 +158,7 @@ $csrf         = ensureCsrfToken();
                                                 <button type="submit" class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Activate</button>
                                             </form>
                                         <?php else: ?>
-                                            <form method="POST" class="inline" onsubmit="return confirm('Suspend student account access?');">
+                                            <form method="POST" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="set_status" />
                                                 <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
@@ -189,6 +189,5 @@ $csrf         = ensureCsrfToken();
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

@@ -142,6 +142,5 @@ $totalPages = max(1, (int)ceil($total / $limit));
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
-    <script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 </body>
 </html>

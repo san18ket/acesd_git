@@ -2,11 +2,12 @@
 $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-// Accept either certificate_id (string) or student_id (int)
+// Accept certificate_id (string), id (DB primary key int), or student_id (int)
 $certCode  = trim((string)($_GET['certificate_id'] ?? ''));
+$certDbId  = (int)($_GET['id'] ?? 0);
 $studentId = (int)($_GET['student_id'] ?? 0);
 
-$certificate = getCertificateDataForView($certCode, $studentId);
+$certificate = getCertificateDataForView($certCode, $studentId, $certDbId);
 
 if (!$certificate) {
     redirect(adminUrl('students/index.php?error=' . urlencode('Certificate not found.')));
@@ -484,7 +485,7 @@ $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' . u
                 </button>
 
                 <?php if ($isValid && userCanAccess('students_certify')): ?>
-                    <form method="POST" action="<?= e(adminUrl('ajax/handler.php')) ?>" id="revokeCertForm" style="display:inline;" onsubmit="return confirm('Revoke this certificate? This cannot be undone.');">
+                    <form method="POST" action="<?= e(adminUrl('ajax/handler.php')) ?>" id="revokeCertForm" style="display:inline;">
                         <input type="hidden" name="action" value="revoke_certificate">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                         <input type="hidden" name="certificate_id" value="<?= htmlspecialchars($certificate['certificate_id']) ?>">
@@ -612,7 +613,6 @@ $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' . u
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 // Handle offline QR code fallback
 function renderQrFallback(imgEl) {
@@ -666,10 +666,13 @@ document.getElementById('revokeCertForm')?.addEventListener('submit', function(e
             if (d.success) {
                 window.location.href = 'index.php?revoked=1';
             } else {
-                alert(d.message || 'Failed to revoke certificate.');
+                adminShowToast('error', d.message || 'Failed to revoke certificate.');
             }
         });
 });
+<?php if (!empty($_GET['download'])): ?>
+window.addEventListener('load', () => { setTimeout(() => window.print(), 350); });
+<?php endif; ?>
 </script>
 </body>
 </html>

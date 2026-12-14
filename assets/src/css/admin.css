@@ -9,6 +9,7 @@
 @import "tailwindcss" source(none);
 
 @source "../../../admin/**/*.php";
+@source "../../../institute/**/*.php";
 @source "../../../admin/assets/js/**/*.js";
 @source "../js/admin.js";
 @source "../../js/image-preview.js";
@@ -231,8 +232,196 @@
     background-color: #dc2626;
     border-color: #dc2626;
   }
+  .btn-danger:hover {
+    background-color: #b91c1c;
+  }
+
+  .btn-success {
+    color: #ffffff;
+    background-color: #059669;
+    border-color: #059669;
+  }
+  .btn-success:hover {
+    background-color: #047857;
+  }
+
+  .btn-warning {
+    color: #ffffff;
+    background-color: #d97706;
+    border-color: #d97706;
+  }
+  .btn-warning:hover {
+    background-color: #b45309;
+  }
+
+  .btn-outline-primary {
+    color: #0284c7;
+    border-color: #0284c7;
+    background-color: #ffffff;
+  }
+  .btn-outline-primary:hover {
+    color: #ffffff;
+    background-color: #0284c7;
+  }
+
+  .btn-outline-info {
+    color: #0369a1;
+    border-color: #38bdf8;
+    background-color: #f0f9ff;
+  }
+  .btn-outline-info:hover {
+    color: #ffffff;
+    background-color: #0284c7;
+    border-color: #0284c7;
+  }
+
+  .btn-outline-danger {
+    color: #dc2626;
+    border-color: #fca5a5;
+    background-color: #ffffff;
+  }
+  .btn-outline-danger:hover {
+    color: #ffffff;
+    background-color: #dc2626;
+    border-color: #dc2626;
+  }
+
+  .btn-outline-success {
+    color: #059669;
+    border-color: #6ee7b7;
+    background-color: #ffffff;
+  }
+  .btn-outline-success:hover {
+    color: #ffffff;
+    background-color: #059669;
+    border-color: #059669;
+  }
+
+  .btn-outline-warning {
+    color: #b45309;
+    border-color: #fcd34d;
+    background-color: #fffbeb;
+  }
+  .btn-outline-warning:hover {
+    color: #ffffff;
+    background-color: #d97706;
+    border-color: #d97706;
+  }
+
+  /* Tailwind-native modal engine compatible with Bootstrap markup */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10550;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-color: rgba(8, 32, 56, 0.56);
+    backdrop-filter: blur(4px);
+  }
+  .modal.show {
+    display: flex;
+  }
+  .modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    margin: auto;
+    pointer-events: auto;
+  }
+  .modal-dialog.modal-lg {
+    max-width: 780px;
+  }
+  .modal-dialog.modal-xl {
+    max-width: 1040px;
+  }
+  .modal-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: calc(100dvh - 2rem);
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 1.15rem;
+    box-shadow: 0 24px 60px rgba(8, 32, 56, 0.25);
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .modal-title {
+    margin: 0;
+    font-size: 1.025rem;
+    font-weight: 800;
+    color: #082038;
+  }
+  .modal-header .btn-close {
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 1.25rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-header .btn-close::before {
+    content: "\00d7";
+    font-weight: 700;
+  }
+  .modal-header .btn-close:hover {
+    background-color: rgba(15, 23, 42, 0.08);
+    color: #0f172a;
+  }
+  .modal-body {
+    position: relative;
+    flex: 1 1 auto;
+    padding: 1.25rem;
+    overflow-y: auto;
+  }
+  .modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid #e2e8f0;
+    background-color: #f8fafc;
+  }
 
   .d-none {
     display: none !important;
+  }
+}
+
+@layer utilities {
+  @media (max-width: 991.98px) {
+    html,
+    body,
+    .main-content {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    .main-content {
+      transition: none !important;
+    }
+    .sidebar:not(.open) {
+      visibility: hidden !important;
+      pointer-events: none;
+    }
   }
 }

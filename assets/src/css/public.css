@@ -6,6 +6,8 @@
 @source "../../../unsubscribe.php";
 @source "../../../student-login.php";
 @source "../../../verify-certificate.php";
+@source "../../../become-a-partner.php";
+@source "../../../verify-institute.php";
 @source "../../../includes/**/*.php";
 @source "../js/public.js";
 

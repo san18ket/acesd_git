@@ -230,7 +230,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_student'])) {
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
 <script>
 // Photo Preview
 if (window.AcesdImagePreview) {
