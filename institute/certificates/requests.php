@@ -216,26 +216,7 @@ $flashErr = flashGet('inst_creqs_err');
                             };
                             [$simpleBadgeText, $simpleBadgeTone, $simpleStatusLabel] = $instSimpleState($r, $elig);
                             $stPill     = renderListingStatusPill($simpleBadgeText, $simpleBadgeTone);
-                            $certDlUrl  = ($st === 'issued' && !empty($r['certificate_id'])) ? instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1') : '';
-                            $detPayload = htmlspecialchars((string)json_encode([
-                                'request_no'      => $r['request_no'],
-                                'student_name'    => $r['student_name'],
-                                'student_code'    => $r['student_code'],
-                                'course_title'    => $r['course_title'],
-                                'completion_date' => $r['completion_date'],
-                                'grade'           => $r['grade'] ?: '—',
-                                'fee'             => $feeStr,
-                                'paid'            => $paidStr,
-                                'waived'          => $waivedStr,
-                                'outstanding'     => $outstStr,
-                                'status'          => $simpleStatusLabel,
-                                'pay_status'      => ucwords(str_replace('_', ' ', $effPay)),
-                                'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
-                                'correction_notes'=> (string)($r['correction_notes'] ?? ''),
-                                'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
-                                'cert_dl_url'     => $certDlUrl,
-                                'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
-                            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
+                            $reqViewUrl = instituteUrl('certificates/request_view.php?id=' . (int)$r['id']);
                         ?>
                         <tr>
                             <td class="font-mono font-bold text-xs text-[#082038]" style="width:68px;" title="Request ID: <?= e($r['request_no']) ?> | Submitted: <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?>"><?= $serialNo ?></td>
@@ -265,7 +246,7 @@ $flashErr = flashGet('inst_creqs_err');
                                     </a>
                                     <div class="action-dropdown-divider"></div>
                                 <?php endif; ?>
-                                <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
+                                <a href="<?= e($reqViewUrl) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Details</span></a>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -289,26 +270,7 @@ $flashErr = flashGet('inst_creqs_err');
                     $payMeta    = getCertificatePaymentStatusMeta($effPay);
                     [$simpleBadgeText, $simpleBadgeTone, $simpleStatusLabel] = $instSimpleState($r, $elig);
                     $stPill     = renderListingStatusPill($simpleBadgeText, $simpleBadgeTone);
-                    $certDlUrl  = ($st === 'issued' && !empty($r['certificate_id'])) ? instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1') : '';
-                    $detPayload = htmlspecialchars((string)json_encode([
-                        'request_no'      => $r['request_no'],
-                        'student_name'    => $r['student_name'],
-                        'student_code'    => $r['student_code'],
-                        'course_title'    => $r['course_title'],
-                        'completion_date' => $r['completion_date'],
-                        'grade'           => $r['grade'] ?: '—',
-                        'fee'             => $feeStr,
-                        'paid'            => $paidStr,
-                        'waived'          => $waivedStr,
-                        'outstanding'     => $outstStr,
-                        'status'          => $simpleStatusLabel,
-                        'pay_status'      => ucwords(str_replace('_', ' ', $effPay)),
-                        'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
-                        'correction_notes'=> (string)($r['correction_notes'] ?? ''),
-                        'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
-                        'cert_dl_url'     => $certDlUrl,
-                        'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
-                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
+                    $reqViewUrl = instituteUrl('certificates/request_view.php?id=' . (int)$r['id']);
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
@@ -352,7 +314,7 @@ $flashErr = flashGet('inst_creqs_err');
                                 </a>
                                 <div class="action-dropdown-divider"></div>
                             <?php endif; ?>
-                            <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
+                            <a href="<?= e($reqViewUrl) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Details</span></a>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
@@ -381,15 +343,6 @@ $flashErr = flashGet('inst_creqs_err');
         </form></div>
     </div>
 
-    <!-- Request View Details Modal -->
-    <div class="modal fade" id="instReqDetModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title font-bold">Request Details <span class="font-mono text-sky-700" id="idetNo"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body" id="idetBody"></div>
-            <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
-        </div></div>
-    </div>
-
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script>
     document.getElementById('resubmitModal')?.addEventListener('show.bs.modal', ev => {
@@ -398,40 +351,6 @@ $flashErr = flashGet('inst_creqs_err');
         document.getElementById('resubDate').value = b.getAttribute('data-date') || '';
         document.getElementById('resubGrade').value = b.getAttribute('data-grade') || '';
         document.getElementById('resubRemarks').value = b.getAttribute('data-remarks') || '';
-    });
-    document.addEventListener('click', ev => {
-        const btn = ev.target.closest('.js-inst-req-det');
-        if (!btn) return;
-        let d = {};
-        try { d = JSON.parse(btn.getAttribute('data-det') || '{}'); } catch {}
-        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-        document.getElementById('idetNo').textContent = d.request_no || '';
-        document.getElementById('idetBody').innerHTML = `
-            <div class="vd-grid">
-                <div class="vd-card">
-                    <div class="vd-card-title"><i class="fas fa-user-graduate text-sky-600"></i> Basic Information</div>
-                    <div class="vd-kv"><span class="vd-k">Request ID</span><span class="vd-v font-mono">${esc(d.request_no)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Student</span><span class="vd-v">${esc(d.student_name)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Student Code</span><span class="vd-v font-mono text-sky-700">${esc(d.student_code)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Course</span><span class="vd-v">${esc(d.course_title)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Completion &amp; Grade</span><span class="vd-v">${esc(d.completion_date)} &bull; ${esc(d.grade)}</span></div>
-                </div>
-                <div class="vd-card">
-                    <div class="vd-card-title"><i class="fas fa-rupee-sign text-emerald-600"></i> Financial &amp; Status</div>
-                    <div class="vd-kv"><span class="vd-k">Request Status</span><span class="vd-v">${esc(d.status)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Payment Status</span><span class="vd-v">${esc(d.pay_status)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Certification Fee</span><span class="vd-v font-mono">₹${esc(d.fee)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Verified Paid</span><span class="vd-v font-mono text-emerald-700">₹${esc(d.paid)}</span></div>
-                    <div class="vd-kv"><span class="vd-k">Waived / Outstanding</span><span class="vd-v font-mono">₹${esc(d.waived)} / ₹${esc(d.outstanding)}</span></div>
-                    ${d.waiver_reason ? `<div class="vd-kv"><span class="vd-k">Waiver Reason</span><span class="vd-v text-purple-700">${esc(d.waiver_reason)}</span></div>` : ''}
-                    ${d.correction_notes ? `<div class="vd-kv"><span class="vd-k">Correction Note</span><span class="vd-v text-orange-700">${esc(d.correction_notes)}</span></div>` : ''}
-                    ${d.rejection_reason ? `<div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700">${esc(d.rejection_reason)}</span></div>` : ''}
-                    ${d.cert_dl_url ? `<div class="mt-2 pt-2 border-t border-slate-100"><a href="${esc(d.cert_dl_url)}" target="_blank" class="btn btn-sm btn-success w-full"><i class="fas fa-download mr-1"></i> Download Certificate</a></div>` : ''}
-                </div>
-            </div>`;
-        const m = document.getElementById('instReqDetModal');
-        if (window.bootstrap?.Modal) window.bootstrap.Modal.getOrCreateInstance(m).show();
-        else if (m) { m.classList.add('show'); m.style.display = 'block'; }
     });
     </script>
 </body>

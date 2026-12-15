@@ -135,15 +135,16 @@ $enrQueryParams = array_merge($ctxParam, ['status' => $status, 'search' => $sear
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th class="col-priority-2">Student ID</th><th>Student</th><th>Course</th><th class="col-priority-3">Enrollment No.</th><th class="col-priority-3">Batch</th><th class="col-priority-3">Joining Date</th><th>Training Status</th><th class="col-priority-2">Certification</th></tr></thead>
+                    <thead><tr><th style="width:68px;">Sr. No.</th><th>Student</th><th>Course</th><th class="col-priority-3">Enrollment No.</th><th class="col-priority-3">Batch</th><th class="col-priority-3">Joining Date</th><th>Training Status</th><th class="col-priority-2">Certification</th></tr></thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php foreach ($rows as $idx => $r):
+                            $serialNo = (($page - 1) * $limit) + $idx + 1;
                             $st = (string)$r['sc_status'];
                             $pillCls = $st === 'certified' ? 'is-active' : ($st === 'completed' ? 'is-info' : 'is-warning');
                         ?>
                         <tr>
-                            <td class="col-priority-2"><code class="tbl-code-pill font-bold"><?= e($r['student_code']) ?></code></td>
-                            <td><a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="tbl-primary-text no-underline text-sky-800 hover:underline"><?= e($r['student_name']) ?></a></td>
+                            <td class="font-mono font-bold text-xs text-slate-600" style="width:68px;" title="Student ID: <?= e($r['student_code']) ?>"><?= $serialNo ?></td>
+                            <td><a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="tbl-primary-text no-underline text-sky-800 hover:underline" title="<?= e($r['student_name'] . ' (' . $r['student_code'] . ')') ?>"><?= e($r['student_name']) ?></a></td>
                             <td class="text-xs font-medium"><?= e($r['course_title']) ?></td>
                             <td class="col-priority-3 font-mono text-xs"><?= e($r['enrollment_no'] ?? '') ?></td>
                             <td class="col-priority-3 text-xs"><?= e($r['batch_name'] ?: '—') ?></td>

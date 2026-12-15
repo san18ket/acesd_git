@@ -42,6 +42,15 @@ $search        = trim((string)($_GET['search'] ?? ''));
 $dateFrom      = trim((string)($_GET['date_from'] ?? ''));
 $dateTo        = trim((string)($_GET['date_to'] ?? ''));
 
+if ($status === 'issued') {
+    $redirQ = array_filter([
+        'search'    => $search !== '' ? $search : null,
+        'course_id' => $courseId > 0 ? $courseId : null,
+    ], static fn($v) => $v !== null);
+    header('Location: index.php' . (!empty($redirQ) ? '?' . http_build_query($redirQ) : ''));
+    exit;
+}
+
 if (($filter === 'ready_to_issue' || $filter === 'ready_for_approval') && $status === 'all') {
     $status = 'ready_to_issue';
 } elseif ($filter === 'payment_pending' && $status === 'all') {
@@ -49,6 +58,7 @@ if (($filter === 'ready_to_issue' || $filter === 'ready_for_approval') && $statu
 }
 
 $filters = [
+    'exclude_issued'  => true,
     'status'          => $status,
     'payment_pending' => ($filter === 'payment_pending' || $status === 'payment_pending'),
     'ready_only'      => in_array($status, ['ready_to_issue', 'ready_for_approval'], true) || in_array($filter, ['ready_to_issue', 'ready_for_approval'], true),
@@ -85,7 +95,7 @@ if ($filter === 'payment_pending' || $status === 'payment_pending') {
 
 $kpiCards = [
     [
-        'kpi_key' => 'total', 'label' => 'Total Requests', 'value' => number_format((int)($stats['total'] ?? 0)),
+        'kpi_key' => 'open_total', 'label' => 'Total Requests', 'value' => number_format((int)($stats['open_total'] ?? 0)),
         'icon' => 'fas fa-inbox', 'icon_class' => 'icon-navy', 'tone' => 'navy',
         'selected' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all',
         'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php',
@@ -105,8 +115,7 @@ $kpiCards = [
     [
         'kpi_key' => 'issued', 'label' => 'Issued Certificates', 'value' => number_format((int)($stats['issued'] ?? 0)),
         'icon' => 'fas fa-certificate', 'icon_class' => 'icon-sky', 'tone' => 'sky',
-        'selected' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued',
+        'selected' => false, 'href' => 'index.php', 'title' => 'Open Issued Certificates listing',
     ],
 ];
 
@@ -217,7 +226,6 @@ $paginationBase = array_filter([
                 <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
                 <option value="ready_to_issue" <?= in_array($status, ['ready_to_issue', 'ready_for_approval'], true) ? 'selected' : '' ?>>Ready to Issue</option>
-                <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
                 <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
                 <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
             </select>
@@ -322,10 +330,10 @@ $paginationBase = array_filter([
         $mvFilterHtml = (string)ob_get_clean();
 
         $mvPills = [
-            ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php'],
+            ['label' => 'All', 'count' => (int)($stats['open_total'] ?? 0), 'active' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php'],
             ['label' => 'Pay Pending', 'count' => (int)($stats['payment_pending'] ?? 0), 'active' => $activeCard === 'payment_pending', 'filter_key' => 'status', 'filter_val' => 'payment_pending', 'secondary_key' => 'filter', 'secondary_val' => 'payment_pending', 'href' => 'requests.php?filter=payment_pending'],
             ['label' => 'Ready to Issue', 'count' => (int)($stats['ready_to_issue'] ?? 0), 'active' => $activeCard === 'ready_to_issue', 'filter_key' => 'status', 'filter_val' => 'ready_to_issue', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_to_issue'],
-            ['label' => 'Issued', 'count' => (int)($stats['issued'] ?? 0), 'active' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued'],
+            ['label' => 'Issued', 'count' => (int)($stats['issued'] ?? 0), 'active' => false, 'href' => 'index.php'],
         ];
         echo renderListingMobileHeader([
             'title'               => 'Certificate Requests',
@@ -716,11 +724,11 @@ $paginationBase = array_filter([
                 .replace(/'/g, '&#39;');
         }
 
-        function showPageAlert(ok, msg) {
+        function showPageAlert(ok, msg, extraHtml = '') {
             const box = document.getElementById('creqAjaxAlert');
             if (!box) return;
             box.className = 'rounded-2xl mb-3 alert ' + (ok ? 'alert-success' : 'alert-danger');
-            box.innerHTML = `<i class="fas ${ok ? 'fa-check-circle' : 'fa-exclamation-triangle'} mr-1"></i> ${escHtml(msg)}`;
+            box.innerHTML = `<i class="fas ${ok ? 'fa-check-circle' : 'fa-exclamation-triangle'} mr-1"></i> ${escHtml(msg)}${extraHtml}`;
             box.classList.remove('hidden');
             box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
@@ -729,13 +737,60 @@ $paginationBase = array_filter([
             if (!stats || typeof stats !== 'object') return;
             Object.entries(stats).forEach(([k, v]) => {
                 const el = document.querySelector(`[data-kpi="${k}"]`);
-                if (el) el.textContent = String(v);
+                if (el) el.textContent = Number(v || 0).toLocaleString();
             });
+            const pillMap = [
+                ['open_total', 'all'],
+                ['payment_pending', 'payment_pending'],
+                ['ready_to_issue', 'ready_to_issue'],
+            ];
+            pillMap.forEach(([statKey, filterVal]) => {
+                const pillCnt = document.querySelector(`#listingMvStatusScroll .mv-pill[data-filter-val="${filterVal}"] .mv-pill-cnt`);
+                if (pillCnt && stats[statKey] !== undefined) {
+                    pillCnt.textContent = Number(stats[statKey] || 0).toLocaleString();
+                }
+            });
+            const issuedPillCnt = document.querySelector('#listingMvStatusScroll .mv-pill[href="index.php"] .mv-pill-cnt');
+            if (issuedPillCnt && stats.issued !== undefined) {
+                issuedPillCnt.textContent = Number(stats.issued || 0).toLocaleString();
+            }
         }
 
         function swapUpdatedRow(res) {
             if (!res || !res.request) return;
             const rid = String(res.request.id);
+            const isIssued = String(res.request.status || '').toLowerCase() === 'issued';
+            if (isIssued) {
+                const tr = document.querySelector(`#creqTableBody tr[data-req-id="${rid}"]`);
+                if (tr) tr.remove();
+                const card = document.querySelector(`#creqMobileCards .creq-mobile-card[data-req-id="${rid}"]`);
+                if (card) card.remove();
+
+                const curPage = Math.max(1, parseInt(new URLSearchParams(window.location.search).get('page') || '1', 10) || 1);
+                const curLimit = Math.max(1, parseInt(document.getElementById('perPageInput')?.value || '20', 10) || 20);
+                const remRows = document.querySelectorAll('#creqTableBody tr[data-req-id]');
+                remRows.forEach((rowEl, idx) => {
+                    const srCell = rowEl.querySelector('.col-sr-no');
+                    if (srCell) srCell.textContent = String(((curPage - 1) * curLimit) + idx + 1);
+                });
+
+                const recPill = document.getElementById('totalRecordsPill');
+                if (recPill) {
+                    const currentTotal = parseInt(String(recPill.textContent || '0').replace(/[^\d]/g, ''), 10) || 0;
+                    recPill.textContent = Math.max(0, currentTotal - 1).toLocaleString();
+                }
+
+                const tbody = document.getElementById('creqTableBody');
+                if (tbody && remRows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7"><div class="no-data-message"><div class="no-data-icon"><i class="fas fa-inbox" aria-hidden="true"></i></div><h4 class="font-bold text-slate-800 text-base mb-1.5">All displayed certificate requests processed</h4><p class="text-slate-500 text-xs sm:text-sm mb-0">Issued certificates have moved to the Issued Certificates directory.</p><div class="mt-3 flex justify-center gap-2 flex-wrap"><a href="index.php" class="btn btn-sm btn-outline-primary">View Issued Certificates</a></div></div></td></tr>';
+                }
+                const cardsGrid = document.getElementById('creqMobileCards');
+                if (cardsGrid && !cardsGrid.querySelector('.creq-mobile-card[data-req-id]')) {
+                    cardsGrid.innerHTML = '<div class="no-data-message"><div class="no-data-icon"><i class="fas fa-inbox" aria-hidden="true"></i></div><h4 class="font-bold text-slate-800 text-base mb-1.5">All displayed certificate requests processed</h4><p class="text-slate-500 text-xs sm:text-sm mb-0">Issued certificates have moved to the Issued Certificates directory.</p><div class="mt-3 flex justify-center gap-2 flex-wrap"><a href="index.php" class="btn btn-sm btn-outline-primary">View Issued Certificates</a></div></div>';
+                }
+                if (res.stats) updateKpiStats(res.stats);
+                return;
+            }
             if (res.row_html) {
                 const tr = document.querySelector(`#creqTableBody tr[data-req-id="${rid}"]`);
                 if (tr) {
@@ -796,7 +851,13 @@ $paginationBase = array_filter([
                     return;
                 }
                 swapUpdatedRow(res);
-                showPageAlert(true, res.message || 'Updated.');
+                let extraLink = '';
+                if (res.request && String(res.request.status || '').toLowerCase() === 'issued') {
+                    const certCode = String(res.request.official_cert_code || res.result?.certificate_id || '');
+                    const href = certCode ? `index.php?search=${encodeURIComponent(certCode)}` : 'index.php';
+                    extraLink = ` <a href="${escHtml(href)}" class="underline font-bold ml-2">View in Issued Certificates &rarr;</a>`;
+                }
+                showPageAlert(true, res.message || 'Updated.', extraLink);
             } catch (e) {
                 const m = 'Network error while updating request.';
                 if (errEl) {

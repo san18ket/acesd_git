@@ -633,6 +633,9 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
         $where[] = 'ce.`centre_code` LIKE :ccode';
         $params[':ccode'] = '%' . trim((string)$filters['centre_code']) . '%';
     }
+    if (!empty($filters['exclude_issued'])) {
+        $where[] = "cr.`status` != 'issued'";
+    }
     if (!empty($filters['payment_pending'])) {
         $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
     }
@@ -808,6 +811,7 @@ function getCertificateRequestStats(?int $centreId = null): array
     $stmt  = $pdo->prepare("
         SELECT
             COUNT(*) AS total,
+            SUM(CASE WHEN cr.`status` != 'issued' THEN 1 ELSE 0 END) AS open_total,
             SUM(CASE WHEN cr.`status` = 'pending' THEN 1 ELSE 0 END) AS pending,
             SUM(CASE WHEN cr.`status` = 'under_review' THEN 1 ELSE 0 END) AS under_review,
             SUM(CASE WHEN cr.`status` = 'correction_required' THEN 1 ELSE 0 END) AS correction_required,
@@ -860,6 +864,7 @@ function getCertificateRequestStats(?int $centreId = null): array
     $r = $stmt->fetch() ?: [];
     return [
         'total'               => (int)($r['total'] ?? 0),
+        'open_total'          => (int)($r['open_total'] ?? 0),
         'pending'             => (int)($r['pending'] ?? 0),
         'under_review'        => (int)($r['under_review'] ?? 0),
         'correction_required' => (int)($r['correction_required'] ?? 0),

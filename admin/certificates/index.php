@@ -277,7 +277,7 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Cert ID</th>
+                            <th style="width:68px;">Sr. No.</th>
                             <th>Student</th>
                             <th class="col-priority-2">Student ID</th>
                             <th class="col-priority-2">Course</th>
@@ -287,7 +287,8 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($rows as $row):
+                    <?php foreach ($rows as $idx => $row):
+                        $serialNo = (($page - 1) * $limit) + $idx + 1;
                         $certs    = $row['certs'];
                         $latest   = $certs[count($certs) - 1];
                         $allValid = !empty($certs) && count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid')) === count($certs);
@@ -304,7 +305,7 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                         ]), ENT_QUOTES);
                     ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-emerald-700" title="<?= htmlspecialchars($latest['certificate_id'] ?? '') ?>"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></td>
+                            <td class="font-mono text-xs font-bold text-slate-600" title="<?= htmlspecialchars('Cert ID: ' . ($latest['certificate_id'] ?? '')) ?>"><?= $serialNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= htmlspecialchars(($row['full_name'] ?? '') . (!empty($row['email']) ? ' | ' . $row['email'] : '')) ?>"><?= htmlspecialchars($row['full_name'] ?? '') ?></td>
                             <td class="col-priority-2 font-mono text-xs text-sky-700"><?= htmlspecialchars($row['student_code'] ?? '') ?></td>
                             <td class="col-priority-2">
