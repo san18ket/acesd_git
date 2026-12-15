@@ -348,7 +348,7 @@ $paginationBase = array_filter([
                 <table class="modern-table" id="creqTable">
                     <thead>
                         <tr>
-                            <th class="col-priority-1">Request ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th class="col-priority-1">Student</th>
                             <th class="col-priority-2" data-column-priority="secondary">Institute</th>
                             <th class="col-priority-3 col-optional" data-column-priority="optional">Course</th>
@@ -370,8 +370,8 @@ $paginationBase = array_filter([
                                 </td>
                             </tr>
                         <?php else: ?>
-                            <?php foreach ($rows as $r): ?>
-                                <?= renderCertRequestDesktopRow($r) ?>
+                            <?php foreach ($rows as $idx => $r): ?>
+                                <?= renderCertRequestDesktopRow($r, (($page - 1) * $limit) + $idx + 1) ?>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </tbody>
@@ -742,7 +742,12 @@ $paginationBase = array_filter([
                     const tmp = document.createElement('tbody');
                     tmp.innerHTML = res.row_html.trim();
                     const newTr = tmp.firstElementChild;
-                    if (newTr) tr.replaceWith(newTr);
+                    if (newTr) {
+                        const oldSr = tr.querySelector('.col-sr-no');
+                        const newSr = newTr.querySelector('.col-sr-no');
+                        if (oldSr && newSr) newSr.textContent = oldSr.textContent;
+                        tr.replaceWith(newTr);
+                    }
                 }
             }
             if (res.card_html) {

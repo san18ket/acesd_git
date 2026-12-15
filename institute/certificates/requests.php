@@ -167,7 +167,7 @@ $flashErr = flashGet('inst_creqs_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Request ID</th>
+                            <th style="width:68px;">Sr. No.</th>
                             <th>Student</th>
                             <th class="col-priority-2">Course</th>
                             <th>Payment</th>
@@ -196,7 +196,8 @@ $flashErr = flashGet('inst_creqs_err');
                             }
                             return ['Payment Due', 'danger', 'Make Payment'];
                         };
-                        foreach ($rows as $r):
+                        foreach ($rows as $idx => $r):
+                            $serialNo   = (($page - 1) * $limit) + $idx + 1;
                             $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
                             $feeStr     = (string)$elig['certification_fee'];
                             $paidStr    = (string)$elig['verified_paid_amount'];
@@ -237,33 +238,35 @@ $flashErr = flashGet('inst_creqs_err');
                             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
                         ?>
                         <tr>
-                            <td class="font-mono font-bold text-xs text-[#082038]" title="Submitted: <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?>"><?= e($r['request_no']) ?></td>
+                            <td class="font-mono font-bold text-xs text-[#082038]" style="width:68px;" title="Request ID: <?= e($r['request_no']) ?> | Submitted: <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?>"><?= $serialNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($r['student_name'] . ' (' . $r['student_code'] . ')') ?>"><?= e($r['student_name']) ?></td>
                             <td class="col-priority-2 text-slate-700" title="<?= e($r['course_title'] . ' | Comp: ' . $r['completion_date'] . ($r['grade'] ? ' | Grade: ' . $r['grade'] : '')) ?>"><?= e($r['course_title']) ?></td>
                             <td title="Fee: &#8377;<?= e($feeStr) ?> | Paid: &#8377;<?= e($paidStr) ?> | Outst: &#8377;<?= e($outstStr) ?>"><?= $payPill ?></td>
                             <td><?= $stPill ?></td>
                             <td class="table-col-actions text-right">
-                                <div class="table-actions-row justify-end">
-                                    <button type="button" class="btn-icon-action btn-icon-view js-inst-req-det" data-det="<?= $detPayload ?>" title="View Details" aria-label="View Details"><i class="fas fa-eye"></i></button>
-                                    <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="btn btn-sm btn-success font-semibold whitespace-nowrap">
-                                            <i class="fas fa-download mr-1"></i> Download Certificate
-                                        </a>
-                                    <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                        <button type="button" class="btn btn-sm btn-warning font-semibold whitespace-nowrap" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                            data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">
-                                            Fix &amp; Resubmit
-                                        </button>
-                                    <?php elseif ($st !== 'rejected' && !empty($elig['is_payment_settled'])): ?>
-                                        <span class="badge bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap">Awaiting Certificate</span>
-                                    <?php elseif ($st !== 'rejected' && ($elig['primary_action_key'] ?? '') === 'verify_payment'): ?>
-                                        <span class="badge bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">Awaiting Payment Verification</span>
-                                    <?php elseif ($outstMinor > 0 && $st !== 'rejected' && !instituteIsReadOnly()): ?>
-                                        <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-primary whitespace-nowrap" style="background:#002d54;border-color:#002d54;">
-                                            <i class="fas fa-rupee-sign mr-1"></i> Make Payment
-                                        </a>
-                                    <?php endif; ?>
-                                </div>
+                                <?php ob_start(); ?>
+                                <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success">
+                                        <i class="fas fa-award"></i> <span>View Certificate</span>
+                                    </a>
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view">
+                                        <i class="fas fa-download"></i> <span>Download Certificate</span>
+                                    </a>
+                                    <div class="action-dropdown-divider"></div>
+                                <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
+                                    <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                        data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">
+                                        <i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span>
+                                    </button>
+                                    <div class="action-dropdown-divider"></div>
+                                <?php elseif ($outstMinor > 0 && $st !== 'rejected' && empty($elig['is_payment_settled']) && ($elig['primary_action_key'] ?? '') !== 'verify_payment' && !instituteIsReadOnly()): ?>
+                                    <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay">
+                                        <i class="fas fa-rupee-sign"></i> <span>Make Payment</span>
+                                    </a>
+                                    <div class="action-dropdown-divider"></div>
+                                <?php endif; ?>
+                                <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -327,23 +330,30 @@ $flashErr = flashGet('inst_creqs_err');
                             </div>
                         </div>
                         <div class="mv-card-actions justify-between">
-                            <button type="button" class="btn-icon-action btn-icon-view js-inst-req-det" data-det="<?= $detPayload ?>" title="View Details" aria-label="View Details"><i class="fas fa-eye"></i></button>
+                            <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
+                            <?php ob_start(); ?>
                             <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="mv-card-btn mv-card-btn--success">
-                                    <i class="fas fa-download"></i> Download Certificate
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success">
+                                    <i class="fas fa-award"></i> <span>View Certificate</span>
                                 </a>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view">
+                                    <i class="fas fa-download"></i> <span>Download Certificate</span>
+                                </a>
+                                <div class="action-dropdown-divider"></div>
                             <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                <button type="button" class="mv-card-btn mv-card-btn--primary" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">Fix &amp; Resubmit</button>
-                            <?php elseif ($st !== 'rejected' && !empty($elig['is_payment_settled'])): ?>
-                                <span class="badge bg-sky-50 text-sky-800 border border-sky-200">Awaiting Certificate</span>
-                            <?php elseif ($st !== 'rejected' && ($elig['primary_action_key'] ?? '') === 'verify_payment'): ?>
-                                <span class="badge bg-amber-50 text-amber-800 border border-amber-200">Awaiting Verification</span>
-                            <?php elseif ($outstMinor > 0 && $st !== 'rejected' && !instituteIsReadOnly()): ?>
-                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="mv-card-btn mv-card-btn--primary">Make Payment</a>
-                            <?php else: ?>
-                                <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
+                                <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">
+                                    <i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span>
+                                </button>
+                                <div class="action-dropdown-divider"></div>
+                            <?php elseif ($outstMinor > 0 && $st !== 'rejected' && empty($elig['is_payment_settled']) && ($elig['primary_action_key'] ?? '') !== 'verify_payment' && !instituteIsReadOnly()): ?>
+                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay">
+                                    <i class="fas fa-rupee-sign"></i> <span>Make Payment</span>
+                                </a>
+                                <div class="action-dropdown-divider"></div>
                             <?php endif; ?>
+                            <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>
