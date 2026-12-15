@@ -465,26 +465,27 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         $blockers[] = 'Certification fee must be fully paid and verified (or authorized fee waiver applied) — remaining due: ₹' . minorUnitsToDecimal($outstandingMinor) . '.';
     }
 
-    $canApprove           = empty($blockers);
-    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0 && in_array($st, ['pending', 'under_review', 'correction_required'], true);
-    $canMarkUnderReview   = ($st === 'pending');
+    $canApprove           = false; // Manual two-step approval removed from standard UI flow; issue directly once eligible
+    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0 && in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
+    $canMarkUnderReview   = false;
     $canRequestCorrection = in_array($st, ['pending', 'under_review', 'approved'], true);
     $canReject            = in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
-    $canIssue             = ($st === 'approved') && $noDupCert && $scUncertified && $paySettled && $scCompleted && $scOwnerOk && $centreOk;
+    $canIssue             = in_array($st, ['pending', 'under_review', 'approved'], true)
+                            && $noDupCert && $scUncertified && $paySettled && $scCompleted && $scOwnerOk && $centreOk && $studentOk;
+
+    $submittedFullCover = ($pendingMinor > 0) && (($verifiedMinor + $waivedMinor + $pendingMinor) >= $feeMinor);
 
     if ($st === 'issued') {
         $primaryKey = 'view_certificate';
     } elseif ($st === 'rejected') {
         $primaryKey = 'view_details';
-    } elseif ($st === 'approved') {
-        $primaryKey = $canIssue ? 'issue' : 'view_details';
     } elseif ($st === 'correction_required') {
         $primaryKey = 'awaiting_correction';
-    } elseif ($canApprove) {
-        $primaryKey = 'approve';
-    } elseif ($pendingMinor > 0 || $effPayStatus === 'payment_submitted') {
+    } elseif ($canIssue) {
+        $primaryKey = 'issue';
+    } elseif ($submittedFullCover) {
         $primaryKey = 'verify_payment';
-    } elseif ($verifiedMinor > 0 && $outstandingMinor > 0) {
+    } elseif ($verifiedMinor > 0 || $pendingMinor > 0) {
         $primaryKey = 'payment_pending';
     } else {
         $primaryKey = 'awaiting_payment';
@@ -633,12 +634,12 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
         $params[':ccode'] = '%' . trim((string)$filters['centre_code']) . '%';
     }
     if (!empty($filters['payment_pending'])) {
-        $where[] = "cr.`status` IN ('pending','under_review','correction_required') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
+        $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
     }
     $statusFilter = trim((string)($filters['status'] ?? ''));
-    $readyOnly    = !empty($filters['ready_only']) || $statusFilter === 'ready_for_approval';
+    $readyOnly    = !empty($filters['ready_only']) || in_array($statusFilter, ['ready_to_issue', 'ready_for_approval'], true);
     if ($readyOnly) {
-        $where[] = "cr.`status` IN ('pending','under_review')
+        $where[] = "cr.`status` IN ('pending','under_review','approved')
                     AND sc.`centre_id` = cr.`centre_id`
                     AND sc.`status` = 'completed'
                     AND sc.`completed_at` IS NOT NULL
@@ -653,7 +654,9 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                     AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))";
     } elseif ($statusFilter !== '' && $statusFilter !== 'all') {
         if ($statusFilter === 'payment_pending') {
-            $where[] = "cr.`status` IN ('pending','under_review','correction_required') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
+            $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
+        } elseif ($statusFilter === 'awaiting_certificate') {
+            $where[] = "cr.`status` IN ('pending','under_review','approved') AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))";
         } elseif (in_array($statusFilter, ['returned_or_rejected', 'rejected_or_returned'], true)) {
             $where[] = "cr.`status` IN ('rejected','correction_required')";
         } else {
@@ -719,6 +722,7 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
         LEFT JOIN (
             SELECT ipa.`certificate_request_id`,
                    SUM(ipa.`allocated_amount`) AS pending_alloc,
+                   MIN(ip.`id`) AS first_pending_payment_id,
                    MIN(ip.`payment_no`) AS first_pending_payment_no
             FROM `institute_payment_allocations` ipa
             INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
@@ -763,6 +767,7 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                COALESCE(vp.`verified_paid`, 0) AS verified_paid,
                COALESCE(pp.`pending_alloc`, 0) AS pending_alloc_amount,
                COALESCE(pp.`pending_alloc`, 0) AS submitted_pending,
+               pp.`first_pending_payment_id`,
                pp.`first_pending_payment_no`,
                COALESCE(rp.`rejected_pay_cnt`, 0) AS rejected_payment_count,
                COALESCE(ecert.`valid_cert_count`, 0) AS valid_cert_count
@@ -809,11 +814,11 @@ function getCertificateRequestStats(?int $centreId = null): array
             SUM(CASE WHEN cr.`status` = 'approved' THEN 1 ELSE 0 END) AS approved,
             SUM(CASE WHEN cr.`status` = 'rejected' THEN 1 ELSE 0 END) AS rejected,
             SUM(CASE WHEN cr.`status` = 'issued' THEN 1 ELSE 0 END) AS issued,
-            SUM(CASE WHEN cr.`status` IN ('pending','under_review','correction_required')
+            SUM(CASE WHEN cr.`status` IN ('pending','under_review','correction_required','approved')
                       AND cr.`fee_waived` = 0
                       AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)
                      THEN 1 ELSE 0 END) AS payment_pending,
-            SUM(CASE WHEN cr.`status` IN ('pending','under_review')
+            SUM(CASE WHEN cr.`status` IN ('pending','under_review','approved')
                       AND sc.`centre_id` = cr.`centre_id`
                       AND sc.`status` = 'completed'
                       AND sc.`completed_at` IS NOT NULL
@@ -826,7 +831,7 @@ function getCertificateRequestStats(?int $centreId = null): array
                       AND TRIM(COALESCE(NULLIF(s.`full_name`, ''), s.`name`, '')) != ''
                       AND TRIM(COALESCE(s.`student_id`, '')) != ''
                       AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))
-                     THEN 1 ELSE 0 END) AS ready_for_approval
+                     THEN 1 ELSE 0 END) AS ready_to_issue
         FROM `certificate_requests` cr
         INNER JOIN `centres` ce ON ce.`id` = cr.`centre_id`
         INNER JOIN `students` s ON s.`id` = cr.`student_id`
@@ -862,7 +867,8 @@ function getCertificateRequestStats(?int $centreId = null): array
         'rejected'            => (int)($r['rejected'] ?? 0),
         'issued'              => (int)($r['issued'] ?? 0),
         'payment_pending'     => (int)($r['payment_pending'] ?? 0),
-        'ready_for_approval'  => (int)($r['ready_for_approval'] ?? 0),
+        'ready_to_issue'      => (int)($r['ready_to_issue'] ?? 0),
+        'ready_for_approval'  => (int)($r['ready_to_issue'] ?? 0),
     ];
 }
 
@@ -1146,17 +1152,23 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
             return ['success' => true, 'message' => 'Certificate request approved. Ready for official certificate issuance.'];
         }
 
-        // action === 'issue'
+        // action === 'issue' (Direct Issuance: safely combines internal approval + official certificate issuance)
         $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
         if (empty($elig['can_issue'])) {
             $pdo->rollBack();
             if ($req['status'] === 'issued' || !empty($req['certificate_id'])) {
                 return ['success' => false, 'message' => 'A certificate has already been issued for this request.'];
             }
-            if ($req['status'] !== 'approved') {
-                return ['success' => false, 'message' => 'Request must be Approved before issuing the official certificate.'];
+            if ($req['status'] === 'correction_required') {
+                return ['success' => false, 'message' => 'Correction Required: institute must resolve corrections before issuance.'];
             }
-            return ['success' => false, 'message' => 'Certification payment / eligibility verification failed before issuance.'];
+            if ($req['status'] === 'rejected') {
+                return ['success' => false, 'message' => 'Rejected requests cannot be issued.'];
+            }
+            if (empty($elig['is_payment_settled'])) {
+                return ['success' => false, 'message' => 'Certification fee must be fully paid and verified (or fee waived) before issuing certificate.'];
+            }
+            return ['success' => false, 'message' => 'Student / institute eligibility check failed before issuance.'];
         }
 
         $regNo    = trim((string)($payload['registration_no'] ?? $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
@@ -1186,12 +1198,14 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
         $pdo->prepare("
             UPDATE `certificate_requests`
             SET `status` = 'issued',
+                `payment_status` = :ps,
                 `certificate_id` = :cert_id,
                 `issued_at` = NOW(),
                 `reviewed_by` = COALESCE(`reviewed_by`, :aid),
                 `reviewed_at` = COALESCE(`reviewed_at`, NOW())
             WHERE `id` = :id
         ")->execute([
+            ':ps'      => $elig['effective_payment_status'],
             ':cert_id' => $certDbId > 0 ? $certDbId : null,
             ':aid'     => $adminId > 0 ? $adminId : null,
             ':id'      => $requestId,

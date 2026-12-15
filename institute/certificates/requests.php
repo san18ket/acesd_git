@@ -39,33 +39,21 @@ $rows       = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
 
-// Real DB stats strictly isolated to INSTITUTE_CENTRE_ID
-$crStatsStmt = getPdo()->prepare("
-    SELECT
-        COUNT(*) AS total,
-        SUM(CASE WHEN `status` = 'pending' THEN 1 ELSE 0 END) AS pending_cnt,
-        SUM(CASE WHEN `status` = 'correction_required' THEN 1 ELSE 0 END) AS corr_cnt,
-        SUM(CASE WHEN `status` = 'approved' THEN 1 ELSE 0 END) AS app_cnt,
-        SUM(CASE WHEN `status` = 'issued' THEN 1 ELSE 0 END) AS issued_cnt
-    FROM `certificate_requests`
-    WHERE `centre_id` = :cid
-");
-$crStatsStmt->execute([':cid' => INSTITUTE_CENTRE_ID]);
-$crStats = $crStatsStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'pending_cnt' => 0, 'corr_cnt' => 0, 'app_cnt' => 0, 'issued_cnt' => 0];
+// Authoritative institute-isolated stats
+$crStats = getCertificateRequestStats(INSTITUTE_CENTRE_ID);
 
 $icrKpiCards = [
-    ['kpi_key' => 'all', 'label' => 'All Requests', 'value' => (int)($crStats['total'] ?? 0), 'sub' => 'Submitted by institute', 'icon' => 'fa-solid fa-file-signature', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
-    ['kpi_key' => 'pending', 'label' => 'Pending Review', 'value' => (int)($crStats['pending_cnt'] ?? 0), 'sub' => 'Awaiting ACESD decision', 'icon' => 'fa-solid fa-clock', 'icon_class' => 'icon-amber', 'tone' => 'amber', 'selected' => ($status === 'pending'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'pending'],
-    ['kpi_key' => 'correction', 'label' => 'Correction Required', 'value' => (int)($crStats['corr_cnt'] ?? 0), 'sub' => 'Action required', 'icon' => 'fa-solid fa-triangle-exclamation', 'icon_class' => 'icon-orange', 'tone' => 'amber', 'pulse' => ((int)($crStats['corr_cnt'] ?? 0) > 0), 'selected' => ($status === 'correction_required'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'correction_required'],
-    ['kpi_key' => 'issued', 'label' => 'Issued Certificates', 'value' => (int)($crStats['issued_cnt'] ?? 0), 'sub' => 'Ready to download', 'icon' => 'fa-solid fa-certificate', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($status === 'issued'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'issued'],
+    ['kpi_key' => 'all', 'label' => 'All Requests', 'value' => (int)($crStats['total'] ?? 0), 'icon' => 'fa-solid fa-file-signature', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['kpi_key' => 'payment_pending', 'label' => 'Payment Pending', 'value' => (int)($crStats['payment_pending'] ?? 0), 'icon' => 'fa-solid fa-hourglass-half', 'icon_class' => 'icon-rose', 'tone' => 'rose', 'selected' => ($status === 'payment_pending'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'payment_pending'],
+    ['kpi_key' => 'awaiting_certificate', 'label' => 'Awaiting Certificate', 'value' => (int)($crStats['ready_to_issue'] ?? 0), 'icon' => 'fa-solid fa-clock', 'icon_class' => 'icon-sky', 'tone' => 'sky', 'selected' => ($status === 'awaiting_certificate'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'awaiting_certificate'],
+    ['kpi_key' => 'issued', 'label' => 'Issued Certificates', 'value' => (int)($crStats['issued'] ?? 0), 'icon' => 'fa-solid fa-certificate', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($status === 'issued'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'issued'],
 ];
 
 $icrPills = [
     ['label' => 'All', 'count' => (int)($crStats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
-    ['label' => 'Pending', 'count' => (int)($crStats['pending_cnt'] ?? 0), 'active' => ($status === 'pending'), 'filter_key' => 'status', 'filter_val' => 'pending'],
-    ['label' => 'Correction', 'count' => (int)($crStats['corr_cnt'] ?? 0), 'active' => ($status === 'correction_required'), 'filter_key' => 'status', 'filter_val' => 'correction_required'],
-    ['label' => 'Approved', 'count' => (int)($crStats['app_cnt'] ?? 0), 'active' => ($status === 'approved'), 'filter_key' => 'status', 'filter_val' => 'approved'],
-    ['label' => 'Issued', 'count' => (int)($crStats['issued_cnt'] ?? 0), 'active' => ($status === 'issued'), 'filter_key' => 'status', 'filter_val' => 'issued'],
+    ['label' => 'Pay Pending', 'count' => (int)($crStats['payment_pending'] ?? 0), 'active' => ($status === 'payment_pending'), 'filter_key' => 'status', 'filter_val' => 'payment_pending'],
+    ['label' => 'Awaiting Cert', 'count' => (int)($crStats['ready_to_issue'] ?? 0), 'active' => ($status === 'awaiting_certificate'), 'filter_key' => 'status', 'filter_val' => 'awaiting_certificate'],
+    ['label' => 'Issued', 'count' => (int)($crStats['issued'] ?? 0), 'active' => ($status === 'issued'), 'filter_key' => 'status', 'filter_val' => 'issued'],
 ];
 
 $ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
@@ -145,11 +133,10 @@ $flashErr = flashGet('inst_creqs_err');
 
         <select name="status" class="fbc-select" title="Request Status">
             <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-            <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
-            <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
-            <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
-            <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
+            <option value="payment_pending" <?= $status === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
+            <option value="awaiting_certificate" <?= $status === 'awaiting_certificate' ? 'selected' : '' ?>>Awaiting Certificate</option>
             <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
+            <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
             <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
         </select>
 
@@ -183,20 +170,38 @@ $flashErr = flashGet('inst_creqs_err');
                             <th>Request ID</th>
                             <th>Student</th>
                             <th class="col-priority-2">Course</th>
-                            <th class="col-priority-3">Date</th>
                             <th>Payment</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php
+                        $instSimpleState = static function (array $r, array $elig): array {
+                            $st = (string)$r['status'];
+                            if ($st === 'issued') {
+                                return ['Issued', 'success', 'Issued'];
+                            }
+                            if ($st === 'rejected') {
+                                return ['Rejected', 'danger', 'Rejected'];
+                            }
+                            if ($st === 'correction_required') {
+                                return ['Correction', 'warning', 'Correction Required'];
+                            }
+                            if (!empty($elig['is_payment_settled'])) {
+                                return ['Awaiting Cert', 'info', 'Awaiting Certificate'];
+                            }
+                            if (($elig['primary_action_key'] ?? '') === 'verify_payment') {
+                                return ['Awaiting Verif.', 'warning', 'Awaiting Payment Verification'];
+                            }
+                            return ['Payment Due', 'danger', 'Make Payment'];
+                        };
+                        foreach ($rows as $r):
                             $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
                             $feeStr     = (string)$elig['certification_fee'];
                             $paidStr    = (string)$elig['verified_paid_amount'];
                             $waivedStr  = (string)$elig['waived_amount'];
                             $outstStr   = (string)$elig['outstanding_amount'];
-                            $waived     = (bool)$elig['is_waived'];
                             $outstMinor = (int)$elig['outstanding_minor'];
                             $st         = (string)$r['status'];
                             $effPay     = (string)$elig['effective_payment_status'];
@@ -208,15 +213,9 @@ $flashErr = flashGet('inst_creqs_err');
                                 'rejected_payment'  => renderListingStatusPill('Rejected', 'danger'),
                                 default             => renderListingStatusPill('Unpaid', 'danger'),
                             };
-                            $stPill     = match ($st) {
-                                'pending'             => renderListingStatusPill('Pending', 'warning'),
-                                'under_review'        => renderListingStatusPill('Under Review', 'info'),
-                                'correction_required' => renderListingStatusPill('Correction', 'warning'),
-                                'approved'            => renderListingStatusPill('Approved', 'info'),
-                                'issued'              => renderListingStatusPill('Issued', 'success'),
-                                'rejected'            => renderListingStatusPill('Rejected', 'danger'),
-                                default               => renderListingStatusPill(ucwords(str_replace('_', ' ', $st)), 'muted'),
-                            };
+                            [$simpleBadgeText, $simpleBadgeTone, $simpleStatusLabel] = $instSimpleState($r, $elig);
+                            $stPill     = renderListingStatusPill($simpleBadgeText, $simpleBadgeTone);
+                            $certDlUrl  = ($st === 'issued' && !empty($r['certificate_id'])) ? instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1') : '';
                             $detPayload = htmlspecialchars((string)json_encode([
                                 'request_no'      => $r['request_no'],
                                 'student_name'    => $r['student_name'],
@@ -228,37 +227,43 @@ $flashErr = flashGet('inst_creqs_err');
                                 'paid'            => $paidStr,
                                 'waived'          => $waivedStr,
                                 'outstanding'     => $outstStr,
-                                'status'          => ucwords(str_replace('_', ' ', $st)),
+                                'status'          => $simpleStatusLabel,
                                 'pay_status'      => ucwords(str_replace('_', ' ', $effPay)),
                                 'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
                                 'correction_notes'=> (string)($r['correction_notes'] ?? ''),
                                 'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
+                                'cert_dl_url'     => $certDlUrl,
                                 'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
                             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
                         ?>
                         <tr>
-                            <td class="font-mono font-bold text-xs text-[#082038]"><?= e($r['request_no']) ?></td>
+                            <td class="font-mono font-bold text-xs text-[#082038]" title="Submitted: <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?>"><?= e($r['request_no']) ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($r['student_name'] . ' (' . $r['student_code'] . ')') ?>"><?= e($r['student_name']) ?></td>
                             <td class="col-priority-2 text-slate-700" title="<?= e($r['course_title'] . ' | Comp: ' . $r['completion_date'] . ($r['grade'] ? ' | Grade: ' . $r['grade'] : '')) ?>"><?= e($r['course_title']) ?></td>
-                            <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
                             <td title="Fee: &#8377;<?= e($feeStr) ?> | Paid: &#8377;<?= e($paidStr) ?> | Outst: &#8377;<?= e($outstStr) ?>"><?= $payPill ?></td>
                             <td><?= $stPill ?></td>
                             <td class="table-col-actions text-right">
-                                <?php ob_start(); ?>
-                                <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
-                                <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                    <div class="action-dropdown-divider"></div>
-                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
-                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>
-                                <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                    <div class="action-dropdown-divider"></div>
-                                    <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                        data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>"><i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span></button>
-                                <?php elseif ($outstMinor > 0 && in_array($st, ['pending', 'under_review'], true) && !instituteIsReadOnly()): ?>
-                                    <div class="action-dropdown-divider"></div>
-                                    <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay"><i class="fas fa-rupee-sign"></i> <span>Pay Certification Fee</span></a>
-                                <?php endif; ?>
-                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
+                                <div class="table-actions-row justify-end">
+                                    <button type="button" class="btn-icon-action btn-icon-view js-inst-req-det" data-det="<?= $detPayload ?>" title="View Details" aria-label="View Details"><i class="fas fa-eye"></i></button>
+                                    <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
+                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="btn btn-sm btn-success font-semibold whitespace-nowrap">
+                                            <i class="fas fa-download mr-1"></i> Download Certificate
+                                        </a>
+                                    <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
+                                        <button type="button" class="btn btn-sm btn-warning font-semibold whitespace-nowrap" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                            data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">
+                                            Fix &amp; Resubmit
+                                        </button>
+                                    <?php elseif ($st !== 'rejected' && !empty($elig['is_payment_settled'])): ?>
+                                        <span class="badge bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap">Awaiting Certificate</span>
+                                    <?php elseif ($st !== 'rejected' && ($elig['primary_action_key'] ?? '') === 'verify_payment'): ?>
+                                        <span class="badge bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">Awaiting Payment Verification</span>
+                                    <?php elseif ($outstMinor > 0 && $st !== 'rejected' && !instituteIsReadOnly()): ?>
+                                        <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-primary whitespace-nowrap" style="background:#002d54;border-color:#002d54;">
+                                            <i class="fas fa-rupee-sign mr-1"></i> Make Payment
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -269,36 +274,38 @@ $flashErr = flashGet('inst_creqs_err');
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
                 <?php
-                $buildInstReqDetAttr = static function (array $r, array $elig): string {
-                    return htmlspecialchars((string)json_encode([
+                foreach ($rows as $r):
+                    $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
+                    $feeStr     = (string)$elig['certification_fee'];
+                    $paidStr    = (string)$elig['verified_paid_amount'];
+                    $waivedStr  = (string)$elig['waived_amount'];
+                    $outstStr   = (string)$elig['outstanding_amount'];
+                    $outstMinor = (int)$elig['outstanding_minor'];
+                    $st         = (string)$r['status'];
+                    $effPay     = (string)$elig['effective_payment_status'];
+                    $payMeta    = getCertificatePaymentStatusMeta($effPay);
+                    [$simpleBadgeText, $simpleBadgeTone, $simpleStatusLabel] = $instSimpleState($r, $elig);
+                    $stPill     = renderListingStatusPill($simpleBadgeText, $simpleBadgeTone);
+                    $certDlUrl  = ($st === 'issued' && !empty($r['certificate_id'])) ? instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1') : '';
+                    $detPayload = htmlspecialchars((string)json_encode([
                         'request_no'      => $r['request_no'],
                         'student_name'    => $r['student_name'],
                         'student_code'    => $r['student_code'],
                         'course_title'    => $r['course_title'],
                         'completion_date' => $r['completion_date'],
                         'grade'           => $r['grade'] ?: '—',
-                        'fee'             => (string)$elig['certification_fee'],
-                        'paid'            => (string)$elig['verified_paid_amount'],
-                        'waived'          => (string)$elig['waived_amount'],
-                        'outstanding'     => (string)$elig['outstanding_amount'],
-                        'status'          => ucwords(str_replace('_', ' ', (string)$r['status'])),
-                        'pay_status'      => ucwords(str_replace('_', ' ', (string)$elig['effective_payment_status'])),
+                        'fee'             => $feeStr,
+                        'paid'            => $paidStr,
+                        'waived'          => $waivedStr,
+                        'outstanding'     => $outstStr,
+                        'status'          => $simpleStatusLabel,
+                        'pay_status'      => ucwords(str_replace('_', ' ', $effPay)),
                         'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
                         'correction_notes'=> (string)($r['correction_notes'] ?? ''),
                         'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
+                        'cert_dl_url'     => $certDlUrl,
                         'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
                     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
-                };
-                foreach ($rows as $r):
-                    $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
-                    $feeStr     = (string)$elig['certification_fee'];
-                    $paidStr    = (string)$elig['verified_paid_amount'];
-                    $outstStr   = (string)$elig['outstanding_amount'];
-                    $outstMinor = (int)$elig['outstanding_minor'];
-                    $st         = (string)$r['status'];
-                    $stMeta     = getCertificateRequestStatusMeta($st);
-                    $payMeta    = getCertificatePaymentStatusMeta((string)$elig['effective_payment_status']);
-                    $detPayload = $buildInstReqDetAttr($r, $elig);
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
@@ -307,7 +314,7 @@ $flashErr = flashGet('inst_creqs_err');
                                 <div class="mv-card-title truncate"><?= e($r['student_name']) ?></div>
                                 <div class="mv-card-sub truncate"><?= e($r['request_no']) ?> &bull; <?= e($r['course_title']) ?></div>
                             </div>
-                            <span class="badge <?= e($stMeta['badge']) ?> shrink-0"><?= e($stMeta['label']) ?></span>
+                            <?= $stPill ?>
                         </div>
                         <div class="mv-card-meta-grid">
                             <div class="mv-meta-item">
@@ -320,22 +327,23 @@ $flashErr = flashGet('inst_creqs_err');
                             </div>
                         </div>
                         <div class="mv-card-actions justify-between">
-                            <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
-                            <?php ob_start(); ?>
-                            <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
+                            <button type="button" class="btn-icon-action btn-icon-view js-inst-req-det" data-det="<?= $detPayload ?>" title="View Details" aria-label="View Details"><i class="fas fa-eye"></i></button>
                             <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                <div class="action-dropdown-divider"></div>
-                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
-                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="mv-card-btn mv-card-btn--success">
+                                    <i class="fas fa-download"></i> Download Certificate
+                                </a>
                             <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                <div class="action-dropdown-divider"></div>
-                                <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>"><i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span></button>
-                            <?php elseif ($outstMinor > 0 && in_array($st, ['pending', 'under_review'], true) && !instituteIsReadOnly()): ?>
-                                <div class="action-dropdown-divider"></div>
-                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay"><i class="fas fa-rupee-sign"></i> <span>Pay Fee</span></a>
+                                <button type="button" class="mv-card-btn mv-card-btn--primary" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">Fix &amp; Resubmit</button>
+                            <?php elseif ($st !== 'rejected' && !empty($elig['is_payment_settled'])): ?>
+                                <span class="badge bg-sky-50 text-sky-800 border border-sky-200">Awaiting Certificate</span>
+                            <?php elseif ($st !== 'rejected' && ($elig['primary_action_key'] ?? '') === 'verify_payment'): ?>
+                                <span class="badge bg-amber-50 text-amber-800 border border-amber-200">Awaiting Verification</span>
+                            <?php elseif ($outstMinor > 0 && $st !== 'rejected' && !instituteIsReadOnly()): ?>
+                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="mv-card-btn mv-card-btn--primary">Make Payment</a>
+                            <?php else: ?>
+                                <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
                             <?php endif; ?>
-                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>
@@ -408,6 +416,7 @@ $flashErr = flashGet('inst_creqs_err');
                     ${d.waiver_reason ? `<div class="vd-kv"><span class="vd-k">Waiver Reason</span><span class="vd-v text-purple-700">${esc(d.waiver_reason)}</span></div>` : ''}
                     ${d.correction_notes ? `<div class="vd-kv"><span class="vd-k">Correction Note</span><span class="vd-v text-orange-700">${esc(d.correction_notes)}</span></div>` : ''}
                     ${d.rejection_reason ? `<div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700">${esc(d.rejection_reason)}</span></div>` : ''}
+                    ${d.cert_dl_url ? `<div class="mt-2 pt-2 border-t border-slate-100"><a href="${esc(d.cert_dl_url)}" target="_blank" class="btn btn-sm btn-success w-full"><i class="fas fa-download mr-1"></i> Download Certificate</a></div>` : ''}
                 </div>
             </div>`;
         const m = document.getElementById('instReqDetModal');

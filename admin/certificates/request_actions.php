@@ -25,13 +25,14 @@ if ($method === 'GET') {
     $activities  = getCertificateRequestActivityHistory($reqId, (string)$row['request_no']);
 
     echo json_encode([
-        'success'     => true,
-        'request'     => $row,
-        'eligibility' => $elig,
-        'status_meta' => $stMeta,
-        'pay_meta'    => $payMeta,
-        'payments'    => $payments,
-        'activities'  => $activities,
+        'success'             => true,
+        'request'             => $row,
+        'eligibility'         => $elig,
+        'status_meta'         => $stMeta,
+        'pay_meta'            => $payMeta,
+        'payments'            => $payments,
+        'activities'          => $activities,
+        'can_manage_payments' => userCanAccess('institute_payments_manage'),
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -51,7 +52,51 @@ if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
 $reqId  = (int)($_POST['request_id'] ?? 0);
 $action = trim((string)($_POST['action'] ?? ''));
 
-$res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
+if ($action === 'verify_payment') {
+    if (!userCanAccess('institute_payments_manage')) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'You do not have permission to verify institute payments.']);
+        exit;
+    }
+    $payId   = (int)($_POST['payment_id'] ?? 0);
+    $remarks = trim((string)($_POST['remarks'] ?? ''));
+    $pdo     = getPdo();
+    if ($payId > 0) {
+        $chk = $pdo->prepare("
+            SELECT ip.`id`
+            FROM `institute_payments` ip
+            INNER JOIN `institute_payment_allocations` ipa ON ipa.`payment_id` = ip.`id`
+            WHERE ip.`id` = :pid AND ipa.`certificate_request_id` = :rid AND ip.`status` = 'pending_verification'
+            LIMIT 1
+        ");
+        $chk->execute([':pid' => $payId, ':rid' => $reqId]);
+        if (!$chk->fetchColumn()) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Selected pending payment submission was not found for this request.']);
+            exit;
+        }
+    } else {
+        $find = $pdo->prepare("
+            SELECT ip.`id`
+            FROM `institute_payments` ip
+            INNER JOIN `institute_payment_allocations` ipa ON ipa.`payment_id` = ip.`id`
+            WHERE ipa.`certificate_request_id` = :rid AND ip.`status` = 'pending_verification'
+            ORDER BY ip.`id` ASC
+            LIMIT 1
+        ");
+        $find->execute([':rid' => $reqId]);
+        $payId = (int)$find->fetchColumn();
+        if ($payId <= 0) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'No payment pending verification found for this request.']);
+            exit;
+        }
+    }
+    $res = verifyInstitutePayment($payId, $adminId, $remarks);
+} else {
+    $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
+}
+
 if (empty($res['success'])) {
     http_response_code(422);
     echo json_encode([
@@ -77,12 +122,7 @@ if ($freshRow) {
     $rowHtml  = renderCertRequestDesktopRow($freshRow);
     $cardHtml = renderCertRequestMobileCard($freshRow);
 }
-$stats      = getCertificateRequestStats(null);
-$redirectUrl = '';
-if ($action === 'approve' && !empty($res['success'])) {
-    flashSet('cert_req_ok', (string)($res['message'] ?? 'Certificate request approved and moved to Approved Requests.'));
-    $redirectUrl = 'requests.php?status=approved';
-}
+$stats = getCertificateRequestStats(null);
 
 echo json_encode([
     'success'      => true,
@@ -93,5 +133,5 @@ echo json_encode([
     'row_html'     => $rowHtml,
     'card_html'    => $cardHtml,
     'stats'        => $stats,
-    'redirect_url' => $redirectUrl,
+    'redirect_url' => '',
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

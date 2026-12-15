@@ -108,11 +108,8 @@ $__logoSrc  = $__logoUrl;
                 <div class="nav-submenu-inner">
                     <a href="<?= e(adminUrl('certificates/requests.php')) ?>" class="nav-sub-item" id="navCertRequests"><span class="sub-icon sub-icon-1"><i class="fas fa-inbox"></i></span><span class="sub-label">Certificate Requests</span></a>
                     <a href="<?= e(adminUrl('certificates/requests.php?filter=payment_pending')) ?>" class="nav-sub-item" id="navCertPaymentPending"><span class="sub-icon sub-icon-2"><i class="fas fa-hourglass-half"></i></span><span class="sub-label">Payment Pending</span></a>
-                    <a href="<?= e(adminUrl('certificates/requests.php?status=under_review')) ?>" class="nav-sub-item" id="navCertUnderReview"><span class="sub-icon sub-icon-3"><i class="fas fa-search"></i></span><span class="sub-label">Under Review</span></a>
-                    <a href="<?= e(adminUrl('certificates/requests.php?status=approved')) ?>" class="nav-sub-item" id="navCertApproved"><span class="sub-icon sub-icon-4"><i class="fas fa-check-double"></i></span><span class="sub-label">Approved Requests</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php?status=ready_to_issue')) ?>" class="nav-sub-item" id="navCertReadyToIssue"><span class="sub-icon sub-icon-3"><i class="fas fa-award"></i></span><span class="sub-label">Ready to Issue</span></a>
                     <a href="<?= e(adminUrl('certificates/index.php')) ?>" class="nav-sub-item" id="navCertIssued"><span class="sub-icon sub-icon-1"><i class="fas fa-certificate"></i></span><span class="sub-label">Issued Certificates</span></a>
-                    <a href="<?= e(adminUrl('certificates/requests.php?status=rejected')) ?>" class="nav-sub-item" id="navCertRejected"><span class="sub-icon sub-icon-2"><i class="fas fa-times-circle"></i></span><span class="sub-label">Rejected Requests</span></a>
-                    <a href="<?= e(adminUrl('certificates/requests.php?status=correction_required')) ?>" class="nav-sub-item" id="navCertCorrection"><span class="sub-icon sub-icon-3"><i class="fas fa-edit"></i></span><span class="sub-label">Correction Required</span></a>
                     <a href="<?= e(adminUrl('certificates/fees.php')) ?>" class="nav-sub-item" id="navCertFees"><span class="sub-icon sub-icon-4"><i class="fas fa-rupee-sign"></i></span><span class="sub-label">Certification Fees</span></a>
                 </div>
             </div>

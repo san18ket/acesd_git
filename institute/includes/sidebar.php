@@ -91,9 +91,7 @@ $__instTitle = (string)($__instCentre['centre_name'] ?? 'Institute Portal');
                 <div class="nav-submenu-inner">
                     <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="nav-sub-item" id="instNavCertReq"><span class="sub-icon sub-icon-1"><i class="fas fa-paper-plane"></i></span><span class="sub-label">Request Certificate</span></a>
                     <a href="<?= e(instituteUrl('certificates/requests.php')) ?>" class="nav-sub-item" id="instNavCertReqs"><span class="sub-icon sub-icon-2"><i class="fas fa-list-alt"></i></span><span class="sub-label">Certificate Requests</span></a>
-                    <a href="<?= e(instituteUrl('certificates/requests.php?status=approved')) ?>" class="nav-sub-item" id="instNavCertAppr"><span class="sub-icon sub-icon-3"><i class="fas fa-check-double"></i></span><span class="sub-label">Approved Requests</span></a>
                     <a href="<?= e(instituteUrl('certificates/requests.php?status=issued')) ?>" class="nav-sub-item" id="instNavCertIss"><span class="sub-icon sub-icon-4"><i class="fas fa-award"></i></span><span class="sub-label">Issued Certificates</span></a>
-                    <a href="<?= e(instituteUrl('certificates/requests.php?status=rejected_or_returned')) ?>" class="nav-sub-item" id="instNavCertRej"><span class="sub-icon sub-icon-1"><i class="fas fa-undo"></i></span><span class="sub-label">Rejected / Returned</span></a>
                 </div>
             </div>
 

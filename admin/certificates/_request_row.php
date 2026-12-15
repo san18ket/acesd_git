@@ -43,48 +43,54 @@ if (!function_exists('buildCertRequestPayloadAttr')) {
             'created_at'               => (string)($r['created_at'] ?? ''),
             'official_certificate_id'  => (string)($r['official_certificate_id'] ?? ''),
             'certificate_id'           => (int)($r['certificate_id'] ?? 0),
+            'first_pending_payment_id' => (int)($r['first_pending_payment_id'] ?? 0),
+            'first_pending_payment_no' => (string)($r['first_pending_payment_no'] ?? ''),
         ];
         return (string)json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }
 
-if (!function_exists('renderCertRequestPrimaryMenuItemsHtml')) {
-    function renderCertRequestPrimaryMenuItemsHtml(array $r, array $elig, string $payloadJson): string
+if (!function_exists('renderCertRequestPrimaryBtnHtml')) {
+    function renderCertRequestPrimaryBtnHtml(array $r, array $elig, string $payloadJson, bool $isMobile = false): string
     {
         $reqId       = (int)$r['id'];
         $pk          = (string)$elig['primary_action_key'];
         $escapedJson = e($payloadJson);
-        $paySearch   = !empty($r['first_pending_payment_no']) ? (string)$r['first_pending_payment_no'] : (string)$r['request_no'];
-        $verifyUrl   = '../institute-payments/index.php?' . http_build_query(['status' => 'pending', 'search' => $paySearch]);
-        $payListUrl  = '../institute-payments/index.php?' . http_build_query(['status' => 'all', 'search' => (string)$r['request_no']]);
+        $canPayMgr   = function_exists('userCanAccess') ? userCanAccess('institute_payments_manage') : false;
 
         switch ($pk) {
-            case 'approve':
-                return '<button type="button" class="action-dropdown-item success js-open-approve" data-req="' . $escapedJson . '">'
-                     . '<i class="fas fa-check-circle"></i> <span>Approve Request</span></button>';
+            case 'issue':
+                $cls = $isMobile ? 'mv-card-btn mv-card-btn--success flex-1 justify-center js-open-issue' : 'btn btn-sm btn-success font-semibold js-open-issue whitespace-nowrap';
+                return '<button type="button" class="' . $cls . '" data-req="' . $escapedJson . '">'
+                     . '<i class="fas fa-award mr-1"></i> Issue Certificate</button>';
 
             case 'verify_payment':
-                return '<a href="' . e($verifyUrl) . '" class="action-dropdown-item view">'
-                     . '<i class="fas fa-receipt"></i> <span>Verify Payment</span></a>';
+                if ($canPayMgr) {
+                    $cls = $isMobile ? 'mv-card-btn mv-card-btn--primary flex-1 justify-center js-open-verify-pay' : 'btn btn-sm btn-info text-white font-semibold js-open-verify-pay whitespace-nowrap';
+                    return '<button type="button" class="' . $cls . '" data-req-id="' . $reqId . '" data-req="' . $escapedJson . '">'
+                         . '<i class="fas fa-receipt mr-1"></i> Verify Payment</button>';
+                }
+                $cls = $isMobile ? 'mv-card-btn js-open-details' : 'btn btn-sm btn-outline-secondary whitespace-nowrap js-open-details';
+                return '<button type="button" class="' . $cls . '" data-req-id="' . $reqId . '" data-tab="payments">'
+                     . '<i class="fas fa-clock mr-1"></i> Payment Submitted</button>';
 
             case 'payment_pending':
-                return '<a href="' . e($payListUrl) . '" class="action-dropdown-item warning" '
+                $cls = $isMobile ? 'mv-card-btn js-open-details' : 'btn btn-sm btn-outline-warning font-semibold whitespace-nowrap js-open-details';
+                return '<button type="button" class="' . $cls . '" data-req-id="' . $reqId . '" data-tab="payments" '
                      . 'title="Verified: &#8377;' . e($elig['verified_paid_amount']) . ' | Remaining: &#8377;' . e($elig['outstanding_amount']) . '">'
-                     . '<i class="fas fa-hourglass-half"></i> <span>Pay Pending (&#8377;' . e($elig['outstanding_amount']) . ')</span></a>';
+                     . '<i class="fas fa-hourglass-half mr-1"></i> Payment Pending</button>';
 
             case 'awaiting_payment':
-                return '<button type="button" class="action-dropdown-item warning js-open-details" data-req-id="' . $reqId . '" data-tab="payments" '
-                     . 'title="No verified payment received yet — click to view payment breakdown">'
-                     . '<i class="fas fa-clock"></i> <span>Awaiting Payment</span></button>';
+                $cls = $isMobile ? 'mv-card-btn js-open-details' : 'btn btn-sm btn-outline-secondary whitespace-nowrap js-open-details';
+                return '<button type="button" class="' . $cls . '" data-req-id="' . $reqId . '" data-tab="payments" '
+                     . 'title="Unpaid — click to inspect payment details">'
+                     . '<i class="fas fa-clock mr-1"></i> Awaiting Payment</button>';
 
             case 'awaiting_correction':
-                return '<button type="button" class="action-dropdown-item warning js-open-details" data-req-id="' . $reqId . '" data-tab="overview" '
-                     . 'title="Waiting for institute to submit required corrections">'
-                     . '<i class="fas fa-exclamation-triangle"></i> <span>Awaiting Correction</span></button>';
-
-            case 'issue':
-                return '<button type="button" class="action-dropdown-item success js-open-issue" data-req="' . $escapedJson . '">'
-                     . '<i class="fas fa-award"></i> <span>Issue Certificate</span></button>';
+                $cls = $isMobile ? 'mv-card-btn js-open-details' : 'btn btn-sm btn-outline-warning whitespace-nowrap js-open-details';
+                return '<button type="button" class="' . $cls . '" data-req-id="' . $reqId . '" data-tab="overview" '
+                     . 'title="Waiting for institute correction">'
+                     . '<i class="fas fa-exclamation-triangle mr-1"></i> Correction Req.</button>';
 
             case 'view_certificate':
                 $certCode = (string)($r['official_certificate_id'] ?? '');
@@ -93,54 +99,14 @@ if (!function_exists('renderCertRequestPrimaryMenuItemsHtml')) {
                     ? 'view.php?certificate_id=' . urlencode($certCode)
                     : 'view.php?id=' . $certDbId;
                 $dlHref   = $viewHref . '&download=1';
-                return '<a href="' . e($viewHref) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
-                     . '<a href="' . e($dlHref) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>';
+                $vCls     = $isMobile ? 'mv-card-btn mv-card-btn--success' : 'btn btn-sm btn-outline-success font-semibold whitespace-nowrap';
+                $dCls     = $isMobile ? 'mv-card-btn' : 'btn btn-sm btn-outline-secondary whitespace-nowrap';
+                return '<a href="' . e($viewHref) . '" target="_blank" class="' . $vCls . '"><i class="fas fa-certificate mr-1"></i> View Certificate</a>'
+                     . '<a href="' . e($dlHref) . '" target="_blank" class="' . $dCls . '" title="Download / Print Certificate PDF"><i class="fas fa-download mr-1"></i> Download</a>';
 
             default:
                 return '';
         }
-    }
-}
-
-if (!function_exists('renderCertRequestMenuBoxHtml')) {
-    function renderCertRequestMenuBoxHtml(array $r, array $elig, string $payloadJson): string
-    {
-        $reqId       = (int)$r['id'];
-        $escapedJson = e($payloadJson);
-        $primaryHtml = renderCertRequestPrimaryMenuItemsHtml($r, $elig, $payloadJson);
-
-        $items = [];
-        if ($primaryHtml !== '') {
-            $items[] = $primaryHtml;
-            $items[] = '<div class="action-dropdown-divider"></div>';
-        }
-        $items[] = '<button type="button" class="action-dropdown-item view js-open-details" data-req-id="' . $reqId . '" data-tab="overview"><i class="fas fa-eye"></i> <span>View Details</span></button>';
-        $items[] = '<button type="button" class="action-dropdown-item js-open-details" data-req-id="' . $reqId . '" data-tab="payments"><i class="fas fa-rupee-sign"></i> <span>Payment Details</span></button>';
-        $items[] = '<button type="button" class="action-dropdown-item js-open-details" data-req-id="' . $reqId . '" data-tab="activity"><i class="fas fa-history"></i> <span>Activity History</span></button>';
-
-        $hasStateActions = !empty($elig['can_mark_under_review']) || !empty($elig['can_request_correction']) || !empty($elig['can_waive_fee']) || !empty($elig['can_reject']);
-        if ($hasStateActions) {
-            $items[] = '<div class="action-dropdown-divider"></div>';
-        }
-        if (!empty($elig['can_mark_under_review'])) {
-            $items[] = '<button type="button" class="action-dropdown-item view js-quick-action" data-req-id="' . $reqId . '" data-action="under_review"><i class="fas fa-search"></i> <span>Mark Under Review</span></button>';
-        }
-        if (!empty($elig['can_request_correction'])) {
-            $items[] = '<button type="button" class="action-dropdown-item warning js-open-correction" data-req="' . $escapedJson . '"><i class="fas fa-edit"></i> <span>Request Correction</span></button>';
-        }
-        if (!empty($elig['can_waive_fee'])) {
-            $items[] = '<button type="button" class="action-dropdown-item js-open-waive" data-req="' . $escapedJson . '" style="color:#7e22ce;"><i class="fas fa-hand-holding-heart" style="color:#9333ea;"></i> <span>Authorize Fee Waiver</span></button>';
-        }
-        if (!empty($elig['can_reject'])) {
-            $items[] = '<button type="button" class="action-dropdown-item danger js-open-reject" data-req="' . $escapedJson . '"><i class="fas fa-times-circle"></i> <span>Reject Request</span></button>';
-        }
-
-        return '<div class="action-dropdown-wrap">'
-             . '<button type="button" class="action-toggle-btn" onclick="toggleActions(this, event)" title="Actions" aria-label="Actions" aria-expanded="false">'
-             . '<i class="fas fa-ellipsis-v"></i> <span>Actions</span>'
-             . '</button>'
-             . '<div class="action-dropdown-menu">' . implode('', $items) . '</div>'
-             . '</div>';
     }
 }
 
@@ -159,17 +125,21 @@ if (!function_exists('getShortCertPayBadge')) {
 }
 
 if (!function_exists('getShortCertStatusBadge')) {
-    function getShortCertStatusBadge(string $status): string
+    function getShortCertStatusBadge(string $status, bool $canIssue = false): string
     {
-        return match ($status) {
-            'pending'             => renderListingStatusPill('Pending', 'warning'),
-            'under_review'        => renderListingStatusPill('Under Review', 'info'),
-            'correction_required' => renderListingStatusPill('Correction', 'warning'),
-            'approved'            => renderListingStatusPill('Approved', 'info'),
-            'issued'              => renderListingStatusPill('Issued', 'success'),
-            'rejected'            => renderListingStatusPill('Rejected', 'danger'),
-            default               => renderListingStatusPill(ucwords(str_replace('_', ' ', $status)), 'muted'),
-        };
+        if ($status === 'issued') {
+            return renderListingStatusPill('Issued', 'success');
+        }
+        if ($status === 'rejected') {
+            return renderListingStatusPill('Rejected', 'danger');
+        }
+        if ($status === 'correction_required') {
+            return renderListingStatusPill('Correction', 'warning');
+        }
+        if ($canIssue || $status === 'approved') {
+            return renderListingStatusPill('Ready to Issue', 'info');
+        }
+        return renderListingStatusPill('Pending', 'warning');
     }
 }
 
@@ -179,9 +149,9 @@ if (!function_exists('renderCertRequestDesktopRow')) {
         $reqId       = (int)$r['id'];
         $elig        = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
         $payloadJson = buildCertRequestPayloadAttr($r, $elig);
-        $menuBoxHtml = renderCertRequestMenuBoxHtml($r, $elig, $payloadJson);
+        $actionBtn   = renderCertRequestPrimaryBtnHtml($r, $elig, $payloadJson, false);
         $courseTitle = (string)($r['course_title'] ?? $r['course_name'] ?? '');
-        $reqTitleTip = trim($r['request_no'] . (!empty($r['official_certificate_id']) ? ' | Cert: ' . $r['official_certificate_id'] : ''));
+        $reqTitleTip = trim($r['request_no'] . ' | Submitted: ' . date('d M Y', strtotime((string)$r['created_at'])) . (!empty($r['official_certificate_id']) ? ' | Cert: ' . $r['official_certificate_id'] : ''));
         $stuTip      = trim(($r['student_name'] ?? '') . (!empty($r['student_code']) ? ' (' . $r['student_code'] . ')' : ''));
         $instTip     = trim(($r['centre_name'] ?? '') . (!empty($r['centre_code']) ? ' (' . $r['centre_code'] . ')' : ''));
         $courseTip   = trim($courseTitle . (!empty($r['completion_date']) ? ' | Comp: ' . $r['completion_date'] : '') . (!empty($r['grade']) ? ' | Grade: ' . $r['grade'] : ''));
@@ -195,11 +165,15 @@ if (!function_exists('renderCertRequestDesktopRow')) {
                 <a href="../centres/details.php?id=<?= (int)$r['centre_id'] ?>" class="text-[#082038] no-underline hover:text-sky-700"><?= e($r['centre_name']) ?></a>
             </td>
             <td class="col-priority-3 col-optional" data-column-priority="optional" title="<?= e($courseTip) ?>"><?= e($courseTitle) ?></td>
-            <td class="col-priority-2 text-xs text-slate-600" data-column-priority="secondary"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
             <td class="col-priority-1" title="Fee: &#8377;<?= e($elig['certification_fee']) ?> | Verified: &#8377;<?= e($elig['verified_paid_amount']) ?> | Outstanding: &#8377;<?= e($elig['outstanding_amount']) ?>"><?= getShortCertPayBadge((string)$elig['effective_payment_status']) ?></td>
-            <td class="col-priority-1"><?= getShortCertStatusBadge((string)$r['status']) ?></td>
+            <td class="col-priority-1"><?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue'])) ?></td>
             <td class="col-priority-1 table-col-actions text-end">
-                <?= $menuBoxHtml ?>
+                <div class="table-actions-row justify-end">
+                    <button type="button" class="btn-icon-action btn-icon-view js-open-details" data-req-id="<?= $reqId ?>" data-tab="overview" title="View Details" aria-label="View Details">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <?= $actionBtn ?>
+                </div>
             </td>
         </tr>
         <?php
@@ -213,7 +187,7 @@ if (!function_exists('renderCertRequestMobileCard')) {
         $reqId       = (int)$r['id'];
         $elig        = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
         $payloadJson = buildCertRequestPayloadAttr($r, $elig);
-        $menuBoxHtml = renderCertRequestMenuBoxHtml($r, $elig, $payloadJson);
+        $actionBtn   = renderCertRequestPrimaryBtnHtml($r, $elig, $payloadJson, true);
         $courseTitle = (string)($r['course_title'] ?? $r['course_name'] ?? '');
 
         ob_start();
@@ -226,7 +200,7 @@ if (!function_exists('renderCertRequestMobileCard')) {
                         <div class="mv-card-sub truncate font-mono"><?= e($r['request_no']) ?> &bull; <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
                     </div>
                     <div class="flex flex-col items-end gap-1 shrink-0">
-                        <?= getShortCertStatusBadge((string)$r['status']) ?>
+                        <?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue'])) ?>
                         <?= getShortCertPayBadge((string)$elig['effective_payment_status']) ?>
                     </div>
                 </div>
@@ -241,8 +215,11 @@ if (!function_exists('renderCertRequestMobileCard')) {
                     </div>
                 </div>
             </div>
-            <div class="mv-card-actions justify-end">
-                <?= $menuBoxHtml ?>
+            <div class="mv-card-actions justify-between">
+                <button type="button" class="btn-icon-action btn-icon-view js-open-details" data-req-id="<?= $reqId ?>" data-tab="overview" title="View Details" aria-label="View Details">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <?= $actionBtn ?>
             </div>
         </div>
         <?php

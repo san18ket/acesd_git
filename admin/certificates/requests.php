@@ -42,8 +42,8 @@ $search        = trim((string)($_GET['search'] ?? ''));
 $dateFrom      = trim((string)($_GET['date_from'] ?? ''));
 $dateTo        = trim((string)($_GET['date_to'] ?? ''));
 
-if ($filter === 'ready_for_approval' && $status === 'all') {
-    $status = 'ready_for_approval';
+if (($filter === 'ready_to_issue' || $filter === 'ready_for_approval') && $status === 'all') {
+    $status = 'ready_to_issue';
 } elseif ($filter === 'payment_pending' && $status === 'all') {
     $status = 'payment_pending';
 }
@@ -51,7 +51,7 @@ if ($filter === 'ready_for_approval' && $status === 'all') {
 $filters = [
     'status'          => $status,
     'payment_pending' => ($filter === 'payment_pending' || $status === 'payment_pending'),
-    'ready_only'      => ($status === 'ready_for_approval' || $filter === 'ready_for_approval'),
+    'ready_only'      => in_array($status, ['ready_to_issue', 'ready_for_approval'], true) || in_array($filter, ['ready_to_issue', 'ready_for_approval'], true),
     'centre_id'       => $centreId,
     'centre_code'     => $centreCode,
     'course_id'       => $courseId,
@@ -77,60 +77,36 @@ $csrf     = ensureCsrfToken();
 $activeCard = 'all';
 if ($filter === 'payment_pending' || $status === 'payment_pending') {
     $activeCard = 'payment_pending';
-} elseif ($status === 'ready_for_approval' || $filter === 'ready_for_approval') {
-    $activeCard = 'ready_for_approval';
-} elseif (in_array($status, ['under_review', 'approved', 'issued', 'correction_required', 'rejected'], true)) {
-    $activeCard = $status;
+} elseif (in_array($status, ['ready_to_issue', 'ready_for_approval'], true) || in_array($filter, ['ready_to_issue', 'ready_for_approval'], true)) {
+    $activeCard = 'ready_to_issue';
+} elseif ($status === 'issued') {
+    $activeCard = 'issued';
 }
 
 $kpiCards = [
     [
         'kpi_key' => 'total', 'label' => 'Total Requests', 'value' => number_format((int)($stats['total'] ?? 0)),
-        'sub' => 'All certificate submissions', 'icon' => 'fas fa-inbox', 'icon_class' => 'icon-navy', 'tone' => 'navy',
+        'icon' => 'fas fa-inbox', 'icon_class' => 'icon-navy', 'tone' => 'navy',
         'selected' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all',
         'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php',
     ],
     [
         'kpi_key' => 'payment_pending', 'label' => 'Payment Pending', 'value' => number_format((int)($stats['payment_pending'] ?? 0)),
-        'sub' => 'Awaiting verified payment', 'icon' => 'fas fa-hourglass-half', 'icon_class' => 'icon-rose', 'tone' => 'rose',
+        'icon' => 'fas fa-hourglass-half', 'icon_class' => 'icon-rose', 'tone' => 'rose',
         'selected' => $activeCard === 'payment_pending', 'filter_key' => 'status', 'filter_val' => 'payment_pending',
         'secondary_key' => 'filter', 'secondary_val' => 'payment_pending', 'href' => 'requests.php?filter=payment_pending',
     ],
     [
-        'kpi_key' => 'ready_for_approval', 'label' => 'Ready for Approval', 'value' => number_format((int)($stats['ready_for_approval'] ?? 0)),
-        'sub' => 'Paid or fee waived', 'icon' => 'fas fa-check-circle', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'pulse' => true,
-        'selected' => $activeCard === 'ready_for_approval', 'filter_key' => 'status', 'filter_val' => 'ready_for_approval',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_for_approval',
+        'kpi_key' => 'ready_to_issue', 'label' => 'Ready to Issue', 'value' => number_format((int)($stats['ready_to_issue'] ?? 0)),
+        'icon' => 'fas fa-award', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'pulse' => ((int)($stats['ready_to_issue'] ?? 0) > 0),
+        'selected' => $activeCard === 'ready_to_issue', 'filter_key' => 'status', 'filter_val' => 'ready_to_issue',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_to_issue',
     ],
     [
-        'kpi_key' => 'under_review', 'label' => 'Under Review', 'value' => number_format((int)($stats['under_review'] ?? 0)),
-        'sub' => 'In verification queue', 'icon' => 'fas fa-search', 'icon_class' => 'icon-sky', 'tone' => 'sky',
-        'selected' => $activeCard === 'under_review', 'filter_key' => 'status', 'filter_val' => 'under_review',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=under_review',
-    ],
-    [
-        'kpi_key' => 'approved', 'label' => 'Approved', 'value' => number_format((int)($stats['approved'] ?? 0)),
-        'sub' => 'Ready to issue cert', 'icon' => 'fas fa-check-double', 'icon_class' => 'icon-indigo', 'tone' => 'indigo',
-        'selected' => $activeCard === 'approved', 'filter_key' => 'status', 'filter_val' => 'approved',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=approved',
-    ],
-    [
-        'kpi_key' => 'issued', 'label' => 'Issued', 'value' => number_format((int)($stats['issued'] ?? 0)),
-        'sub' => 'Official certs generated', 'icon' => 'fas fa-award', 'icon_class' => 'icon-emerald', 'tone' => 'emerald',
+        'kpi_key' => 'issued', 'label' => 'Issued Certificates', 'value' => number_format((int)($stats['issued'] ?? 0)),
+        'icon' => 'fas fa-certificate', 'icon_class' => 'icon-sky', 'tone' => 'sky',
         'selected' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued',
         'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued',
-    ],
-    [
-        'kpi_key' => 'correction_required', 'label' => 'Correction Req.', 'value' => number_format((int)($stats['correction_required'] ?? 0)),
-        'sub' => 'Returned to institute', 'icon' => 'fas fa-edit', 'icon_class' => 'icon-amber', 'tone' => 'amber',
-        'selected' => $activeCard === 'correction_required', 'filter_key' => 'status', 'filter_val' => 'correction_required',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=correction_required',
-    ],
-    [
-        'kpi_key' => 'rejected', 'label' => 'Rejected', 'value' => number_format((int)($stats['rejected'] ?? 0)),
-        'sub' => 'Declined requests', 'icon' => 'fas fa-times-circle', 'icon_class' => 'icon-rose', 'tone' => 'rose',
-        'selected' => $activeCard === 'rejected', 'filter_key' => 'status', 'filter_val' => 'rejected',
-        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=rejected',
     ],
 ];
 
@@ -207,9 +183,9 @@ $paginationBase = array_filter([
 
     <div class="bookings-page-view" data-listing-ajax="true" data-base-url="requests.php" data-reset-url="requests.php" data-default-status="all" data-default-limit="20">
         <?= renderListingPageHeader([
-            'title'       => 'External Institute Certificate Requests',
-            'description' => 'Review eligibility, verify institute fee payments or waivers, approve requests, and issue official ACESD certificates.',
-            'badge'       => 'Actionable Queue',
+            'title'       => 'Certificate Requests',
+            'description' => 'Verify certification payments and issue official ACESD certificates directly.',
+            'badge'       => 'Direct Issuance',
             'icon'        => 'fas fa-award',
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'url' => adminUrl('index.php')],
@@ -217,7 +193,7 @@ $paginationBase = array_filter([
                 ['label' => 'Certificate Requests', 'url' => ''],
             ],
             'actions' => '<a href="fees.php" class="btn btn-outline"><i class="fas fa-rupee-sign"></i><span>Certification Fees</span></a>'
-                       . '<a href="../institute-payments/index.php?status=pending" class="btn btn-outline"><i class="fas fa-receipt"></i><span>Verify Payments</span></a>'
+                       . '<a href="../institute-payments/index.php?status=pending" class="btn btn-outline"><i class="fas fa-receipt"></i><span>Institute Payments</span></a>'
                        . '<a href="index.php" class="btn btn-primary"><i class="fas fa-certificate"></i><span>Issued Certificates</span></a>',
         ]) ?>
 
@@ -225,8 +201,8 @@ $paginationBase = array_filter([
         <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><i class="fas fa-exclamation-triangle mr-1"></i> <?= e($flashErr) ?></div><?php endif; ?>
         <div id="creqAjaxAlert" class="hidden rounded-2xl mb-3" role="alert"></div>
 
-        <!-- 8 Interactive Top KPI Summary Cards -->
-        <?= renderListingKpiGrid($kpiCards, 'listingKpiGrid', 'kpi-cols-8') ?>
+        <!-- 4 Interactive Top KPI Summary Cards -->
+        <?= renderListingKpiGrid($kpiCards, 'listingKpiGrid') ?>
 
         <!-- Compact Desktop Filter Bar + Collapsible Secondary Advanced Filters -->
         <form method="GET" action="requests.php" class="filter-bar-compact" id="listingFilterForm">
@@ -239,13 +215,10 @@ $paginationBase = array_filter([
 
             <select name="status" id="statusInput" title="Request Status / Eligibility">
                 <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Statuses</option>
-                <option value="ready_for_approval" <?= $status === 'ready_for_approval' ? 'selected' : '' ?>>Ready for Approval</option>
                 <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
-                <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
-                <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
-                <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
-                <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
+                <option value="ready_to_issue" <?= in_array($status, ['ready_to_issue', 'ready_for_approval'], true) ? 'selected' : '' ?>>Ready to Issue</option>
                 <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
+                <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
                 <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
             </select>
 
@@ -350,13 +323,9 @@ $paginationBase = array_filter([
 
         $mvPills = [
             ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php'],
-            ['label' => 'Ready', 'count' => (int)($stats['ready_for_approval'] ?? 0), 'active' => $activeCard === 'ready_for_approval', 'filter_key' => 'status', 'filter_val' => 'ready_for_approval', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_for_approval'],
             ['label' => 'Pay Pending', 'count' => (int)($stats['payment_pending'] ?? 0), 'active' => $activeCard === 'payment_pending', 'filter_key' => 'status', 'filter_val' => 'payment_pending', 'secondary_key' => 'filter', 'secondary_val' => 'payment_pending', 'href' => 'requests.php?filter=payment_pending'],
-            ['label' => 'Review', 'count' => (int)($stats['under_review'] ?? 0), 'active' => $activeCard === 'under_review', 'filter_key' => 'status', 'filter_val' => 'under_review', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=under_review'],
-            ['label' => 'Approved', 'count' => (int)($stats['approved'] ?? 0), 'active' => $activeCard === 'approved', 'filter_key' => 'status', 'filter_val' => 'approved', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=approved'],
+            ['label' => 'Ready to Issue', 'count' => (int)($stats['ready_to_issue'] ?? 0), 'active' => $activeCard === 'ready_to_issue', 'filter_key' => 'status', 'filter_val' => 'ready_to_issue', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_to_issue'],
             ['label' => 'Issued', 'count' => (int)($stats['issued'] ?? 0), 'active' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued'],
-            ['label' => 'Correction', 'count' => (int)($stats['correction_required'] ?? 0), 'active' => $activeCard === 'correction_required', 'filter_key' => 'status', 'filter_val' => 'correction_required', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=correction_required'],
-            ['label' => 'Rejected', 'count' => (int)($stats['rejected'] ?? 0), 'active' => $activeCard === 'rejected', 'filter_key' => 'status', 'filter_val' => 'rejected', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=rejected'],
         ];
         echo renderListingMobileHeader([
             'title'               => 'Certificate Requests',
@@ -383,7 +352,6 @@ $paginationBase = array_filter([
                             <th class="col-priority-1">Student</th>
                             <th class="col-priority-2" data-column-priority="secondary">Institute</th>
                             <th class="col-priority-3 col-optional" data-column-priority="optional">Course</th>
-                            <th class="col-priority-2" data-column-priority="secondary">Date</th>
                             <th class="col-priority-1">Payment</th>
                             <th class="col-priority-1">Status</th>
                             <th class="col-priority-1 table-col-actions text-end">Actions</th>
@@ -392,7 +360,7 @@ $paginationBase = array_filter([
                     <tbody id="creqTableBody">
                         <?php if (empty($rows)): ?>
                             <tr>
-                                <td colspan="8">
+                                <td colspan="7">
                                     <?= renderListingEmptyState(
                                         $hasActiveFilters ? 'No certificate requests match these filters' : 'No certificate requests submitted yet',
                                         $hasActiveFilters ? 'Try clearing or adjusting your active search and filter selections.' : 'Institute certificate requests will appear here once submitted.',
@@ -429,48 +397,51 @@ $paginationBase = array_filter([
         <?= renderListingPagination('requests.php', $paginationBase, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'request(s)') ?>
     </div>
 
-    <!-- 1. Approve Certificate Request Confirmation Modal -->
-    <div class="modal fade" id="approveReqModal" tabindex="-1" aria-hidden="true">
+    <!-- 1. Verify Payment Confirmation Modal -->
+    <div class="modal fade" id="verifyPayModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form id="approveReqForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+            <form id="verifyPayForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                <input type="hidden" name="action" value="approve" />
-                <input type="hidden" name="request_id" id="appReqId" />
+                <input type="hidden" name="action" value="verify_payment" />
+                <input type="hidden" name="request_id" id="vpayReqId" />
+                <input type="hidden" name="payment_id" id="vpayPayId" />
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title font-bold text-slate-900">
-                        <i class="fas fa-check-circle text-emerald-600 mr-2"></i>Approve Certificate Request
+                        <i class="fas fa-receipt text-sky-600 mr-2"></i>Verify Payment (<span class="font-mono text-sky-700" id="vpayReqNo"></span>)
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body space-y-3 text-xs">
-                    <div id="appPayBanner" class="p-2.5 rounded-xl font-semibold flex items-center gap-2"></div>
-
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono text-slate-900" id="appReqNo"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Student Name</span><strong class="text-slate-900" id="appStuName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Student ID</span><strong class="font-mono text-sky-700" id="appStuCode"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Institute Name</span><strong class="text-slate-900" id="appInstName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Centre Code</span><strong class="font-mono text-slate-800" id="appCentreCode"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Course Name</span><strong class="text-slate-900" id="appCourseName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Course Completion Status</span><strong class="text-emerald-700" id="appCompStatus"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Certification Fee</span><strong class="font-mono" id="appFee"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment Amount</span><strong class="font-mono text-emerald-700" id="appPaid"></strong></div>
-                        <div class="creq-kv-row" id="appWaivedRow"><span class="text-slate-500">Waived Amount</span><strong class="font-mono text-purple-700" id="appWaived"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Outstanding Amount</span><strong class="font-mono" id="appOutst"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Payment Status</span><strong id="appPayStatus"></strong></div>
+                    <div id="vpayLoadingBox" class="py-4 text-center text-slate-500">Loading submitted payment details...</div>
+                    <div id="vpayContentBox" class="hidden space-y-3">
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                            <div class="creq-kv-row"><span class="text-slate-500">Student</span><strong id="vpayStu"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Institute</span><strong id="vpayInst"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Payment Reference</span><strong class="font-mono text-slate-900" id="vpayPayNo"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Method / Txn Ref</span><strong class="font-mono" id="vpayMethodRef"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Payment Date</span><strong id="vpayDate"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Allocated Amount</span><strong class="font-mono text-emerald-700 text-sm" id="vpayAmount"></strong></div>
+                            <div class="creq-kv-row" id="vpayProofRow"><span class="text-slate-500">Payment Proof</span><a href="#" target="_blank" id="vpayProofLink" class="text-sky-700 font-semibold underline"><i class="fas fa-paperclip mr-1"></i>View Uploaded Proof</a></div>
+                        </div>
+                        <div>
+                            <label class="form-label font-semibold text-slate-700 mb-1">Verification Note (Optional)</label>
+                            <input type="text" name="remarks" id="vpayRemarks" maxlength="500" class="form-control form-control-sm" placeholder="Optional verification remarks..." />
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            After verifying this payment, the request will immediately become <strong>Ready to Issue</strong>.
+                        </div>
                     </div>
-
-                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        Approving this request will make the student eligible for official ACESD certificate issuance.
-                    </div>
-                    <div id="appModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                    <div id="vpayModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
                 </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" id="appConfirmBtn" class="btn btn-sm btn-success font-semibold px-3">
-                        <i class="fas fa-check-circle mr-1"></i> Confirm Approval
-                    </button>
+                <div class="modal-footer border-top justify-between">
+                    <a href="../institute-payments/index.php?status=pending" id="vpayManageLink" class="btn btn-sm btn-outline-secondary"><i class="fas fa-external-link-alt mr-1"></i> Open Payments Console</a>
+                    <div class="flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" id="vpayConfirmBtn" class="btn btn-sm btn-success font-semibold px-3">
+                            <i class="fas fa-check-circle mr-1"></i> Verify Payment
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -540,16 +511,17 @@ $paginationBase = array_filter([
                 <input type="hidden" name="request_id" id="issueReqId" />
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title font-bold text-slate-900">
-                        <i class="fas fa-award text-sky-700 mr-2"></i>Issue Official ACESD Certificate
+                        <i class="fas fa-award text-emerald-600 mr-2"></i>Issue Official Certificate
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body space-y-3 text-xs">
                     <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono" id="issueReqNo"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Request ID</span><strong class="font-mono" id="issueReqNo"></strong></div>
                         <div class="creq-kv-row"><span class="text-slate-500">Student</span><strong id="issueStu"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Institute</span><strong id="issueInst"></strong></div>
                         <div class="creq-kv-row"><span class="text-slate-500">Course</span><strong id="issueCourse"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Fee Status</span><strong id="issuePay"></strong></div>
+                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment</span><strong class="text-emerald-700" id="issuePay"></strong></div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div>
@@ -569,8 +541,8 @@ $paginationBase = array_filter([
                 </div>
                 <div class="modal-footer border-top">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" id="issueConfirmBtn" class="btn btn-sm btn-primary font-semibold px-3" style="background:#002d54;border-color:#002d54;">
-                        <i class="fas fa-award mr-1"></i> Issue Official Certificate
+                    <button type="submit" id="issueConfirmBtn" class="btn btn-sm btn-success font-semibold px-3">
+                        <i class="fas fa-award mr-1"></i> Issue Certificate
                     </button>
                 </div>
             </form>
@@ -876,65 +848,32 @@ $paginationBase = array_filter([
                 return;
             }
 
-            const appBtn = ev.target.closest('.js-open-approve');
-            if (appBtn) {
+            const vpayBtn = ev.target.closest('.js-open-verify-pay');
+            if (vpayBtn) {
                 closeAllDropdowns();
-                const r = parseReqAttr(appBtn);
-                document.getElementById('appReqId').value = r.id || '';
-                document.getElementById('appReqNo').textContent = r.request_no || '';
-                document.getElementById('appStuName').textContent = r.student_name || '';
-                document.getElementById('appStuCode').textContent = r.student_code || '';
-                document.getElementById('appInstName').textContent = r.centre_name || '';
-                document.getElementById('appCentreCode').textContent = r.centre_code || '';
-                document.getElementById('appCourseName').textContent = r.course_name || '';
-                document.getElementById('appCompStatus').textContent = (r.completion_status || 'Completed') + (r.completion_date ? ` (${r.completion_date})` : '');
-                document.getElementById('appFee').textContent = '₹' + (r.certification_fee || '0.00');
-                document.getElementById('appPaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
-                document.getElementById('appWaived').textContent = '₹' + (r.waived_amount || '0.00');
-                document.getElementById('appWaivedRow').style.display = r.is_waived ? 'flex' : 'none';
-                document.getElementById('appOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
-                document.getElementById('appPayStatus').textContent = r.payment_status_label || '';
-
-                const banner = document.getElementById('appPayBanner');
-                if (r.is_waived) {
-                    banner.className = 'p-2.5 rounded-xl font-semibold flex items-center gap-2 bg-purple-50 border border-purple-200 text-purple-800';
-                    banner.innerHTML = '<i class="fas fa-hand-holding-heart"></i> <span>Certification Fee Waiver Authorized</span>';
-                } else {
-                    banner.className = 'p-2.5 rounded-xl font-semibold flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800';
-                    banner.innerHTML = '<i class="fas fa-check-circle"></i> <span>Payment Successfully Verified</span>';
-                }
-                document.getElementById('appModalErr').classList.add('hidden');
-                openModalById('approveReqModal');
+                const r = parseReqAttr(vpayBtn);
+                openVerifyPayModal(r);
                 return;
             }
 
             const waiveBtn = ev.target.closest('.js-open-waive');
             if (waiveBtn) {
                 closeAllDropdowns();
+                closeModalById('detailsReqModal');
                 const r = parseReqAttr(waiveBtn);
-                document.getElementById('waiveReqId').value = r.id || '';
-                document.getElementById('waiveReqNo').textContent = r.request_no || '';
-                document.getElementById('waiveStuName').textContent = r.student_name || '';
-                document.getElementById('waiveInstName').textContent = r.centre_name || '';
-                document.getElementById('waiveCourseName').textContent = r.course_name || '';
-                document.getElementById('waiveOrigFee').textContent = '₹' + (r.certification_fee || '0.00');
-                document.getElementById('waivePaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
-                document.getElementById('waiveOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
-                document.getElementById('waiveTargetAmt').textContent = '₹' + (r.outstanding_amount || '0.00');
-                document.getElementById('waivePresetSelect').value = '';
-                document.getElementById('waiveReasonInput').value = '';
-                document.getElementById('waiveModalErr').classList.add('hidden');
-                openModalById('waiveFeeModal');
+                openWaiveModalFromData(r);
                 return;
             }
 
             const issueBtn = ev.target.closest('.js-open-issue');
             if (issueBtn) {
                 closeAllDropdowns();
+                closeModalById('detailsReqModal');
                 const r = parseReqAttr(issueBtn);
                 document.getElementById('issueReqId').value = r.id || '';
                 document.getElementById('issueReqNo').textContent = r.request_no || '';
-                document.getElementById('issueStu').textContent = `${r.student_name || ''} (${r.student_code || ''})`;
+                document.getElementById('issueStu').textContent = `${r.student_name || ''}${r.student_code ? ' (' + r.student_code + ')' : ''}`;
+                document.getElementById('issueInst').textContent = `${r.centre_name || ''}${r.centre_code ? ' (' + r.centre_code + ')' : ''}`;
                 document.getElementById('issueCourse').textContent = r.course_name || '';
                 document.getElementById('issuePay').textContent = `${r.payment_status_label || ''} (Fee ₹${r.certification_fee || '0.00'})`;
                 document.getElementById('issueRegNo').value = r.effective_reg_no || '';
@@ -948,6 +887,7 @@ $paginationBase = array_filter([
             const corrBtn = ev.target.closest('.js-open-correction');
             if (corrBtn) {
                 closeAllDropdowns();
+                closeModalById('detailsReqModal');
                 const r = parseReqAttr(corrBtn);
                 document.getElementById('corrReqId').value = r.id || '';
                 document.getElementById('corrReqNo').textContent = r.request_no || '';
@@ -960,6 +900,7 @@ $paginationBase = array_filter([
             const rejBtn = ev.target.closest('.js-open-reject');
             if (rejBtn) {
                 closeAllDropdowns();
+                closeModalById('detailsReqModal');
                 const r = parseReqAttr(rejBtn);
                 document.getElementById('rejReqId').value = r.id || '';
                 document.getElementById('rejReqNo').textContent = r.request_no || '';
@@ -1006,9 +947,77 @@ $paginationBase = array_filter([
             }
         });
 
-        document.getElementById('approveReqForm')?.addEventListener('submit', function(ev) {
+        function openWaiveModalFromData(r) {
+            document.getElementById('waiveReqId').value = r.id || '';
+            document.getElementById('waiveReqNo').textContent = r.request_no || '';
+            document.getElementById('waiveStuName').textContent = r.student_name || '';
+            document.getElementById('waiveInstName').textContent = r.centre_name || '';
+            document.getElementById('waiveCourseName').textContent = r.course_name || '';
+            document.getElementById('waiveOrigFee').textContent = '₹' + (r.certification_fee || '0.00');
+            document.getElementById('waivePaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
+            document.getElementById('waiveOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
+            document.getElementById('waiveTargetAmt').textContent = '₹' + (r.outstanding_amount || '0.00');
+            document.getElementById('waivePresetSelect').value = '';
+            document.getElementById('waiveReasonInput').value = '';
+            document.getElementById('waiveModalErr').classList.add('hidden');
+            openModalById('waiveFeeModal');
+        }
+
+        async function openVerifyPayModal(r) {
+            const reqId = r.id || '';
+            document.getElementById('vpayReqId').value = reqId;
+            document.getElementById('vpayPayId').value = r.first_pending_payment_id || '';
+            document.getElementById('vpayReqNo').textContent = r.request_no || ('#' + reqId);
+            document.getElementById('vpayRemarks').value = '';
+            document.getElementById('vpayModalErr').classList.add('hidden');
+            document.getElementById('vpayLoadingBox').classList.remove('hidden');
+            document.getElementById('vpayContentBox').classList.add('hidden');
+            document.getElementById('vpayConfirmBtn').disabled = true;
+            openModalById('verifyPayModal');
+
+            try {
+                const resp = await fetch(`${ACTION_URL}?detail=1&request_id=${encodeURIComponent(reqId)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const d = await resp.json();
+                const pays = Array.isArray(d.payments) ? d.payments : [];
+                const pend = pays.find(p => p.status === 'pending_verification');
+                if (!resp.ok || !d.success || !pend) {
+                    document.getElementById('vpayLoadingBox').classList.add('hidden');
+                    document.getElementById('vpayModalErr').textContent = 'No payment submission currently awaiting verification.';
+                    document.getElementById('vpayModalErr').classList.remove('hidden');
+                    return;
+                }
+                const dr = d.request || r;
+                document.getElementById('vpayPayId').value = pend.payment_id || '';
+                document.getElementById('vpayStu').textContent = `${dr.student_name || ''} (${dr.student_code || ''})`;
+                document.getElementById('vpayInst').textContent = `${dr.centre_name || ''} (${dr.centre_code || ''})`;
+                document.getElementById('vpayPayNo').textContent = pend.payment_no || '';
+                document.getElementById('vpayMethodRef').textContent = `${String(pend.payment_method || '').replace(/_/g, ' ')} • ${pend.transaction_reference || 'N/A'}`;
+                document.getElementById('vpayDate').textContent = pend.payment_date || '';
+                document.getElementById('vpayAmount').textContent = `₹${pend.allocated_amount || pend.payment_total_amount || '0.00'}`;
+                const proofRow = document.getElementById('vpayProofRow');
+                const proofLink = document.getElementById('vpayProofLink');
+                if (pend.proof_path) {
+                    proofRow.style.display = 'flex';
+                    proofLink.href = `../institute-payments/proof.php?id=${encodeURIComponent(pend.payment_id)}`;
+                } else {
+                    proofRow.style.display = 'none';
+                }
+                document.getElementById('vpayManageLink').href = `../institute-payments/index.php?status=pending&search=${encodeURIComponent(pend.payment_no || dr.request_no || '')}`;
+                document.getElementById('vpayLoadingBox').classList.add('hidden');
+                document.getElementById('vpayContentBox').classList.remove('hidden');
+                document.getElementById('vpayConfirmBtn').disabled = false;
+            } catch {
+                document.getElementById('vpayLoadingBox').classList.add('hidden');
+                document.getElementById('vpayModalErr').textContent = 'Unable to load payment details.';
+                document.getElementById('vpayModalErr').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('verifyPayForm')?.addEventListener('submit', function(ev) {
             ev.preventDefault();
-            submitActionPost(new FormData(this), document.getElementById('appModalErr'), document.getElementById('appConfirmBtn'), 'approveReqModal');
+            submitActionPost(new FormData(this), document.getElementById('vpayModalErr'), document.getElementById('vpayConfirmBtn'), 'verifyPayModal');
         });
 
         document.getElementById('waiveFeeForm')?.addEventListener('submit', function(ev) {
@@ -1064,6 +1073,24 @@ $paginationBase = array_filter([
                 document.getElementById('detReqNo').textContent = r.request_no || '';
                 document.getElementById('detSubtitle').textContent = `${r.student_name || ''} (${r.student_code || ''}) — ${r.centre_name || ''}`;
 
+                const reqAttrJson = escHtml(JSON.stringify({
+                    id: r.id,
+                    request_no: r.request_no || '',
+                    student_name: r.student_name || '',
+                    student_code: r.student_code || '',
+                    centre_name: r.centre_name || '',
+                    centre_code: r.centre_code || '',
+                    course_name: r.course_name || '',
+                    certification_fee: el.certification_fee || r.certification_fee || '0.00',
+                    verified_paid_amount: el.verified_paid_amount || '0.00',
+                    waived_amount: el.waived_amount || '0.00',
+                    outstanding_amount: el.outstanding_amount || '0.00',
+                    payment_status_label: d.pay_meta?.label || el.effective_payment_status || '',
+                    effective_reg_no: r.sc_reg_no || r.stu_reg_no || '',
+                    effective_enroll_no: r.sc_enr_no || r.stu_enr_no || '',
+                    grade: r.grade || '',
+                    correction_notes: r.correction_notes || ''
+                }));
                 document.getElementById('detOverviewBody').innerHTML = `
                     <div class="vd-grid text-left">
                         <div class="vd-card">
@@ -1071,7 +1098,7 @@ $paginationBase = array_filter([
                             <div class="vd-kv"><span class="vd-k">Request ID</span><span class="vd-v font-mono">${escHtml(r.request_no || '')}</span></div>
                             <div class="vd-kv"><span class="vd-k">Student Name</span><span class="vd-v">${escHtml(r.student_name || '')}</span></div>
                             <div class="vd-kv"><span class="vd-k">Student Code</span><span class="vd-v font-mono text-sky-700">${escHtml(r.student_code || '')}</span></div>
-                            <div class="vd-kv"><span class="vd-k">Reg. / Enroll No.</span><span class="vd-v font-mono">${escHtml(r.effective_reg_no || '—')} / ${escHtml(r.effective_enroll_no || '—')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Reg. / Enroll No.</span><span class="vd-v font-mono">${escHtml(r.sc_reg_no || r.stu_reg_no || '—')} / ${escHtml(r.sc_enr_no || r.stu_enr_no || '—')}</span></div>
                         </div>
                         <div class="vd-card">
                             <div class="vd-card-title"><i class="fas fa-building text-indigo-600"></i> Related Institute &amp; Course</div>
@@ -1098,11 +1125,16 @@ $paginationBase = array_filter([
                             ${r.rejection_reason ? `<div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700">${escHtml(r.rejection_reason)}</span></div>` : ''}
                         </div>
                     </div>
-                    <div class="mt-3 flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
-                        <a href="../students/view.php?id=${encodeURIComponent(r.student_id || '')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user mr-1"></i> Open Student Profile</a>
-                        <div class="flex flex-wrap gap-2">
-                            ${el.primary_action_key === 'verify_payment' ? `<a href="../institute-payments/index.php?status=pending&search=${encodeURIComponent(r.request_no || '')}" class="btn btn-sm btn-info text-white"><i class="fas fa-receipt mr-1"></i> Go to Payment Verification</a>` : ''}
-                            ${r.official_cert_code ? `<a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-certificate mr-1"></i> View Certificate</a>` : ''}
+                    <div class="mt-3 flex flex-wrap justify-between items-center gap-2 pt-2.5 border-t border-slate-100">
+                        <div class="flex flex-wrap gap-1.5">
+                            <a href="../students/view.php?id=${encodeURIComponent(r.student_id || '')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user mr-1"></i> Student Profile</a>
+                            ${r.official_cert_code ? `<a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-certificate mr-1"></i> View Certificate</a><a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}&download=1" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download mr-1"></i> Download</a>` : ''}
+                            ${el.can_issue ? `<button type="button" class="btn btn-sm btn-success js-open-issue" data-req="${reqAttrJson}"><i class="fas fa-award mr-1"></i> Issue Certificate</button>` : ''}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${el.can_waive_fee ? `<button type="button" class="btn btn-sm btn-outline-primary js-open-waive" data-req="${reqAttrJson}" style="border-color:#7e22ce;color:#7e22ce;"><i class="fas fa-hand-holding-heart mr-1"></i> Authorize Fee Waiver</button>` : ''}
+                            ${el.can_request_correction ? `<button type="button" class="btn btn-sm btn-outline-warning js-open-correction" data-req="${reqAttrJson}"><i class="fas fa-edit mr-1"></i> Request Correction</button>` : ''}
+                            ${el.can_reject ? `<button type="button" class="btn btn-sm btn-outline-danger js-open-reject" data-req="${reqAttrJson}"><i class="fas fa-times-circle mr-1"></i> Reject Request</button>` : ''}
                         </div>
                     </div>
                 `;
