@@ -18,6 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($reqId > 0 && in_array($action, ['under_review', 'correction_required', 'reject', 'waive_fee', 'approve', 'issue'], true)) {
             $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
             flashSet(!empty($res['success']) ? 'cert_req_ok' : 'cert_req_err', (string)($res['message'] ?? 'Updated.'));
+            if (!empty($res['success']) && $action === 'approve') {
+                $currentQuery['status'] = 'approved';
+                unset($currentQuery['filter'], $currentQuery['page']);
+            }
         }
     }
     $redir = 'requests.php' . (!empty($currentQuery) ? '?' . http_build_query($currentQuery) : '');
@@ -224,17 +228,17 @@ $paginationBase = array_filter([
         <!-- 8 Interactive Top KPI Summary Cards -->
         <?= renderListingKpiGrid($kpiCards, 'listingKpiGrid', 'kpi-cols-8') ?>
 
-        <!-- Compact Desktop Filter Bar -->
+        <!-- Compact Desktop Filter Bar + Collapsible Secondary Advanced Filters -->
         <form method="GET" action="requests.php" class="filter-bar-compact" id="listingFilterForm">
             <input type="hidden" name="filter" value="<?= e($filter) ?>" data-clearable="1" />
             <div class="fbc-search">
                 <i class="fa-solid fa-magnifying-glass fbc-search-icon" id="fbcSearchIcon"></i>
-                <input type="text" name="search" id="searchInput" value="<?= e($search) ?>" placeholder="Search req no., student, ID, course, cert ID..." autocomplete="off" />
+                <input type="text" name="search" id="searchInput" value="<?= e($search) ?>" placeholder="Search req ID, student, course..." autocomplete="off" />
                 <button type="button" class="fbc-search-clear" id="searchClearBtn" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search"><i class="fas fa-times"></i></button>
             </div>
 
             <select name="status" id="statusInput" title="Request Status / Eligibility">
-                <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Request Statuses</option>
+                <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="ready_for_approval" <?= $status === 'ready_for_approval' ? 'selected' : '' ?>>Ready for Approval</option>
                 <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
                 <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
@@ -246,41 +250,23 @@ $paginationBase = array_filter([
             </select>
 
             <select name="payment_status" id="paymentStatusInput" title="Payment Status">
-                <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
+                <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payments</option>
                 <option value="unpaid" <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
-                <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Payment Submitted</option>
-                <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partially Paid</option>
-                <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Fully Paid &amp; Verified</option>
-                <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Fee Waived</option>
-                <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Payment Rejected</option>
+                <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Unverified</option>
+                <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partial</option>
+                <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Paid</option>
+                <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Waived</option>
+                <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Rejected</option>
             </select>
-
-            <select name="centre_id" id="centreIdInput" title="Authorised Institute">
-                <option value="0">All Institutes</option>
-                <?php foreach ($centresList as $cl): ?>
-                <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>>
-                    <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
-                </option>
-                <?php endforeach; ?>
-            </select>
-
-            <input type="text" name="centre_code" class="fbc-text-input font-mono" style="max-width:140px;" value="<?= e($centreCode) ?>" placeholder="Centre Code" title="Centre Code" />
-
-            <select name="course_id" id="courseIdInput" title="Course">
-                <option value="0">All Courses</option>
-                <?php foreach ($coursesList as $co): ?>
-                <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>><?= e($co['title']) ?></option>
-                <?php endforeach; ?>
-            </select>
-
-            <input type="date" name="date_from" class="fbc-date-input" value="<?= e($dateFrom) ?>" title="From Date" />
-            <input type="date" name="date_to" class="fbc-date-input" value="<?= e($dateTo) ?>" title="To Date" />
 
             <select name="limit" id="perPageInput" title="Records per page">
                 <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
             </select>
 
             <div class="fbc-actions">
+                <button type="button" class="fbc-btn fbc-adv-toggle" id="advFilterToggleBtn" aria-expanded="false" aria-controls="advFilterPanel" title="Toggle Advanced Filters">
+                    <i class="fas fa-sliders-h"></i> <span>Filters</span>
+                </button>
                 <button type="button" class="fbc-btn" id="refreshBtn" title="Refresh"><i class="fas fa-rotate-right"></i></button>
             </div>
 
@@ -290,6 +276,29 @@ $paginationBase = array_filter([
                         <i class="fas fa-times"></i> <span>Clear</span>
                     </button>
                 <?php endif; ?>
+            </div>
+
+            <div class="fbc-adv-panel" id="advFilterPanel">
+                <select name="centre_id" id="centreIdInput" title="Authorised Institute">
+                    <option value="0">All Institutes</option>
+                    <?php foreach ($centresList as $cl): ?>
+                    <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>>
+                        <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <input type="text" name="centre_code" class="fbc-text-input font-mono" value="<?= e($centreCode) ?>" placeholder="Centre Code" title="Centre Code" />
+
+                <select name="course_id" id="courseIdInput" title="Course">
+                    <option value="0">All Courses</option>
+                    <?php foreach ($coursesList as $co): ?>
+                    <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>><?= e($co['title']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+
+                <input type="date" name="date_from" class="fbc-date-input" value="<?= e($dateFrom) ?>" title="From Date" />
+                <input type="date" name="date_to" class="fbc-date-input" value="<?= e($dateTo) ?>" title="To Date" />
             </div>
         </form>
 
@@ -370,19 +379,20 @@ $paginationBase = array_filter([
                 <table class="modern-table" id="creqTable">
                     <thead>
                         <tr>
-                            <th class="col-priority-1">Request Ref &amp; Date</th>
-                            <th class="col-priority-1">Student &amp; ID</th>
-                            <th class="col-priority-2" data-column-priority="secondary">Institute &amp; Code</th>
-                            <th class="col-priority-3 col-optional" data-column-priority="optional">Course &amp; Completion</th>
-                            <th class="col-priority-2" data-column-priority="secondary">Fee Breakdown</th>
-                            <th class="col-priority-1">Request &amp; Payment Status</th>
+                            <th class="col-priority-1">Request ID</th>
+                            <th class="col-priority-1">Student</th>
+                            <th class="col-priority-2" data-column-priority="secondary">Institute</th>
+                            <th class="col-priority-3 col-optional" data-column-priority="optional">Course</th>
+                            <th class="col-priority-2" data-column-priority="secondary">Date</th>
+                            <th class="col-priority-1">Payment</th>
+                            <th class="col-priority-1">Status</th>
                             <th class="col-priority-1 table-col-actions text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="creqTableBody">
                         <?php if (empty($rows)): ?>
                             <tr>
-                                <td colspan="7">
+                                <td colspan="8">
                                     <?= renderListingEmptyState(
                                         $hasActiveFilters ? 'No certificate requests match these filters' : 'No certificate requests submitted yet',
                                         $hasActiveFilters ? 'Try clearing or adjusting your active search and filter selections.' : 'Institute certificate requests will appear here once submitted.',
@@ -701,6 +711,9 @@ $paginationBase = array_filter([
         }
 
         function closeAllDropdowns() {
+            if (typeof window.closeAllActionMenus === 'function') {
+                window.closeAllActionMenus(false);
+            }
             if (actionPortal) {
                 actionPortal.classList.remove('show');
                 actionPortal.setAttribute('aria-hidden', 'true');
@@ -799,6 +812,11 @@ $paginationBase = array_filter([
                 }
                 if (modalId) {
                     closeModalById(modalId);
+                }
+                if (res.redirect_url) {
+                    showPageAlert(true, (res.message || 'Updated.') + ' Redirecting to Approved Requests...');
+                    window.location.assign(res.redirect_url);
+                    return;
                 }
                 swapUpdatedRow(res);
                 showPageAlert(true, res.message || 'Updated.');
@@ -1047,20 +1065,45 @@ $paginationBase = array_filter([
                 document.getElementById('detSubtitle').textContent = `${r.student_name || ''} (${r.student_code || ''}) — ${r.centre_name || ''}`;
 
                 document.getElementById('detOverviewBody').innerHTML = `
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                        <div class="creq-kv-row"><span class="text-slate-500">Status</span><strong>${escHtml(d.status_meta?.label || r.status)}</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Payment Status</span><strong>${escHtml(d.pay_meta?.label || el.effective_payment_status)}</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Student</span><strong>${escHtml(r.student_name)} (${escHtml(r.student_code)})</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Institute</span><strong>${escHtml(r.centre_name)} (${escHtml(r.centre_code)})</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Course &amp; Completion</span><strong>${escHtml(r.course_name)} — ${escHtml(r.completion_date)} (Grade: ${escHtml(r.grade || '—')})</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Certification Fee</span><strong class="font-mono">₹${escHtml(el.certification_fee || r.certification_fee)}</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment</span><strong class="font-mono text-emerald-700">₹${escHtml(el.verified_paid_amount || '0.00')}</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Waived Amount</span><strong class="font-mono text-purple-700">₹${escHtml(el.waived_amount || '0.00')}</strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Outstanding Balance</span><strong class="font-mono">₹${escHtml(el.outstanding_amount || '0.00')}</strong></div>
-                        ${el.is_waived ? `<div class="creq-kv-row"><span class="text-slate-500">Waiver Reason</span><strong class="text-purple-800">${escHtml(r.fee_waiver_reason || '')}</strong></div>` : ''}
-                        ${r.correction_notes ? `<div class="creq-kv-row"><span class="text-slate-500">Correction Notes</span><strong class="text-orange-700">${escHtml(r.correction_notes)}</strong></div>` : ''}
-                        ${r.rejection_reason ? `<div class="creq-kv-row"><span class="text-slate-500">Rejection Reason</span><strong class="text-rose-700">${escHtml(r.rejection_reason)}</strong></div>` : ''}
-                        ${r.official_cert_code ? `<div class="creq-kv-row"><span class="text-slate-500">Official Certificate</span><strong class="font-mono text-emerald-700">${escHtml(r.official_cert_code)}</strong></div>` : ''}
+                    <div class="vd-grid text-left">
+                        <div class="vd-card">
+                            <div class="vd-card-title"><i class="fas fa-id-card text-sky-600"></i> Basic Information</div>
+                            <div class="vd-kv"><span class="vd-k">Request ID</span><span class="vd-v font-mono">${escHtml(r.request_no || '')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Student Name</span><span class="vd-v">${escHtml(r.student_name || '')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Student Code</span><span class="vd-v font-mono text-sky-700">${escHtml(r.student_code || '')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Reg. / Enroll No.</span><span class="vd-v font-mono">${escHtml(r.effective_reg_no || '—')} / ${escHtml(r.effective_enroll_no || '—')}</span></div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-card-title"><i class="fas fa-building text-indigo-600"></i> Related Institute &amp; Course</div>
+                            <div class="vd-kv"><span class="vd-k">Institute</span><span class="vd-v"><a href="../centres/details.php?id=${encodeURIComponent(r.centre_id)}" class="text-sky-700 hover:underline">${escHtml(r.centre_name || '')}</a></span></div>
+                            <div class="vd-kv"><span class="vd-k">Centre Code</span><span class="vd-v font-mono">${escHtml(r.centre_code || '—')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Course</span><span class="vd-v">${escHtml(r.course_name || '')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Completion &amp; Grade</span><span class="vd-v">${escHtml(r.completion_date || '—')} &bull; Grade ${escHtml(r.grade || '—')}</span></div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-card-title"><i class="fas fa-rupee-sign text-emerald-600"></i> Financial Information</div>
+                            <div class="vd-kv"><span class="vd-k">Payment Status</span><span class="vd-v">${escHtml(d.pay_meta?.label || el.effective_payment_status)}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Certification Fee</span><span class="vd-v font-mono">₹${escHtml(el.certification_fee || r.certification_fee || '0.00')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Verified Payment</span><span class="vd-v font-mono text-emerald-700">₹${escHtml(el.verified_paid_amount || '0.00')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Waived Amount</span><span class="vd-v font-mono text-purple-700">₹${escHtml(el.waived_amount || '0.00')}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Outstanding Balance</span><span class="vd-v font-mono text-rose-700">₹${escHtml(el.outstanding_amount || '0.00')}</span></div>
+                        </div>
+                        <div class="vd-card">
+                            <div class="vd-card-title"><i class="fas fa-certificate text-amber-600"></i> Status &amp; Credentials</div>
+                            <div class="vd-kv"><span class="vd-k">Request Status</span><span class="vd-v">${escHtml(d.status_meta?.label || r.status)}</span></div>
+                            <div class="vd-kv"><span class="vd-k">Submitted On</span><span class="vd-v">${escHtml(r.created_at || '—')}</span></div>
+                            ${r.official_cert_code ? `<div class="vd-kv"><span class="vd-k">Certificate ID</span><span class="vd-v font-mono text-emerald-700">${escHtml(r.official_cert_code)}</span></div>` : ''}
+                            ${el.is_waived ? `<div class="vd-kv"><span class="vd-k">Waiver Reason</span><span class="vd-v text-purple-800">${escHtml(r.fee_waiver_reason || '')}</span></div>` : ''}
+                            ${r.correction_notes ? `<div class="vd-kv"><span class="vd-k">Correction Notes</span><span class="vd-v text-orange-700">${escHtml(r.correction_notes)}</span></div>` : ''}
+                            ${r.rejection_reason ? `<div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700">${escHtml(r.rejection_reason)}</span></div>` : ''}
+                        </div>
+                    </div>
+                    <div class="mt-3 flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
+                        <a href="../students/view.php?id=${encodeURIComponent(r.student_id || '')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user mr-1"></i> Open Student Profile</a>
+                        <div class="flex flex-wrap gap-2">
+                            ${el.primary_action_key === 'verify_payment' ? `<a href="../institute-payments/index.php?status=pending&search=${encodeURIComponent(r.request_no || '')}" class="btn btn-sm btn-info text-white"><i class="fas fa-receipt mr-1"></i> Go to Payment Verification</a>` : ''}
+                            ${r.official_cert_code ? `<a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-certificate mr-1"></i> View Certificate</a>` : ''}
+                        </div>
                     </div>
                 `;
 

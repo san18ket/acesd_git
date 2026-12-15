@@ -178,7 +178,17 @@ $flashErr = flashGet('inst_creqs_err');
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th>Request No.</th><th>Student &amp; Course</th><th class="col-priority-3">Completion</th><th>Fee / Paid / Outst</th><th>Status</th><th class="table-col-actions text-right">Actions</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Student</th>
+                            <th class="col-priority-2">Course</th>
+                            <th class="col-priority-3">Date</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th class="table-col-actions text-right">Actions</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r):
                             $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
@@ -189,58 +199,66 @@ $flashErr = flashGet('inst_creqs_err');
                             $waived     = (bool)$elig['is_waived'];
                             $outstMinor = (int)$elig['outstanding_minor'];
                             $st         = (string)$r['status'];
-                            $stMeta     = getCertificateRequestStatusMeta($st);
-                            $payMeta    = getCertificatePaymentStatusMeta((string)$elig['effective_payment_status']);
+                            $effPay     = (string)$elig['effective_payment_status'];
+                            $payPill    = match ($effPay) {
+                                'verified_paid'     => renderListingStatusPill('Paid', 'success'),
+                                'payment_submitted' => renderListingStatusPill('Unverified', 'warning'),
+                                'partially_paid'    => renderListingStatusPill('Partial', 'warning'),
+                                'fee_waived'        => renderListingStatusPill('Waived', 'purple'),
+                                'rejected_payment'  => renderListingStatusPill('Rejected', 'danger'),
+                                default             => renderListingStatusPill('Unpaid', 'danger'),
+                            };
+                            $stPill     = match ($st) {
+                                'pending'             => renderListingStatusPill('Pending', 'warning'),
+                                'under_review'        => renderListingStatusPill('Under Review', 'info'),
+                                'correction_required' => renderListingStatusPill('Correction', 'warning'),
+                                'approved'            => renderListingStatusPill('Approved', 'info'),
+                                'issued'              => renderListingStatusPill('Issued', 'success'),
+                                'rejected'            => renderListingStatusPill('Rejected', 'danger'),
+                                default               => renderListingStatusPill(ucwords(str_replace('_', ' ', $st)), 'muted'),
+                            };
+                            $detPayload = htmlspecialchars((string)json_encode([
+                                'request_no'      => $r['request_no'],
+                                'student_name'    => $r['student_name'],
+                                'student_code'    => $r['student_code'],
+                                'course_title'    => $r['course_title'],
+                                'completion_date' => $r['completion_date'],
+                                'grade'           => $r['grade'] ?: '—',
+                                'fee'             => $feeStr,
+                                'paid'            => $paidStr,
+                                'waived'          => $waivedStr,
+                                'outstanding'     => $outstStr,
+                                'status'          => ucwords(str_replace('_', ' ', $st)),
+                                'pay_status'      => ucwords(str_replace('_', ' ', $effPay)),
+                                'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
+                                'correction_notes'=> (string)($r['correction_notes'] ?? ''),
+                                'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
+                                'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
+                            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
                         ?>
                         <tr>
-                            <td>
-                                <code class="tbl-code-pill font-bold"><?= e($r['request_no']) ?></code>
-                                <div class="tbl-sub-text mt-0.5"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
-                            </td>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($r['student_name']) ?> <span class="font-mono text-xs text-sky-700">(<?= e($r['student_code']) ?>)</span></div>
-                                <div class="tbl-sub-text"><?= e($r['course_title']) ?></div>
-                            </td>
-                            <td class="col-priority-3 text-xs"><?= e($r['completion_date']) ?> (<?= e($r['grade'] ?: '—') ?>)</td>
-                            <td class="font-mono text-xs">
-                                <div>Fee: &#8377;<?= e($feeStr) ?></div>
-                                <div class="text-emerald-700">Paid: &#8377;<?= e($paidStr) ?></div>
-                                <?php if ($waived): ?>
-                                    <div class="text-purple-700">Waived: &#8377;<?= e($waivedStr) ?></div>
-                                <?php endif; ?>
-                                <?php if ($outstMinor > 0): ?>
-                                    <div class="text-rose-700 font-bold">Due: &#8377;<?= e($outstStr) ?></div>
-                                <?php else: ?>
-                                    <div class="text-slate-400">Due: &#8377;0.00</div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div class="flex flex-col gap-1 items-start">
-                                    <span class="badge <?= e($stMeta['badge']) ?>"><?= e($stMeta['label']) ?></span>
-                                    <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
-                                </div>
-                                <?php if ($waived && !empty($r['fee_waiver_reason'])): ?>
-                                    <div class="text-xs text-purple-700 mt-1">Waiver: <?= e($r['fee_waiver_reason']) ?></div>
-                                <?php endif; ?>
-                                <?php if ($st === 'correction_required' && !empty($r['correction_notes'])): ?>
-                                    <div class="text-xs text-orange-700 mt-1">Note: <?= e($r['correction_notes']) ?></div>
-                                <?php elseif ($st === 'rejected' && !empty($r['rejection_reason'])): ?>
-                                    <div class="text-xs text-rose-700 mt-1">Reason: <?= e($r['rejection_reason']) ?></div>
-                                <?php endif; ?>
-                            </td>
+                            <td class="font-mono font-bold text-xs text-[#082038]"><?= e($r['request_no']) ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= e($r['student_name'] . ' (' . $r['student_code'] . ')') ?>"><?= e($r['student_name']) ?></td>
+                            <td class="col-priority-2 text-slate-700" title="<?= e($r['course_title'] . ' | Comp: ' . $r['completion_date'] . ($r['grade'] ? ' | Grade: ' . $r['grade'] : '')) ?>"><?= e($r['course_title']) ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
+                            <td title="Fee: &#8377;<?= e($feeStr) ?> | Paid: &#8377;<?= e($paidStr) ?> | Outst: &#8377;<?= e($outstStr) ?>"><?= $payPill ?></td>
+                            <td><?= $stPill ?></td>
                             <td class="table-col-actions text-right">
+                                <?php ob_start(); ?>
+                                <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
                                 <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="btn btn-sm btn-success">
-                                        <i class="fas fa-award mr-1"></i> View / Download
-                                    </a>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>
                                 <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                    <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                        data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">
-                                        Fix &amp; Resubmit
-                                    </button>
+                                    <div class="action-dropdown-divider"></div>
+                                    <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                        data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>"><i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span></button>
                                 <?php elseif ($outstMinor > 0 && in_array($st, ['pending', 'under_review'], true) && !instituteIsReadOnly()): ?>
-                                    <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-outline-primary">Pay Fee</a>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay"><i class="fas fa-rupee-sign"></i> <span>Pay Certification Fee</span></a>
                                 <?php endif; ?>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -250,7 +268,28 @@ $flashErr = flashGet('inst_creqs_err');
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $r):
+                <?php
+                $buildInstReqDetAttr = static function (array $r, array $elig): string {
+                    return htmlspecialchars((string)json_encode([
+                        'request_no'      => $r['request_no'],
+                        'student_name'    => $r['student_name'],
+                        'student_code'    => $r['student_code'],
+                        'course_title'    => $r['course_title'],
+                        'completion_date' => $r['completion_date'],
+                        'grade'           => $r['grade'] ?: '—',
+                        'fee'             => (string)$elig['certification_fee'],
+                        'paid'            => (string)$elig['verified_paid_amount'],
+                        'waived'          => (string)$elig['waived_amount'],
+                        'outstanding'     => (string)$elig['outstanding_amount'],
+                        'status'          => ucwords(str_replace('_', ' ', (string)$r['status'])),
+                        'pay_status'      => ucwords(str_replace('_', ' ', (string)$elig['effective_payment_status'])),
+                        'waiver_reason'   => (string)($r['fee_waiver_reason'] ?? ''),
+                        'correction_notes'=> (string)($r['correction_notes'] ?? ''),
+                        'rejection_reason'=> (string)($r['rejection_reason'] ?? ''),
+                        'created_at'      => date('d M Y', strtotime((string)$r['created_at'])),
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES);
+                };
+                foreach ($rows as $r):
                     $elig       = $r['eligibility'] ?? evaluateCertificateRequestEligibility($r);
                     $feeStr     = (string)$elig['certification_fee'];
                     $paidStr    = (string)$elig['verified_paid_amount'];
@@ -259,6 +298,7 @@ $flashErr = flashGet('inst_creqs_err');
                     $st         = (string)$r['status'];
                     $stMeta     = getCertificateRequestStatusMeta($st);
                     $payMeta    = getCertificatePaymentStatusMeta((string)$elig['effective_payment_status']);
+                    $detPayload = $buildInstReqDetAttr($r, $elig);
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
@@ -267,7 +307,7 @@ $flashErr = flashGet('inst_creqs_err');
                                 <div class="mv-card-title truncate"><?= e($r['student_name']) ?></div>
                                 <div class="mv-card-sub truncate"><?= e($r['request_no']) ?> &bull; <?= e($r['course_title']) ?></div>
                             </div>
-                            <span class="badge <?= e($stMeta['badge']) ?>"><?= e($stMeta['label']) ?></span>
+                            <span class="badge <?= e($stMeta['badge']) ?> shrink-0"><?= e($stMeta['label']) ?></span>
                         </div>
                         <div class="mv-card-meta-grid">
                             <div class="mv-meta-item">
@@ -279,16 +319,23 @@ $flashErr = flashGet('inst_creqs_err');
                                 <span class="mv-meta-val font-mono <?= $outstMinor > 0 ? 'text-rose-700' : 'text-emerald-700' ?>">&#8377;<?= e($outstStr) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-between">
                             <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
+                            <?php ob_start(); ?>
+                            <button type="button" class="action-dropdown-item view js-inst-req-det" data-det="<?= $detPayload ?>"><i class="fas fa-eye"></i> <span>View Details</span></button>
                             <?php if ($st === 'issued' && !empty($r['certificate_id'])): ?>
-                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="mv-card-btn mv-card-btn--success">View Cert</a>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'])) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['certificate_id'] . '&download=1')) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>
                             <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
-                                <button type="button" class="mv-card-btn mv-card-btn--primary" data-bs-toggle="modal" data-bs-target="#resubmitModal"
-                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>">Fix &amp; Resubmit</button>
+                                <div class="action-dropdown-divider"></div>
+                                <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"
+                                    data-id="<?= (int)$r['id'] ?>" data-date="<?= e($r['completion_date']) ?>" data-grade="<?= e($r['grade']) ?>" data-remarks="<?= e($r['remarks']) ?>"><i class="fas fa-edit"></i> <span>Fix &amp; Resubmit</span></button>
                             <?php elseif ($outstMinor > 0 && in_array($st, ['pending', 'under_review'], true) && !instituteIsReadOnly()): ?>
-                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="mv-card-btn mv-card-btn--primary">Pay Fee</a>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="action-dropdown-item pay"><i class="fas fa-rupee-sign"></i> <span>Pay Fee</span></a>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>
@@ -316,6 +363,15 @@ $flashErr = flashGet('inst_creqs_err');
         </form></div>
     </div>
 
+    <!-- Request View Details Modal -->
+    <div class="modal fade" id="instReqDetModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title font-bold">Request Details <span class="font-mono text-sky-700" id="idetNo"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body" id="idetBody"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
+        </div></div>
+    </div>
+
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script>
     document.getElementById('resubmitModal')?.addEventListener('show.bs.modal', ev => {
@@ -324,6 +380,39 @@ $flashErr = flashGet('inst_creqs_err');
         document.getElementById('resubDate').value = b.getAttribute('data-date') || '';
         document.getElementById('resubGrade').value = b.getAttribute('data-grade') || '';
         document.getElementById('resubRemarks').value = b.getAttribute('data-remarks') || '';
+    });
+    document.addEventListener('click', ev => {
+        const btn = ev.target.closest('.js-inst-req-det');
+        if (!btn) return;
+        let d = {};
+        try { d = JSON.parse(btn.getAttribute('data-det') || '{}'); } catch {}
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        document.getElementById('idetNo').textContent = d.request_no || '';
+        document.getElementById('idetBody').innerHTML = `
+            <div class="vd-grid">
+                <div class="vd-card">
+                    <div class="vd-card-title"><i class="fas fa-user-graduate text-sky-600"></i> Basic Information</div>
+                    <div class="vd-kv"><span class="vd-k">Request ID</span><span class="vd-v font-mono">${esc(d.request_no)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Student</span><span class="vd-v">${esc(d.student_name)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Student Code</span><span class="vd-v font-mono text-sky-700">${esc(d.student_code)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Course</span><span class="vd-v">${esc(d.course_title)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Completion &amp; Grade</span><span class="vd-v">${esc(d.completion_date)} &bull; ${esc(d.grade)}</span></div>
+                </div>
+                <div class="vd-card">
+                    <div class="vd-card-title"><i class="fas fa-rupee-sign text-emerald-600"></i> Financial &amp; Status</div>
+                    <div class="vd-kv"><span class="vd-k">Request Status</span><span class="vd-v">${esc(d.status)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Payment Status</span><span class="vd-v">${esc(d.pay_status)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Certification Fee</span><span class="vd-v font-mono">₹${esc(d.fee)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Verified Paid</span><span class="vd-v font-mono text-emerald-700">₹${esc(d.paid)}</span></div>
+                    <div class="vd-kv"><span class="vd-k">Waived / Outstanding</span><span class="vd-v font-mono">₹${esc(d.waived)} / ₹${esc(d.outstanding)}</span></div>
+                    ${d.waiver_reason ? `<div class="vd-kv"><span class="vd-k">Waiver Reason</span><span class="vd-v text-purple-700">${esc(d.waiver_reason)}</span></div>` : ''}
+                    ${d.correction_notes ? `<div class="vd-kv"><span class="vd-k">Correction Note</span><span class="vd-v text-orange-700">${esc(d.correction_notes)}</span></div>` : ''}
+                    ${d.rejection_reason ? `<div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700">${esc(d.rejection_reason)}</span></div>` : ''}
+                </div>
+            </div>`;
+        const m = document.getElementById('instReqDetModal');
+        if (window.bootstrap?.Modal) window.bootstrap.Modal.getOrCreateInstance(m).show();
+        else if (m) { m.classList.add('show'); m.style.display = 'block'; }
     });
     </script>
 </body>

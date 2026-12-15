@@ -245,34 +245,25 @@ $flashError   = flashGet('prog_error');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Student / Account</th>
+                            <th>Student</th>
                             <th>Course</th>
-                            <th class="col-priority-2">Required Lessons</th>
-                            <th>Progress %</th>
+                            <th class="col-priority-2">Lessons</th>
+                            <th>Progress</th>
                             <th class="col-priority-3">Certification</th>
-                            <th class="table-col-actions text-right">Details</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $row): ?>
                             <tr>
-                                <td>
-                                    <div class="tbl-primary-text"><?= e($row['full_name']) ?></div>
-                                    <div class="text-xs text-slate-500 font-mono">
-                                        <?= e($row['student_code']) ?>
-                                        <?= !empty($row['account_code']) ? (' &bull; ' . e($row['account_code'])) : ' &bull; No web account linked' ?>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="font-semibold text-xs text-slate-800"><?= e($row['course_title']) ?></div>
-                                    <div class="tbl-sub-text"><?= e($row['course_code']) ?></div>
-                                </td>
+                                <td class="font-semibold text-[#082038]" title="<?= e($row['full_name'] . ' | ' . $row['student_code'] . (!empty($row['account_code']) ? ' | ' . $row['account_code'] : '')) ?>"><?= e($row['full_name']) ?></td>
+                                <td title="<?= e($row['course_title'] . ' (' . $row['course_code'] . ')') ?>"><?= e($row['course_title']) ?></td>
                                 <td class="col-priority-2 text-xs">
                                     <strong><?= (int)$row['completed_required'] ?></strong> / <?= (int)$row['total_required'] ?>
                                 </td>
                                 <td>
                                     <div class="flex items-center gap-2">
-                                        <div class="w-24 h-2 bg-slate-200 rounded-full overflow-hidden">
+                                        <div class="w-20 h-2 bg-slate-200 rounded-full overflow-hidden shrink-0">
                                             <div class="h-full bg-[#0284c7]" style="width: <?= (int)$row['progress_percent'] ?>%"></div>
                                         </div>
                                         <span class="font-bold text-xs"><?= (int)$row['progress_percent'] ?>%</span>
@@ -280,14 +271,14 @@ $flashError   = flashGet('prog_error');
                                 </td>
                                 <td class="col-priority-3">
                                     <span class="cust-toggle-pill <?= ($row['certification_status'] ?? '') === 'certified' ? 'is-active' : 'is-muted' ?>">
-                                        <?= e(ucwords(str_replace('_', ' ', (string)($row['certification_status'] ?? 'not_certified')))) ?>
+                                        <?= ($row['certification_status'] ?? '') === 'certified' ? 'Certified' : 'Pending' ?>
                                     </span>
                                 </td>
                                 <td class="table-col-actions text-right">
                                     <?php if (!empty($row['account_id'])): ?>
-                                        <a href="?account_id=<?= (int)$row['account_id'] ?>&inspect_course_id=<?= (int)$row['course_id'] ?>" class="btn btn-sm btn-outline-secondary">Inspect Lessons</a>
+                                        <?= renderListingActionMenuWrap('<a href="?account_id=' . (int)$row['account_id'] . '&inspect_course_id=' . (int)$row['course_id'] . '" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Inspect Lessons</span></a>') ?>
                                     <?php else: ?>
-                                        <span class="text-xs text-slate-400 italic">Account unlinked</span>
+                                        <span class="text-xs text-slate-400">&mdash;</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -318,9 +309,9 @@ $flashError   = flashGet('prog_error');
                                 <span class="mv-meta-val"><?= e(ucwords(str_replace('_', ' ', (string)($row['certification_status'] ?? 'not_certified')))) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-end">
                             <?php if (!empty($row['account_id'])): ?>
-                                <a href="?account_id=<?= (int)$row['account_id'] ?>&inspect_course_id=<?= (int)$row['course_id'] ?>" class="mv-card-btn mv-card-btn--primary w-full justify-center">Inspect Lessons</a>
+                                <?= renderListingActionMenuWrap('<a href="?account_id=' . (int)$row['account_id'] . '&inspect_course_id=' . (int)$row['course_id'] . '" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Inspect Lessons</span></a>') ?>
                             <?php else: ?>
                                 <span class="text-xs text-slate-400 italic">Account unlinked</span>
                             <?php endif; ?>

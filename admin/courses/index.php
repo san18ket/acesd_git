@@ -304,17 +304,18 @@ $csrf         = ensureCsrfToken();
                                 </div>
                             </td>
                             <td class="table-col-actions text-right">
-                                <button
-                                    type="button"
-                                    class="act-menu-btn"
-                                    data-actions="<?= $actPayload ?>"
-                                    onclick="openCourseActionPortal(this)"
-                                    aria-label="Course actions"
-                                    aria-expanded="false"
-                                    title="Actions"
-                                >
-                                    <i class="fas fa-ellipsis-vertical"></i>
-                                </button>
+                                <?php ob_start(); ?>
+                                <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
+                                <a href="roadmap.php?course_id=<?= $cid ?>" class="action-dropdown-item" style="color:#4f46e5;"><i class="fas fa-sitemap" style="color:#6366f1;"></i> <span>Roadmap Flowchart</span></a>
+                                <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
+                                <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST" action="delete.php">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="id" value="<?= $cid ?>" />
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
+                                </form>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -353,11 +354,19 @@ $csrf         = ensureCsrfToken();
                             </div>
                             <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-inactive' ?>"><?= $isActive ? 'Active' : 'Hidden' ?></span>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="view.php?id=<?= $cid ?>" class="mv-card-btn mv-card-btn--primary"><i class="fas fa-eye"></i> View</a>
-                            <a href="edit.php?id=<?= $cid ?>" class="mv-card-btn"><i class="fas fa-pen"></i> Edit</a>
-                            <a href="roadmap.php?course_id=<?= $cid ?>" class="mv-card-btn"><i class="fas fa-sitemap"></i> Roadmap</a>
-                            <button type="button" class="mv-card-btn act-menu-btn" data-actions="<?= $actPayload ?>" onclick="openCourseActionPortal(this)" title="More Actions"><i class="fas fa-ellipsis-vertical"></i></button>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
+                            <a href="roadmap.php?course_id=<?= $cid ?>" class="action-dropdown-item" style="color:#4f46e5;"><i class="fas fa-sitemap" style="color:#6366f1;"></i> <span>Roadmap Flowchart</span></a>
+                            <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
+                            <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
+                            <div class="action-dropdown-divider"></div>
+                            <form method="POST" action="delete.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="id" value="<?= $cid ?>" />
+                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
+                            </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

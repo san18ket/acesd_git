@@ -188,11 +188,11 @@ $flashErr = flashGet('inst_inq_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Inquiry Ref</th>
-                            <th>Student Details</th>
-                            <th class="col-priority-2">Course(s)</th>
+                            <th>Inquiry ID</th>
+                            <th>Applicant</th>
+                            <th class="col-priority-2">Course</th>
                             <th class="col-priority-3">Source</th>
-                            <th class="col-priority-3">Submitted</th>
+                            <th class="col-priority-3">Date</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -204,42 +204,34 @@ $flashErr = flashGet('inst_inq_err');
                             $pillCls = $st === 'Accepted' ? 'is-active' : ($st === 'Rejected' ? 'is-inactive' : 'is-warning');
                         ?>
                         <tr>
-                            <td>
-                                <code class="tbl-code-pill font-bold"><?= e($r['application_no']) ?></code>
-                                <div class="font-mono text-xs text-sky-700 mt-0.5"><?= e($__instCentre['centre_code'] ?? '') ?></div>
-                            </td>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($r['full_name']) ?></div>
-                                <div class="tbl-sub-text"><?= e($r['mobile']) ?> &bull; <?= e($r['email']) ?></div>
-                            </td>
-                            <td class="col-priority-2 text-xs font-medium"><?= e(implode(', ', $cNames) ?: '—') ?></td>
-                            <td class="col-priority-3"><span class="badge bg-indigo-100 text-indigo-800"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?> Registration</span></td>
+                            <td class="font-mono text-xs font-bold text-[#082038]"><?= e($r['application_no']) ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= e($r['full_name'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>"><?= e($r['full_name']) ?></td>
+                            <td class="col-priority-2 text-xs font-medium" title="<?= e(implode(', ', $cNames)) ?>"><?= e(implode(', ', $cNames) ?: '—') ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e($r['registration_date']) ?></td>
                             <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>">
-                                    <?= e($st) ?>
-                                </span>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($st) ?></span>
                             </td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex gap-1 justify-end">
-                                    <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
-                                        <form method="POST" class="inline">
-                                            <?= instituteCsrfField() ?>
-                                            <input type="hidden" name="action" value="accept" />
-                                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                            <button type="submit" class="btn btn-sm btn-success">Accept</button>
-                                        </form>
-                                        <form method="POST" class="inline">
-                                            <?= instituteCsrfField() ?>
-                                            <input type="hidden" name="action" value="reject" />
-                                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                            <input type="hidden" name="reason" value="Rejected by institute during screening." />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
-                                        </form>
-                                    <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
-                                        <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="btn btn-sm btn-outline-primary">View Student</a>
-                                    <?php endif; ?>
-                                </div>
+                                <?php ob_start(); ?>
+                                <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                                    <form method="POST">
+                                        <?= instituteCsrfField() ?>
+                                        <input type="hidden" name="action" value="accept" />
+                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                        <button type="submit" class="action-dropdown-item success"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>
+                                    </form>
+                                    <form method="POST">
+                                        <?= instituteCsrfField() ?>
+                                        <input type="hidden" name="action" value="reject" />
+                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                        <input type="hidden" name="reason" value="Rejected by institute during screening." />
+                                        <button type="submit" class="action-dropdown-item danger"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>
+                                    </form>
+                                <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
+                                    <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>
+                                <?php endif; ?>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -269,25 +261,27 @@ $flashErr = flashGet('inst_inq_err');
                                 <span class="mv-meta-val"><?= e(implode(', ', $cNames) ?: '—') ?></span>
                             </div>
                         </div>
-                        <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
-                        <div class="mv-card-actions">
-                            <form method="POST" class="flex-1">
-                                <?= instituteCsrfField() ?>
-                                <input type="hidden" name="action" value="accept" />
-                                <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                <button type="submit" class="mv-card-btn mv-card-btn--success w-full justify-center">Accept</button>
-                            </form>
-                            <form method="POST" class="flex-1">
-                                <?= instituteCsrfField() ?>
-                                <input type="hidden" name="action" value="reject" />
-                                <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                <input type="hidden" name="reason" value="Rejected by institute during screening." />
-                                <button type="submit" class="mv-card-btn mv-card-btn--danger w-full justify-center">Reject</button>
-                            </form>
-                        </div>
-                        <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
-                        <div class="mv-card-actions">
-                            <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="mv-card-btn mv-card-btn--primary w-full justify-center">View Student</a>
+                        <?php if (($st === 'Pending' && !instituteIsReadOnly()) || ($st === 'Accepted' && !empty($r['approved_student_id']))): ?>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                                <form method="POST">
+                                    <?= instituteCsrfField() ?>
+                                    <input type="hidden" name="action" value="accept" />
+                                    <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item success"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>
+                                </form>
+                                <form method="POST">
+                                    <?= instituteCsrfField() ?>
+                                    <input type="hidden" name="action" value="reject" />
+                                    <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                    <input type="hidden" name="reason" value="Rejected by institute during screening." />
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>
+                                </form>
+                            <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
+                                <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>
+                            <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                         <?php endif; ?>
                     </div>

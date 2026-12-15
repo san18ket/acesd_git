@@ -1,6 +1,6 @@
 {
   "assets/src/css/admin.css": {
-    "file": "assets/adminCss-xFpHkrjP.css",
+    "file": "assets/adminCss-vcxZLC49.css",
     "name": "adminCss",
     "names": [
       "adminCss.css"
@@ -305,7 +305,7 @@
     ]
   },
   "assets/src/css/public.css": {
-    "file": "assets/publicCss-B46JKdxZ.css",
+    "file": "assets/publicCss-BvgfUZ3m.css",
     "name": "publicCss",
     "names": [
       "publicCss.css"
@@ -314,7 +314,7 @@
     "isEntry": true
   },
   "assets/src/js/admin.js": {
-    "file": "assets/adminJs-DX-xboQQ.js",
+    "file": "assets/adminJs-ylMqqGVD.js",
     "name": "adminJs",
     "src": "assets/src/js/admin.js",
     "isEntry": true

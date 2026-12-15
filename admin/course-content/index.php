@@ -60,28 +60,33 @@ $flashError   = flashGet('lms_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Courses Management</div>
-            <h1 class="page-title">LMS Course Content Builder</h1>
-        </div>
-        <div class="flex gap-2 items-center flex-wrap">
-            <form method="GET" class="flex gap-2 items-center">
-                <select name="course_id" class="form-select" onchange="this.form.submit()">
-                    <?php if (empty($courses)): ?>
-                        <option value="0">No courses created yet</option>
-                    <?php else: ?>
-                        <?php foreach ($courses as $c): ?>
-                            <option value="<?= (int)$c['id'] ?>" <?= (int)$c['id'] === $selectedCourseId ? 'selected' : '' ?>>
-                                <?= e($c['course_code']) ?> &mdash; <?= e($c['title']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </select>
-            </form>
-            <a href="<?= e(adminUrl('courses/index.php')) ?>" class="btn-outline-grad">All Courses</a>
-        </div>
-    </div>
+    <?php
+    $ccActions = '<form method="GET" class="inline-flex items-center"><select name="course_id" class="form-select form-select-sm" onchange="this.form.submit()">';
+    if (empty($courses)) {
+        $ccActions .= '<option value="0">No courses created yet</option>';
+    } else {
+        foreach ($courses as $c) {
+            $ccActions .= '<option value="' . (int)$c['id'] . '"' . ((int)$c['id'] === $selectedCourseId ? ' selected' : '') . '>' . e($c['course_code']) . ' — ' . e($c['title']) . '</option>';
+        }
+    }
+    $ccActions .= '</select></form><a href="' . e(adminUrl('courses/index.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>All Courses</span></a>';
+    echo renderListingPageHeader([
+        'title'       => 'LMS Course Content Builder',
+        'description' => 'Organize course modules, video/text lessons, and downloadable student study resources.',
+        'icon'        => 'fas fa-cubes',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses', 'url' => adminUrl('courses/index.php')],
+            ['label' => 'LMS Content'],
+        ],
+        'actions'     => $ccActions,
+    ]);
+    echo renderListingMobileHeader([
+        'title'       => 'LMS Content',
+        'back_url'    => adminUrl('courses/index.php'),
+        'show_search' => false,
+    ]);
+    ?>
 
     <?php if ($flashSuccess): ?>
         <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">

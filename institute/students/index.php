@@ -217,10 +217,11 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Student ID &amp; Name</th>
-                            <th>Course &amp; Enroll No.</th>
+                            <th>Student ID</th>
+                            <th>Student</th>
+                            <th>Course</th>
                             <th class="col-priority-3">Source</th>
-                            <th>Training Status</th>
+                            <th>Training</th>
                             <th class="col-priority-2">Certificate</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -231,41 +232,35 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             $pillCls = $st === 'certified' ? 'is-active' : ($st === 'completed' ? 'is-info' : 'is-warning');
                         ?>
                         <tr>
-                            <td>
-                                <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="tbl-primary-text text-slate-900 no-underline hover:text-sky-700"><?= e($r['student_name']) ?></a>
-                                <div class="font-mono text-xs text-sky-700"><?= e($r['student_code']) ?> &bull; <?= e($r['mobile']) ?></div>
+                            <td class="font-mono text-xs text-sky-700 font-bold"><?= e($r['student_code']) ?></td>
+                            <td title="<?= e($r['student_name'] . ' | ' . $r['mobile']) ?>">
+                                <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="font-semibold text-[#082038] no-underline hover:text-sky-700"><?= e($r['student_name']) ?></a>
                             </td>
-                            <td>
-                                <div class="font-semibold text-xs text-slate-800"><?= e($r['course_title']) ?></div>
-                                <div class="font-mono text-xs text-slate-500"><?= e($r['enrollment_no'] ?? '') ?> <?= !empty($r['batch_name']) ? '• ' . e($r['batch_name']) : '' ?></div>
+                            <td title="<?= e($r['course_title'] . (!empty($r['enrollment_no']) ? ' | ' . $r['enrollment_no'] : '')) ?>"><?= e($r['course_title']) ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></td>
+                            <td title="<?= !empty($r['completion_grade']) ? 'Grade: ' . e($r['completion_grade']) : '' ?>">
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span>
                             </td>
-                            <td class="col-priority-3"><span class="badge bg-indigo-100 text-indigo-800"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></span></td>
-                            <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>">
-                                    <?= e(ucfirst($st)) ?>
-                                </span>
-                                <?php if (!empty($r['completion_grade'])): ?>
-                                    <div class="tbl-sub-text mt-0.5">Grade: <strong><?= e($r['completion_grade']) ?></strong></div>
-                                <?php endif; ?>
-                            </td>
-                            <td class="col-priority-2 text-xs">
+                            <td class="col-priority-2 font-mono text-xs">
                                 <?php if (!empty($r['issued_certificate_id'])): ?>
-                                    <span class="font-mono font-bold text-emerald-700"><?= e($r['issued_certificate_id']) ?></span>
+                                    <span class="font-bold text-emerald-700"><?= e($r['issued_certificate_id']) ?></span>
                                 <?php elseif (!empty($r['cert_req_no'])): ?>
-                                    <span class="font-mono text-sky-700"><?= e($r['cert_req_no']) ?> (<?= e($r['cert_req_status']) ?>)</span>
+                                    <span class="text-sky-700" title="Status: <?= e($r['cert_req_status']) ?>"><?= e($r['cert_req_no']) ?></span>
                                 <?php else: ?>
-                                    <span class="text-slate-400">Not Requested</span>
+                                    <span class="text-slate-400">—</span>
                                 <?php endif; ?>
                             </td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex gap-1 justify-end flex-wrap">
-                                    <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="btn btn-sm btn-outline-primary">View</a>
-                                    <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
-                                        <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="btn btn-sm btn-outline-success">Complete</a>
-                                    <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && !instituteIsReadOnly()): ?>
-                                        <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="btn btn-sm btn-outline-info">Request Cert</a>
-                                    <?php endif; ?>
-                                </div>
+                                <?php ob_start(); ?>
+                                <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
+                                <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Mark Complete</span></a>
+                                <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && !instituteIsReadOnly()): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></a>
+                                <?php endif; ?>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -302,13 +297,17 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                 <span class="mv-meta-val font-mono"><?= !empty($r['issued_certificate_id']) ? e($r['issued_certificate_id']) : (!empty($r['cert_req_no']) ? e($r['cert_req_no']) : 'Not Requested') ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="mv-card-btn mv-card-btn--primary">View Profile</a>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
                             <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
-                                <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="mv-card-btn mv-card-btn--success">Complete</a>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Mark Complete</span></a>
                             <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && !instituteIsReadOnly()): ?>
-                                <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="mv-card-btn">Request Cert</a>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></a>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

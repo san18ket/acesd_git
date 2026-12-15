@@ -168,13 +168,12 @@ $ordQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                     <thead>
                         <tr>
                             <th>Order Ref</th>
-                            <th>Student Account</th>
+                            <th>Student</th>
                             <th class="col-priority-2">Mode</th>
-                            <th>Items / Total</th>
+                            <th>Amount</th>
                             <th>Status</th>
-                            <th class="col-priority-3">Fulfilled</th>
                             <th class="col-priority-3">Created</th>
-                            <th class="table-col-actions text-right">Action</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -187,25 +186,18 @@ $ordQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                             };
                         ?>
                             <tr>
-                                <td><code class="tbl-code-pill font-bold text-[#082038]"><?= e($row['order_ref']) ?></code></td>
-                                <td>
-                                    <div class="tbl-primary-text"><?= e($row['account_name']) ?></div>
-                                    <div class="tbl-sub-text"><?= e($row['account_code']) ?> &bull; <?= e($row['account_email']) ?></div>
-                                </td>
+                                <td class="font-mono text-xs font-bold text-[#082038]"><?= e($row['order_ref']) ?></td>
+                                <td class="font-semibold text-slate-800" title="<?= e($row['account_name'] . ' (' . $row['account_code'] . ') | ' . $row['account_email']) ?>"><?= e($row['account_name']) ?></td>
                                 <td class="col-priority-2">
                                     <span class="cust-toggle-pill <?= (int)$row['is_sandbox'] === 1 ? 'is-warning' : 'is-active' ?>">
-                                        <?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX TEST' : 'LIVE' ?>
+                                        <?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX' : 'LIVE' ?>
                                     </span>
                                 </td>
-                                <td>
-                                    <strong class="font-mono text-xs"><?= e($row['currency']) ?> <?= e($row['total_amount']) ?></strong>
-                                    <div class="tbl-sub-text"><?= (int)$row['items_count'] ?> item(s) &bull; <?= (int)$row['payments_count'] ?> txn</div>
-                                </td>
+                                <td class="font-mono font-bold text-xs" title="<?= (int)$row['items_count'] ?> item(s) | <?= (int)$row['payments_count'] ?> txn"><?= e($row['currency']) ?> <?= e($row['total_amount']) ?></td>
                                 <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span></td>
-                                <td class="col-priority-3 text-xs text-slate-600"><?= e($row['fulfilled_at'] ?: '-') ?></td>
-                                <td class="col-priority-3 text-xs text-slate-500"><?= e($row['created_at']) ?></td>
+                                <td class="col-priority-3 text-xs text-slate-500"><?= e(date('d M Y', strtotime((string)$row['created_at']))) ?></td>
                                 <td class="table-col-actions text-right">
-                                    <a href="view.php?id=<?= (int)$row['id'] ?>" class="btn btn-sm btn-outline-secondary">Inspect</a>
+                                    <?= renderListingActionMenuWrap('<a href="view.php?id=' . (int)$row['id'] . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Inspect Order</span></a>') ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -242,8 +234,8 @@ $ordQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                                 <span class="mv-meta-val"><?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX TEST' : 'LIVE' ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="view.php?id=<?= (int)$row['id'] ?>" class="mv-card-btn mv-card-btn--primary w-full justify-center">Inspect Order</a>
+                        <div class="mv-card-actions justify-end">
+                            <?= renderListingActionMenuWrap('<a href="view.php?id=' . (int)$row['id'] . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Inspect Order</span></a>') ?>
                         </div>
                     </div>
                 </div>

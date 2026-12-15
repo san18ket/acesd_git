@@ -49,32 +49,37 @@ $flashError       = flashGet('roadmap_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Courses Management</div>
-            <h1 class="page-title">Course Roadmap Flowchart Builder</h1>
-        </div>
-        <div class="flex gap-2 items-center flex-wrap">
-            <?php if (!empty($courses)): ?>
-            <form method="GET" class="flex gap-2 items-center">
-                <select name="course_id" class="form-select" onchange="this.form.submit()" aria-label="Select course">
-                    <?php foreach ($courses as $c): ?>
-                        <option value="<?= (int)$c['id'] ?>" <?= (int)$c['id'] === $selectedCourseId ? 'selected' : '' ?>>
-                            <?= e($c['course_code']) ?> &mdash; <?= e($c['title']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </form>
-            <?php endif; ?>
-            <?php if ($selectedCourse): ?>
-                <a href="edit.php?id=<?= $selectedCourseId ?>" class="btn-outline-grad"><i class="fas fa-pen"></i> Edit Course</a>
-                <a href="<?= e(appUrl('syllabus.php?id=' . $selectedCourseId)) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-grad">
-                    <i class="fas fa-external-link-alt"></i> Live Syllabus
-                </a>
-            <?php endif; ?>
-            <a href="index.php" class="btn-back"><i class="fas fa-arrow-left"></i> All Courses</a>
-        </div>
-    </div>
+    <?php
+    $rmActions = '';
+    if (!empty($courses)) {
+        $rmActions .= '<form method="GET" class="inline-flex items-center"><select name="course_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Select course">';
+        foreach ($courses as $c) {
+            $rmActions .= '<option value="' . (int)$c['id'] . '"' . ((int)$c['id'] === $selectedCourseId ? ' selected' : '') . '>' . e($c['course_code']) . ' — ' . e($c['title']) . '</option>';
+        }
+        $rmActions .= '</select></form>';
+    }
+    if ($selectedCourse) {
+        $rmActions .= '<a href="edit.php?id=' . $selectedCourseId . '" class="btn btn-outline"><i class="fas fa-pen"></i><span>Edit</span></a>'
+                    . '<a href="' . e(appUrl('syllabus.php?id=' . $selectedCourseId)) . '" target="_blank" rel="noopener noreferrer" class="btn btn-outline"><i class="fas fa-external-link-alt"></i><span>Syllabus</span></a>';
+    }
+    $rmActions .= '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Courses</span></a>';
+    echo renderListingPageHeader([
+        'title'       => 'Course Roadmap Builder',
+        'description' => 'Configure stage-by-stage learning progression milestones for courses.',
+        'icon'        => 'fas fa-sitemap',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses', 'url' => adminUrl('courses/index.php')],
+            ['label' => 'Roadmap Builder'],
+        ],
+        'actions'     => $rmActions,
+    ]);
+    echo renderListingMobileHeader([
+        'title'       => 'Roadmap Builder',
+        'back_url'    => adminUrl('courses/index.php'),
+        'show_search' => false,
+    ]);
+    ?>
 
     <?php if ($flashSuccess): ?>
         <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">

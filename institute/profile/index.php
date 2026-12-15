@@ -44,15 +44,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Profile &amp; Governance</div>
-            <h1 class="page-title">Institute Profile</h1>
-        </div>
-        <a href="<?= e(instituteUrl('profile/authorization-certificate.php')) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
-            <i class="fas fa-file-contract mr-1"></i> View Authorization Certificate
-        </a>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => 'Institute Profile',
+        'description' => 'Official ACESD authorization status, registered centre code, and contact details.',
+        'icon'        => 'fas fa-id-card',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
+            ['label' => 'Institute Profile'],
+        ],
+        'actions'     => '<a href="' . e(instituteUrl('profile/authorization-certificate.php')) . '" class="btn btn-primary"><i class="fas fa-file-contract"></i><span>Authorization Certificate</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => 'Institute Profile',
+        'back_url'    => instituteUrl('index.php'),
+        'show_search' => false,
+        'action_html' => '<a href="' . e(instituteUrl('profile/authorization-certificate.php')) . '" class="mv-add-btn"><i class="fas fa-file-contract"></i><span>Auth Cert</span></a>',
+    ]) ?>
 
     <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
     <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>

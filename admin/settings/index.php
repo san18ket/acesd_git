@@ -24,13 +24,22 @@ $manifestReady = !empty(getViteManifest());
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">System &amp; Audit</div>
-            <h1 class="page-title">Runtime Configuration &amp; Diagnostics</h1>
-        </div>
-        <a href="activity_logs.php" class="btn-outline-grad"><i class="fas fa-history mr-1"></i> Activity Logs</a>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => 'Runtime Configuration & Diagnostics',
+        'description' => 'Read-only inspection of environment security, database schema version, storage, and payment setup.',
+        'icon'        => 'fas fa-gear',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Settings'],
+        ],
+        'actions'     => '<a href="activity_logs.php" class="btn btn-outline"><i class="fas fa-history"></i><span>Activity Logs</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => 'Settings',
+        'back_url'    => adminUrl('index.php'),
+        'show_search' => false,
+        'action_html' => '<a href="activity_logs.php" class="mv-add-btn"><i class="fas fa-history"></i><span>Logs</span></a>',
+    ]) ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
         <div class="lg:col-span-6">

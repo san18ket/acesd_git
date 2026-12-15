@@ -271,10 +271,10 @@ $flashError   = flashGet('enr_error');
                         <tr>
                             <th>Student</th>
                             <th>Course</th>
-                            <th class="col-priority-2">Source / Order</th>
-                            <th>Access Status</th>
-                            <th class="col-priority-3">Certification</th>
-                            <th class="table-col-actions text-right">Controls</th>
+                            <th class="col-priority-2">Source</th>
+                            <th>Access</th>
+                            <th class="col-priority-3">Certificate</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -287,54 +287,45 @@ $flashError   = flashGet('enr_error');
                             };
                         ?>
                             <tr>
-                                <td>
-                                    <div class="tbl-primary-text"><?= e($row['full_name']) ?></div>
-                                    <div class="text-xs font-mono text-[#0369a1]"><?= e($row['student_code']) ?></div>
-                                </td>
-                                <td>
-                                    <div class="font-semibold text-slate-800 text-xs"><?= e($row['course_title']) ?></div>
-                                    <div class="tbl-sub-text"><?= e($row['course_code']) ?></div>
-                                </td>
-                                <td class="col-priority-2">
-                                    <span class="badge bg-slate-100 text-slate-700"><?= e(str_replace('_', ' ', (string)($row['enrollment_source'] ?? 'manual'))) ?></span>
-                                    <?php if (!empty($row['order_ref'])): ?>
-                                        <div class="text-xs font-mono text-amber-700 mt-0.5"><?= e($row['order_ref']) ?></div>
-                                    <?php endif; ?>
-                                </td>
+                                <td class="font-semibold text-[#082038]" title="<?= e($row['full_name'] . ' (' . $row['student_code'] . ')') ?>"><?= e($row['full_name']) ?></td>
+                                <td title="<?= e($row['course_title'] . ' (' . $row['course_code'] . ')') ?>"><?= e($row['course_title']) ?></td>
+                                <td class="col-priority-2 text-xs text-slate-600" title="<?= !empty($row['order_ref']) ? 'Order: ' . e($row['order_ref']) : '' ?>"><?= e(ucwords(str_replace('_', ' ', (string)($row['enrollment_source'] ?? 'manual')))) ?></td>
                                 <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span></td>
                                 <td class="col-priority-3">
                                     <span class="cust-toggle-pill <?= ($row['certification_status'] ?? '') === 'certified' ? 'is-active' : 'is-muted' ?>">
-                                        <?= e(ucwords(str_replace('_', ' ', (string)($row['certification_status'] ?? 'not_certified')))) ?>
+                                        <?= ($row['certification_status'] ?? '') === 'certified' ? 'Certified' : 'Pending' ?>
                                     </span>
                                 </td>
                                 <td class="table-col-actions text-right">
-                                    <div class="inline-flex gap-1 justify-end flex-wrap">
-                                        <?php if ($st !== 'active'): ?>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="set_status" />
-                                                <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
-                                                <input type="hidden" name="new_status" value="active" />
-                                                <button type="submit" class="btn btn-sm bg-emerald-600 text-white">Reactivate</button>
-                                            </form>
-                                        <?php endif; ?>
-                                        <?php if ($st === 'active'): ?>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="set_status" />
-                                                <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
-                                                <input type="hidden" name="new_status" value="suspended" />
-                                                <button type="submit" class="btn btn-sm bg-amber-600 text-white">Suspend</button>
-                                            </form>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="set_status" />
-                                                <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
-                                                <input type="hidden" name="new_status" value="revoked" />
-                                                <button type="submit" class="btn btn-sm bg-red-600 text-white">Revoke</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php ob_start(); ?>
+                                    <a href="../students/view.php?id=<?= (int)$row['student_id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Student</span></a>
+                                    <?php if ($st !== 'active'): ?>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="set_status" />
+                                            <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
+                                            <input type="hidden" name="new_status" value="active" />
+                                            <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Reactivate</span></button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <?php if ($st === 'active'): ?>
+                                        <div class="action-dropdown-divider"></div>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="set_status" />
+                                            <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
+                                            <input type="hidden" name="new_status" value="suspended" />
+                                            <button type="submit" class="action-dropdown-item warning"><i class="fas fa-pause-circle"></i> <span>Suspend</span></button>
+                                        </form>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="set_status" />
+                                            <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
+                                            <input type="hidden" name="new_status" value="revoked" />
+                                            <button type="submit" class="action-dropdown-item danger"><i class="fas fa-ban"></i> <span>Revoke Access</span></button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -371,32 +362,36 @@ $flashError   = flashGet('enr_error');
                                 <span class="mv-meta-val"><?= e(ucwords(str_replace('_', ' ', (string)($row['certification_status'] ?? 'not_certified')))) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="../students/view.php?id=<?= (int)$row['student_id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Student</span></a>
                             <?php if ($st !== 'active'): ?>
-                                <form method="POST" class="flex-1">
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="set_status" />
                                     <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
                                     <input type="hidden" name="new_status" value="active" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--success w-full justify-center">Reactivate</button>
+                                    <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Reactivate</span></button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($st === 'active'): ?>
-                                <form method="POST" class="inline">
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="set_status" />
                                     <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
                                     <input type="hidden" name="new_status" value="suspended" />
-                                    <button type="submit" class="mv-card-btn">Suspend</button>
+                                    <button type="submit" class="action-dropdown-item warning"><i class="fas fa-pause-circle"></i> <span>Suspend</span></button>
                                 </form>
-                                <form method="POST" class="inline">
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="set_status" />
                                     <input type="hidden" name="enrollment_id" value="<?= (int)$row['id'] ?>" />
                                     <input type="hidden" name="new_status" value="revoked" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--danger">Revoke</button>
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-ban"></i> <span>Revoke Access</span></button>
                                 </form>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

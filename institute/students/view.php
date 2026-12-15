@@ -22,13 +22,22 @@ $enrollments = (array)($scoped['institute_enrollments'] ?? []);
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Student Profile</div>
-            <h1 class="page-title"><?= e($student['full_name']) ?></h1>
-        </div>
-        <a href="<?= e(instituteUrl('students/index.php')) ?>" class="btn btn-sm btn-outline-secondary">&larr; Back to Students</a>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => (string)$student['full_name'],
+        'description' => 'Student Code: ' . (string)$student['student_id'] . ' | Course Enrollments & Credentials',
+        'icon'        => 'fas fa-user-graduate',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
+            ['label' => 'Students', 'url' => instituteUrl('students/index.php')],
+            ['label' => (string)$student['full_name']],
+        ],
+        'actions'     => '<a href="' . e(instituteUrl('students/index.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Students</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => (string)$student['full_name'],
+        'back_url'    => instituteUrl('students/index.php'),
+        'show_search' => false,
+    ]) ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <div class="glass-card">
@@ -54,18 +63,19 @@ $enrollments = (array)($scoped['institute_enrollments'] ?? []);
 
         <div class="glass-card lg:col-span-2">
             <h5 class="font-bold text-sm mb-3">Enrollments at <?= e($__instCentre['centre_name']) ?></h5>
-            <div class="table-responsive">
-                <table class="table align-middle text-xs">
-                    <thead><tr><th>Course</th><th>Enrollment No.</th><th>Source</th><th>Training Status</th><th>Certificate</th></tr></thead>
+            <div class="modern-table-container !mb-0 !p-2">
+                <table class="modern-table">
+                    <thead><tr><th>Course</th><th>Enrollment No.</th><th class="col-priority-3">Source</th><th>Training Status</th><th>Certificate</th></tr></thead>
                     <tbody>
                         <?php foreach ($enrollments as $eRow): ?>
                         <tr>
-                            <td class="font-semibold"><?= e($eRow['course_title']) ?> (<?= e($eRow['course_code']) ?>)</td>
-                            <td class="font-mono"><?= e($eRow['enrollment_no'] ?? '') ?></td>
-                            <td><?= e(ucfirst((string)($eRow['registration_source'] ?? 'self'))) ?></td>
-                            <td>
-                                <?= e(ucfirst((string)$eRow['status'])) ?>
-                                <?php if (!empty($eRow['completion_grade'])): ?> — Grade: <strong><?= e($eRow['completion_grade']) ?></strong><?php endif; ?>
+                            <td class="font-semibold" title="<?= e($eRow['course_title'] . ' (' . $eRow['course_code'] . ')') ?>"><?= e($eRow['course_title']) ?></td>
+                            <td class="font-mono text-xs"><?= e($eRow['enrollment_no'] ?? '') ?></td>
+                            <td class="col-priority-3 text-xs"><?= e(ucfirst((string)($eRow['registration_source'] ?? 'self'))) ?></td>
+                            <td title="<?= !empty($eRow['completion_grade']) ? 'Grade: ' . e($eRow['completion_grade']) : '' ?>">
+                                <span class="cust-toggle-pill <?= $eRow['status'] === 'certified' ? 'is-active' : ($eRow['status'] === 'completed' ? 'is-info' : 'is-warning') ?>">
+                                    <?= e(ucfirst((string)$eRow['status'])) ?>
+                                </span>
                             </td>
                             <td>
                                 <?php if (!empty($eRow['issued_cert_code'])): ?>

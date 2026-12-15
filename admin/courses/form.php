@@ -25,20 +25,26 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Courses Management</div>
-            <h1 class="page-title"><?= $pageHeading ?></h1>
-        </div>
-        <div class="flex gap-2">
-            <?php if ($isEdit): ?>
-                <a href="view.php?id=<?= $courseId ?>" class="btn-outline-grad"><i class="fas fa-eye"></i> View</a>
-            <?php endif; ?>
-            <a href="index.php" class="btn-back">
-                <i class="fas fa-arrow-left"></i> Back<?= $isEdit ? '' : ' to Courses' ?>
-            </a>
-        </div>
-    </div>
+    <?php
+    $cFormAct = $isEdit ? '<a href="view.php?id=' . $courseId . '" class="btn btn-outline"><i class="fas fa-eye"></i><span>View</span></a>' : '';
+    $cFormAct .= '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back' . ($isEdit ? '' : ' to Courses') . '</span></a>';
+    echo renderListingPageHeader([
+        'title'       => $pageHeading,
+        'description' => 'Configure course metadata, fees, syllabus details, and LMS visibility.',
+        'icon'        => 'fas fa-book-open',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses', 'url' => adminUrl('courses/index.php')],
+            ['label' => $pageHeading],
+        ],
+        'actions'     => $cFormAct,
+    ]);
+    echo renderListingMobileHeader([
+        'title'       => $pageHeading,
+        'back_url'    => adminUrl('courses/index.php'),
+        'show_search' => false,
+    ]);
+    ?>
 
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger rounded-2xl"><i class="fas fa-exclamation-circle mr-1"></i> <?= e($error) ?></div>

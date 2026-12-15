@@ -59,10 +59,22 @@ $csrf = ensureCsrfToken();
         <div class="container py-5" style="max-width:520px;">
     <?php endif; ?>
 
-    <div class="page-header mb-4">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Account Security</div>
-        <h1 class="page-title"><?= $isForcedFirstLogin ? 'Set Your New Institute Password' : 'Change Portal Password' ?></h1>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => $isForcedFirstLogin ? 'Set Your New Institute Password' : 'Change Portal Password',
+        'description' => 'Update your Authorized Institute Portal account credentials.',
+        'icon'        => 'fas fa-key',
+        'breadcrumbs' => $isForcedFirstLogin ? [] : [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
+            ['label' => 'Change Password'],
+        ],
+    ]) ?>
+    <?php if (!$isForcedFirstLogin): ?>
+        <?= renderListingMobileHeader([
+            'title'       => 'Change Password',
+            'back_url'    => instituteUrl('index.php'),
+            'show_search' => false,
+        ]) ?>
+    <?php endif; ?>
 
     <?php if ($isForcedFirstLogin): ?>
     <div class="alert alert-warning rounded-2xl text-xs mb-4">

@@ -41,33 +41,30 @@ $csrf         = ensureCsrfToken();
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
+    <div class="bookings-page-view">
     <?php
-    $notifActions = [
-        ['label' => 'All', 'url' => 'index.php', 'class' => !$unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
-        ['label' => 'Unread Only (' . (int)$unreadCnt . ')', 'url' => 'index.php?unread=1', 'class' => $unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
-    ];
-    $markAllForm = '';
+    $notifActions = '<a href="index.php" class="btn ' . (!$unreadOnly ? 'btn-primary' : 'btn-outline') . '"><i class="fas fa-list"></i><span>All</span></a>'
+                  . '<a href="index.php?unread=1" class="btn ' . ($unreadOnly ? 'btn-primary' : 'btn-outline') . '"><i class="fas fa-bell"></i><span>Unread (' . (int)$unreadCnt . ')</span></a>';
     if ($unreadCnt > 0) {
-        $markAllForm = '<form method="POST" class="inline"><input type="hidden" name="csrf_token" value="' . e($csrf) . '" /><input type="hidden" name="action" value="mark_all_read" /><button type="submit" class="btn-outline-hdr"><i class="fas fa-check-double"></i> Mark All Read</button></form>';
+        $notifActions .= '<form method="POST" class="inline"><input type="hidden" name="csrf_token" value="' . e($csrf) . '" /><input type="hidden" name="action" value="mark_all_read" /><button type="submit" class="btn btn-outline"><i class="fas fa-check-double"></i><span>Mark All Read</span></button></form>';
     }
-    renderListingPageHeader([
-        'kicker'      => 'System Alerts',
+    echo renderListingPageHeader([
         'title'       => 'Notifications',
         'description' => (int)$unreadCnt . ' unread notification(s) across ACESD admin workflows.',
+        'icon'        => 'fas fa-bell',
         'breadcrumbs' => [
-            ['label' => 'Dashboard', 'url' => adminUrl('index.php')],
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
             ['label' => 'Notifications'],
         ],
         'actions'     => $notifActions,
-        'extra_html'  => $markAllForm,
     ]);
-    renderListingMobileHeader([
+    echo renderListingMobileHeader([
         'title'       => 'Notifications',
+        'back_url'    => adminUrl('index.php'),
         'show_search' => false,
-        'show_filter' => false,
-        'action_btn'  => $unreadOnly
-            ? ['label' => 'All', 'url' => 'index.php', 'icon' => 'fa-list']
-            : ['label' => 'Unread', 'url' => 'index.php?unread=1', 'icon' => 'fa-bell'],
+        'action_html' => $unreadOnly
+            ? '<a href="index.php" class="mv-add-btn"><i class="fas fa-list"></i><span>All</span></a>'
+            : '<a href="index.php?unread=1" class="mv-add-btn"><i class="fas fa-bell"></i><span>Unread (' . (int)$unreadCnt . ')</span></a>',
     ]);
     ?>
 

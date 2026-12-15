@@ -77,15 +77,21 @@ if ($freshRow) {
     $rowHtml  = renderCertRequestDesktopRow($freshRow);
     $cardHtml = renderCertRequestMobileCard($freshRow);
 }
-$stats    = getCertificateRequestStats(null);
+$stats      = getCertificateRequestStats(null);
+$redirectUrl = '';
+if ($action === 'approve' && !empty($res['success'])) {
+    flashSet('cert_req_ok', (string)($res['message'] ?? 'Certificate request approved and moved to Approved Requests.'));
+    $redirectUrl = 'requests.php?status=approved';
+}
 
 echo json_encode([
-    'success'     => true,
-    'message'     => (string)($res['message'] ?? 'Updated successfully.'),
-    'result'      => $res,
-    'request'     => $freshRow,
-    'eligibility' => $freshRow['eligibility'] ?? null,
-    'row_html'    => $rowHtml,
-    'card_html'   => $cardHtml,
-    'stats'       => $stats,
+    'success'      => true,
+    'message'      => (string)($res['message'] ?? 'Updated successfully.'),
+    'result'       => $res,
+    'request'      => $freshRow,
+    'eligibility'  => $freshRow['eligibility'] ?? null,
+    'row_html'     => $rowHtml,
+    'card_html'    => $cardHtml,
+    'stats'        => $stats,
+    'redirect_url' => $redirectUrl,
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

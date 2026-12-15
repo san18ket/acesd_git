@@ -174,24 +174,26 @@ $catKpiCards = [
                                             </span>
                                         </td>
                                         <td class="table-col-actions text-right">
-                                            <div class="inline-flex gap-1.5 justify-end flex-wrap">
-                                                <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                                <form method="POST" class="inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="toggle_category" />
-                                                    <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
-                                                    <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
-                                                    <button type="submit" class="btn btn-sm btn-outline-primary">
-                                                        <?= (int)$cat['status'] === 1 ? 'Hide' : 'Activate' ?>
-                                                    </button>
-                                                </form>
-                                                <form method="POST" class="inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete_category" />
-                                                    <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                                                </form>
-                                            </div>
+                                            <?php ob_start(); ?>
+                                            <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
+                                            <form method="POST">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="toggle_category" />
+                                                <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                                <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
+                                                <button type="submit" class="action-dropdown-item <?= (int)$cat['status'] === 1 ? 'warning' : 'success' ?>">
+                                                    <i class="fas <?= (int)$cat['status'] === 1 ? 'fa-eye-slash' : 'fa-check-circle' ?>"></i>
+                                                    <span><?= (int)$cat['status'] === 1 ? 'Hide Category' : 'Activate Category' ?></span>
+                                                </button>
+                                            </form>
+                                            <div class="action-dropdown-divider"></div>
+                                            <form method="POST">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="action" value="delete_category" />
+                                                <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
+                                            </form>
+                                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -213,21 +215,27 @@ $catKpiCards = [
                                         <?= (int)$cat['status'] === 1 ? 'Active' : 'Hidden' ?>
                                     </span>
                                 </div>
-                                <div class="mv-card-actions">
-                                    <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="mv-card-btn mv-card-btn--primary">Edit</a>
-                                    <form method="POST" class="inline">
+                                <div class="mv-card-actions justify-end">
+                                    <?php ob_start(); ?>
+                                    <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
+                                    <form method="POST">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="toggle_category" />
                                         <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
                                         <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
-                                        <button type="submit" class="mv-card-btn"><?= (int)$cat['status'] === 1 ? 'Hide' : 'Activate' ?></button>
+                                        <button type="submit" class="action-dropdown-item <?= (int)$cat['status'] === 1 ? 'warning' : 'success' ?>">
+                                            <i class="fas <?= (int)$cat['status'] === 1 ? 'fa-eye-slash' : 'fa-check-circle' ?>"></i>
+                                            <span><?= (int)$cat['status'] === 1 ? 'Hide Category' : 'Activate Category' ?></span>
+                                        </button>
                                     </form>
-                                    <form method="POST" class="inline">
+                                    <div class="action-dropdown-divider"></div>
+                                    <form method="POST">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete_category" />
                                         <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
-                                        <button type="submit" class="mv-card-btn mv-card-btn--danger">Delete</button>
+                                        <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
                                     </form>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </div>
                             </div>
                         </div>

@@ -233,17 +233,18 @@ $flashError   = flashGet('sbx_error');
                                 <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span></td>
                                 <td class="col-priority-3 text-xs text-slate-500"><?= e($ord['fulfilled_at'] ?: '-') ?></td>
                                 <td class="table-col-actions text-right">
-                                    <div class="inline-flex gap-1">
-                                        <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="btn btn-sm btn-outline-secondary">Details</a>
-                                        <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="cancel_order" />
-                                                <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>" />
-                                                <button type="submit" class="btn btn-sm bg-red-600 text-white">Cancel</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php ob_start(); ?>
+                                    <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Order Details</span></a>
+                                    <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
+                                        <div class="action-dropdown-divider"></div>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="cancel_order" />
+                                            <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>" />
+                                            <button type="submit" class="action-dropdown-item danger"><i class="fas fa-times-circle"></i> <span>Cancel Order</span></button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -266,16 +267,19 @@ $flashError   = flashGet('sbx_error');
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="mv-card-btn mv-card-btn--primary">Details</a>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Order Details</span></a>
                             <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
-                                <form method="POST" class="inline">
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="cancel_order" />
                                     <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--danger">Cancel</button>
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-times-circle"></i> <span>Cancel Order</span></button>
                                 </form>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

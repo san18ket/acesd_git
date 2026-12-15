@@ -23,21 +23,25 @@ $isActive = (int)$course['status'] === 1;
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Course Details</div>
-            <h1 class="page-title"><?= e($course['title']) ?></h1>
-            <div class="mt-2 flex flex-wrap gap-2">
-                <span class="badge bg-[#0284c7] text-white"><?= e($course['course_code']) ?></span>
-                <span class="badge <?= $isActive ? 'bg-emerald-600 text-white' : 'bg-slate-500 text-white' ?>"><?= $isActive ? 'Active (Visible on Home)' : 'Hidden / Archived' ?></span>
-                <span class="badge bg-slate-100 text-slate-800 border border-slate-200">Slug: <?= e($course['slug']) ?></span>
-            </div>
-        </div>
-        <div class="flex gap-2">
-            <a href="edit.php?id=<?= $id ?>" class="btn-primary-grad"><i class="fas fa-pen"></i> Edit</a>
-            <a href="index.php" class="btn-back"><i class="fas fa-arrow-left"></i> Back</a>
-        </div>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => (string)$course['title'],
+        'description' => 'Code: ' . (string)$course['course_code'] . ' | Slug: ' . (string)$course['slug'],
+        'badge'       => $isActive ? 'Active (Public)' : 'Hidden / Archived',
+        'icon'        => 'fas fa-book-open',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses', 'url' => adminUrl('courses/index.php')],
+            ['label' => 'Course Details'],
+        ],
+        'actions'     => '<a href="edit.php?id=' . $id . '" class="btn btn-primary"><i class="fas fa-pen"></i><span>Edit</span></a>'
+                       . '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => (string)$course['title'],
+        'back_url'    => adminUrl('courses/index.php'),
+        'show_search' => false,
+        'action_html' => '<a href="edit.php?id=' . $id . '" class="mv-add-btn"><i class="fas fa-pen"></i><span>Edit</span></a>',
+    ]) ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-8">

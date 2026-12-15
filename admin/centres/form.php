@@ -20,13 +20,22 @@ $submitLabel = $isEdit ? 'Save Changes' : 'Save Location';
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Centres Management</div>
-            <h1 class="page-title"><?= $pageHeading ?></h1>
-        </div>
-        <a href="index.php" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Locations</a>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => $pageHeading,
+        'description' => 'Configure official enrollment office or authorised partner institute details.',
+        'icon'        => 'fas fa-building',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Locations', 'url' => adminUrl('centres/index.php')],
+            ['label' => $pageHeading],
+        ],
+        'actions'     => '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Locations</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => $pageHeading,
+        'back_url'    => adminUrl('centres/index.php'),
+        'show_search' => false,
+    ]) ?>
 
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger rounded-2xl"><i class="fas fa-exclamation-circle mr-1"></i> <?= e($error) ?></div>

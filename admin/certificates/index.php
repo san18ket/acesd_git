@@ -277,11 +277,11 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th>Cert ID</th>
                             <th>Student</th>
                             <th class="col-priority-2">Student ID</th>
-                            <th class="col-priority-2">Certificates / Courses</th>
-                            <th>Latest Cert ID</th>
-                            <th class="col-priority-3">Issue Date</th>
+                            <th class="col-priority-2">Course</th>
+                            <th class="col-priority-3">Issued</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -304,27 +304,13 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                         ]), ENT_QUOTES);
                     ?>
                         <tr>
-                            <td>
-                                <div class="flex items-center gap-2.5">
-                                    <?php if ($photo): ?>
-                                        <img src="<?= $photo ?>" alt="" class="stu-avatar">
-                                    <?php else: ?>
-                                        <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
-                                    <?php endif; ?>
-                                    <div class="min-w-0">
-                                        <div class="tbl-primary-text truncate"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
-                                        <div class="tbl-sub-text truncate"><?= htmlspecialchars($row['email'] ?? '') ?></div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="col-priority-2">
-                                <code class="tbl-code-pill"><?= htmlspecialchars($row['student_code'] ?? '') ?></code>
-                            </td>
+                            <td class="font-mono text-xs font-bold text-emerald-700" title="<?= htmlspecialchars($latest['certificate_id'] ?? '') ?>"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= htmlspecialchars(($row['full_name'] ?? '') . (!empty($row['email']) ? ' | ' . $row['email'] : '')) ?>"><?= htmlspecialchars($row['full_name'] ?? '') ?></td>
+                            <td class="col-priority-2 font-mono text-xs text-sky-700"><?= htmlspecialchars($row['student_code'] ?? '') ?></td>
                             <td class="col-priority-2">
                                 <?php if (count($certs) === 1): ?>
-                                    <span class="course-badge"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
+                                    <span class="cell-ellipsis" title="<?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?>"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
                                 <?php else:
-                                    $nValid = count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
                                     $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
                                         'course'  => $c['course_name'] ?: '—',
                                         'cert_id' => $c['certificate_id'],
@@ -336,28 +322,22 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                                         data-certs="<?= $certsJson ?>"
                                         data-label="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>"
                                         onclick="openCoursePortal(this)">
-                                        <i class="fas fa-certificate"></i>
-                                        <?= count($certs) ?> Certs
-                                        <?php if ($nValid > 0): ?>
-                                            <span style="background:rgba(16,185,129,.15);color:#047857;border-radius:999px;padding:1px 6px;font-size:.65rem;"><?= $nValid ?>&check;</span>
-                                        <?php endif; ?>
-                                        <i class="fas fa-chevron-down" style="font-size:.6rem;"></i>
+                                        <?= count($certs) ?> Certs <i class="fas fa-chevron-down" style="font-size:.6rem;"></i>
                                     </button>
                                 <?php endif; ?>
                             </td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></td>
                             <td>
-                                <code style="font-size:.75rem;background:#f0fdf4;color:#166534;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></code>
-                            </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs text-slate-600"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></div>
-                            </td>
-                            <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= $pillHtml ?></span>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= $allValid ? 'Valid' : ($anyValid ? 'Mixed' : 'Revoked') ?></span>
                             </td>
                             <td class="table-col-actions text-right">
-                                <button type="button" class="act-menu-btn" data-actions="<?= $actJson ?>" onclick="openActionPortal(this)" title="Actions">
-                                    <i class="fas fa-ellipsis-vertical"></i>
-                                </button>
+                                <?php
+                                $certMenuHtml = '<a href="' . e($certUrl) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
+                                             . '<a href="' . e($certUrl . '&download=1') . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>'
+                                             . '<div class="action-dropdown-divider"></div>'
+                                             . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
+                                echo renderListingActionMenuWrap($certMenuHtml);
+                                ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -431,13 +411,14 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                             </div>
                         </div>
 
-                        <div class="mv-card-actions">
-                            <a href="<?= e($certUrl) ?>" class="mv-card-btn mv-card-btn--primary">
-                                <i class="fas fa-file-certificate"></i> View Cert
-                            </a>
-                            <a href="<?= e($stuUrl) ?>" class="mv-card-btn">
-                                <i class="fas fa-user"></i> View Student
-                            </a>
+                        <div class="mv-card-actions justify-end">
+                            <?php
+                            $certMenuMob = '<a href="' . e($certUrl) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
+                                        . '<a href="' . e($certUrl . '&download=1') . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>'
+                                        . '<div class="action-dropdown-divider"></div>'
+                                        . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
+                            echo renderListingActionMenuWrap($certMenuMob);
+                            ?>
                         </div>
                     </div>
                 </div>

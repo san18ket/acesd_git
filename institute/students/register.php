@@ -49,16 +49,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Student Management</div>
-            <h1 class="page-title">Register Student (Institute Registration)</h1>
-        </div>
-        <div class="flex gap-2">
-            <a href="<?= e(instituteUrl('students/bulk-register.php')) ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-csv mr-1"></i> Bulk CSV Import</a>
-            <a href="<?= e(instituteUrl('students/index.php')) ?>" class="btn btn-sm btn-outline-secondary">All Students</a>
-        </div>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => 'Register Student',
+        'description' => 'Enroll a new student directly under ' . (string)($__instCentre['centre_name'] ?? 'your institute') . '.',
+        'icon'        => 'fas fa-user-plus',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
+            ['label' => 'Students', 'url' => instituteUrl('students/index.php')],
+            ['label' => 'Register Student'],
+        ],
+        'actions'     => '<a href="' . e(instituteUrl('students/bulk-register.php')) . '" class="btn btn-outline"><i class="fas fa-file-csv"></i><span>Bulk CSV Import</span></a>'
+                       . '<a href="' . e(instituteUrl('students/index.php')) . '" class="btn btn-outline"><i class="fas fa-users"></i><span>All Students</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => 'Register Student',
+        'back_url'    => instituteUrl('students/index.php'),
+        'show_search' => false,
+        'action_html' => '<a href="' . e(instituteUrl('students/bulk-register.php')) . '" class="mv-add-btn"><i class="fas fa-file-csv"></i><span>CSV</span></a>',
+    ]) ?>
 
     <?php if (instituteIsReadOnly()): ?>
     <div class="alert alert-warning rounded-2xl text-xs">

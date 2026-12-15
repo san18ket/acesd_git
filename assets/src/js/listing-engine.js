@@ -24,7 +24,6 @@
 
     function getMenuFromToggle(toggleBtn) {
       if (!toggleBtn) return null;
-      if (isInsideMobileCard(toggleBtn)) return null;
       if (currentPortal && currentPortal.toggleBtn === toggleBtn && currentPortal.menu) {
         return currentPortal.menu;
       }
@@ -173,32 +172,6 @@
         e.stopPropagation();
       }
 
-      if (isInsideMobileCard(btn)) {
-        const wrap = btn.closest('.action-dropdown-wrap');
-        const menu = wrap?.querySelector('.action-dropdown-menu');
-        if (!menu) return;
-        const wasOpen = menu.classList.contains('is-open');
-        closeAllMenus(false);
-        if (!wasOpen) {
-          wrap.classList.add('is-open');
-          menu.classList.add('is-open', 'open');
-          btn.setAttribute('aria-expanded', 'true');
-          // Position cleanly near button on mobile using fixed portal fallback so card overflow:hidden never clips it
-          const rect = btn.getBoundingClientRect();
-          menu.style.position = 'fixed';
-          menu.style.zIndex = '99999';
-          menu.style.left = Math.max(8, Math.min(window.innerWidth - 190, rect.right - 180)) + 'px';
-          const topBelow = rect.bottom + 5;
-          const maxTop = window.innerHeight - 220;
-          menu.style.top = (topBelow < maxTop ? topBelow : Math.max(12, rect.top - 160)) + 'px';
-          menu.style.right = 'auto';
-          currentOpenMenu = menu;
-          currentOpenWrap = wrap;
-          lastTriggerBtn = btn;
-        }
-        return;
-      }
-
       const menu = getMenuFromToggle(btn);
       if (!menu) return;
       const isCurrentlyOpen = currentOpenMenu === menu && menu.classList.contains('is-open');
@@ -287,6 +260,58 @@
       btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
     }
   };
+
+  /* Global Advanced Filters Drawer initializer (works on both AJAX and GET listing forms) */
+  function initAdvancedFilterPanels() {
+    const advPanel = document.getElementById('advFilterPanel');
+    const advToggle = document.getElementById('advFilterToggleBtn');
+    if (!advPanel || !advToggle || advToggle.dataset.advBound === '1') return;
+    advToggle.dataset.advBound = '1';
+
+    const syncAdvBadge = () => {
+      let activeAdv = 0;
+      advPanel.querySelectorAll('select[name], input[name]').forEach((el) => {
+        const defAttr = el.getAttribute('data-default');
+        const def = defAttr !== null
+          ? defAttr
+          : el.tagName === 'SELECT'
+            ? (el.querySelector('option[value="all"]') ? 'all' : (el.querySelector('option[value="0"]') ? '0' : ''))
+            : '';
+        if (String(el.value || '') !== String(def) && String(el.value || '') !== '') {
+          activeAdv++;
+        }
+      });
+      advToggle.classList.toggle('has-active', activeAdv > 0);
+      let badge = advToggle.querySelector('.fbc-adv-badge');
+      if (activeAdv > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'fbc-adv-badge';
+          advToggle.appendChild(badge);
+        }
+        badge.textContent = String(activeAdv);
+      } else if (badge) {
+        badge.remove();
+      }
+      return activeAdv;
+    };
+
+    if (syncAdvBadge() > 0) {
+      advPanel.classList.add('is-open');
+      advToggle.setAttribute('aria-expanded', 'true');
+    }
+    advToggle.addEventListener('click', () => {
+      const isOpen = advPanel.classList.toggle('is-open');
+      advToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+    advPanel.querySelectorAll('select[name], input[name]').forEach((el) => {
+      el.addEventListener('change', syncAdvBadge);
+      el.addEventListener('input', syncAdvBadge);
+    });
+    document.addEventListener('acesd:filters-reset', syncAdvBadge);
+    document.addEventListener('acesd:listing-updated', syncAdvBadge);
+  }
+  document.addEventListener('DOMContentLoaded', initAdvancedFilterPanels);
 
   /* =========================================================================
      3. Unified AJAX Listing Engine (Tours & Travels Architecture)
@@ -508,6 +533,7 @@
         mvPanelForm.querySelectorAll('input[type="date"], input[type="text"]').forEach((el) => (el.value = ''));
       }
       syncInputsFromForm();
+      document.dispatchEvent(new CustomEvent('acesd:filters-reset'));
       loadListing(1);
     }
 

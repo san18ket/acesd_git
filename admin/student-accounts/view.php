@@ -67,13 +67,22 @@ $flashError   = flashGet('sa_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Student Account Detail</div>
-            <h1 class="page-title"><?= e($account['full_name']) ?> <span class="text-sm font-mono text-[#0284c7]">(<?= e($account['account_code']) ?>)</span></h1>
-        </div>
-        <a href="index.php" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Accounts</a>
-    </div>
+    <?= renderListingPageHeader([
+        'title'       => (string)$account['full_name'],
+        'description' => 'Account Code: ' . (string)$account['account_code'] . ' | Status & Enrollment Links',
+        'icon'        => 'fas fa-user-shield',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Student Accounts', 'url' => adminUrl('student-accounts/index.php')],
+            ['label' => (string)$account['account_code']],
+        ],
+        'actions'     => '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Accounts</span></a>',
+    ]) ?>
+    <?= renderListingMobileHeader([
+        'title'       => (string)$account['full_name'],
+        'back_url'    => adminUrl('student-accounts/index.php'),
+        'show_search' => false,
+    ]) ?>
 
     <?php if ($flashSuccess): ?>
         <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">
@@ -199,8 +208,8 @@ $flashError   = flashGet('sa_error');
         <?php if (empty($orders)): ?>
             <p class="text-xs text-slate-400 italic">No orders placed by this student account yet.</p>
         <?php else: ?>
-            <div class="overflow-x-auto">
-                <table class="table w-full text-sm">
+            <div class="modern-table-container !mb-0 !p-2">
+                <table class="modern-table">
                     <thead>
                         <tr>
                             <th>Order Ref</th>
@@ -208,20 +217,22 @@ $flashError   = flashGet('sa_error');
                             <th>Total</th>
                             <th>Status</th>
                             <th>Created</th>
-                            <th class="text-right">View</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($orders as $ord): ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($ord['order_ref']) ?></td>
-                                <td><span class="badge <?= (int)$ord['is_sandbox'] === 1 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700' ?>"><?= (int)$ord['is_sandbox'] === 1 ? 'SANDBOX' : 'LIVE' ?></span></td>
+                                <td class="font-mono font-bold" title="<?= e($ord['order_ref']) ?>"><?= e($ord['order_ref']) ?></td>
+                                <td><span class="cust-toggle-pill <?= (int)$ord['is_sandbox'] === 1 ? 'is-warn' : 'is-active' ?>"><?= (int)$ord['is_sandbox'] === 1 ? 'Sandbox' : 'Live' ?></span></td>
                                 <td><?= e($ord['currency']) ?> <?= e($ord['total_amount']) ?></td>
-                                <td class="uppercase text-xs font-bold"><?= e($ord['status']) ?></td>
+                                <td><span class="cust-toggle-pill is-muted"><?= e(ucfirst((string)$ord['status'])) ?></span></td>
                                 <td class="text-xs text-slate-500"><?= e($ord['created_at']) ?></td>
-                                <td class="text-right">
+                                <td class="table-col-actions text-right">
                                     <?php if (userCanAccess('orders_view')): ?>
-                                        <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="btn btn-sm btn-outline-secondary">Details</a>
+                                        <?= renderListingActionMenuWrap('<a href="' . e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Order Details</span></a>') ?>
+                                    <?php else: ?>
+                                        <span class="text-xs text-slate-400">&mdash;</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>

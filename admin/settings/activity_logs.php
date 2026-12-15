@@ -155,7 +155,7 @@ $logQueryParams = ['search' => $search, 'action_filter' => $action, 'limit' => $
                                 <td class="tbl-primary-text text-xs"><?= e($row['admin_name'] ?: 'System') ?></td>
                                 <td><code class="tbl-code-pill font-mono"><?= e($row['action']) ?></code></td>
                                 <td class="col-priority-2 font-mono text-xs text-slate-600"><?= e($row['entity_type']) ?><?= !empty($row['entity_id']) ? (' #' . (int)$row['entity_id']) : '' ?></td>
-                                <td class="text-xs text-slate-700"><?= e($row['summary']) ?></td>
+                                <td class="text-xs text-slate-700" title="<?= e($row['summary']) ?>"><?= e($row['summary']) ?></td>
                                 <td class="col-priority-3 font-mono text-xs text-slate-400"><?= e($row['ip_address'] ?: '-') ?></td>
                             </tr>
                         <?php endforeach; ?>

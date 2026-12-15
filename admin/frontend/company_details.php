@@ -213,15 +213,21 @@ $company = getCompanyDetails();
     <div class="main-content" id="mainContent">
         <?php include __DIR__ . '/../includes/navbar.php'; ?>
 
-        <!-- Page Header -->
-        <div class="page-header">
-            <div class="flex items-center justify-between flex-wrap gap-3">
-                <div>
-                    <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Website Content</div>
-                    <h1 class="page-title">Website <span class="gradient-text">Information</span></h1>
-                </div>
-            </div>
-        </div>
+        <?= renderListingPageHeader([
+            'title'       => 'Website Information',
+            'description' => 'Manage institutional branding, public contact channels, and verification footer details.',
+            'icon'        => 'fas fa-building',
+            'breadcrumbs' => [
+                ['label' => 'Admin', 'url' => adminUrl('index.php')],
+                ['label' => 'Website Content'],
+                ['label' => 'Website Information'],
+            ],
+        ]) ?>
+        <?= renderListingMobileHeader([
+            'title'       => 'Website Info',
+            'back_url'    => adminUrl('index.php'),
+            'show_search' => false,
+        ]) ?>
 
         <!-- Website Information Form Card -->
         <div class="glass-card">

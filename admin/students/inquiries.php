@@ -350,25 +350,10 @@ $canManage = userCanAccess('students_manage');
             <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
         </select>
 
-        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
-            <option value="0">All Courses</option>
-            <?php foreach ($courses as $c): ?>
-                <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="date_range" class="fbc-select" data-mobile-sync="mvFilterDateRange" title="Date Range">
-            <option value="all"   <?= $dateRange === 'all'   ? 'selected' : '' ?>>All Time</option>
-            <option value="today" <?= $dateRange === 'today' ? 'selected' : '' ?>>Today</option>
-            <option value="week"  <?= $dateRange === 'week'  ? 'selected' : '' ?>>This Week</option>
-            <option value="month" <?= $dateRange === 'month' ? 'selected' : '' ?>>This Month</option>
-        </select>
-
-        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
-            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
-        </select>
-
         <div class="fbc-actions">
+            <button type="button" class="fbc-btn fbc-adv-toggle" id="advFilterToggleBtn" aria-expanded="false" aria-controls="advFilterPanel" title="More Filters">
+                <i class="fa-solid fa-sliders"></i> <span>Filters</span>
+            </button>
             <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
@@ -378,6 +363,22 @@ $canManage = userCanAccess('students_manage');
                     <span>Clear (<?= $activeFilterCount ?>)</span>
                 </button>
             </div>
+        </div>
+
+        <div class="fbc-adv-panel" id="advFilterPanel">
+            <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+                <option value="0">All Courses</option>
+                <?php foreach ($courses as $c): ?>
+                    <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <select name="date_range" class="fbc-select" data-mobile-sync="mvFilterDateRange" title="Date Range">
+                <option value="all"   <?= $dateRange === 'all'   ? 'selected' : '' ?>>All Time</option>
+                <option value="today" <?= $dateRange === 'today' ? 'selected' : '' ?>>Today</option>
+                <option value="week"  <?= $dateRange === 'week'  ? 'selected' : '' ?>>This Week</option>
+                <option value="month" <?= $dateRange === 'month' ? 'selected' : '' ?>>This Month</option>
+            </select>
         </div>
     </form>
 
@@ -397,11 +398,11 @@ $canManage = userCanAccess('students_manage');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application</th>
-                            <th>Student</th>
-                            <th class="col-priority-3">Contact</th>
-                            <th class="col-priority-2">Courses</th>
-                            <th class="col-priority-3">Submitted</th>
+                            <th>Application ID</th>
+                            <th>Applicant</th>
+                            <th class="col-priority-2">Institute</th>
+                            <th class="col-priority-2">Course</th>
+                            <th class="col-priority-3">Date</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -423,87 +424,50 @@ $canManage = userCanAccess('students_manage');
                         $coursesJson = htmlspecialchars(json_encode(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses)), ENT_QUOTES);
                     ?>
                         <tr>
-                            <td>
-                                <code class="tbl-code-pill"><?= $appNo ?></code>
-                                <?php if (!empty($row['centre_name'])): ?>
-                                    <div class="text-xs font-semibold text-sky-700 mt-1"><?= htmlspecialchars((string)$row['centre_name']) ?> (<?= htmlspecialchars((string)($row['centre_code'] ?? '')) ?>)</div>
-                                <?php endif; ?>
-                                <div class="mt-0.5"><span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;">Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?></span></div>
+                            <td class="font-mono text-xs font-bold text-[#082038]" title="Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?>"><?= $appNo ?></td>
+                            <td title="<?= htmlspecialchars(($row['full_name'] ?? 'N/A') . ($email ? ' | ' . $email : '') . ($mobile ? ' | ' . $mobile : '')) ?>">
+                                <span class="font-semibold text-[#082038]"><?= $name ?></span>
                             </td>
-                            <td>
-                                <div class="flex items-center gap-2.5">
-                                    <?php if ($photo): ?>
-                                        <img src="<?= $photo ?>" alt="" class="inq-avatar">
-                                    <?php else: ?>
-                                        <div class="inq-avatar"><?= htmlspecialchars($initials) ?></div>
-                                    <?php endif; ?>
-                                    <div class="min-w-0">
-                                        <div class="tbl-primary-text truncate"><?= $name ?></div>
-                                        <?php if ($email): ?><div class="tbl-sub-text truncate"><?= $email ?></div><?php endif; ?>
-                                    </div>
-                                </div>
+                            <td class="col-priority-2" title="<?= htmlspecialchars((string)($row['centre_name'] ?? 'Self / Direct') . (!empty($row['centre_code']) ? ' (' . $row['centre_code'] . ')' : '')) ?>">
+                                <?= htmlspecialchars((string)($row['centre_name'] ?? 'Direct')) ?>
                             </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs font-semibold text-slate-700"><?= $mobile ?: '—' ?></div>
-                            </td>
-                            <td class="col-priority-2" style="max-width:220px;">
+                            <td class="col-priority-2" title="<?= htmlspecialchars(implode(', ', array_column($rowCourses, 'name'))) ?>">
                                 <?php if (empty($rowCourses)): ?>
-                                    <span class="text-xs text-slate-500">—</span>
-                                <?php elseif (count($rowCourses) <= 2): ?>
-                                    <?php foreach ($rowCourses as $c): ?>
-                                        <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
-                                    <?php endforeach; ?>
+                                    <span class="text-xs text-slate-400">—</span>
+                                <?php elseif (count($rowCourses) === 1): ?>
+                                    <span class="cell-ellipsis"><?= htmlspecialchars($rowCourses[0]['name']) ?></span>
                                 <?php else: ?>
-                                    <?php foreach (array_slice($rowCourses, 0, 2) as $c): ?>
-                                        <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
-                                    <?php endforeach; ?>
-                                    <span class="course-chip more-chip" onclick="showCoursesModal(<?= $coursesJson ?>)">+<?= count($rowCourses) - 2 ?> more</span>
+                                    <button type="button" class="course-chip more-chip" onclick="showCoursesModal(<?= $coursesJson ?>)">
+                                        <?= htmlspecialchars($rowCourses[0]['name']) ?> +<?= count($rowCourses) - 1 ?>
+                                    </button>
                                 <?php endif; ?>
                             </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs text-slate-600"><?= htmlspecialchars($submittedDate) ?></div>
-                            </td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= htmlspecialchars($submittedDate) ?></td>
                             <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>">
-                                    <i class="fas <?= $pillIcon ?>"></i> <?= htmlspecialchars($rowStatus) ?>
-                                </span>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= htmlspecialchars($rowStatus) ?></span>
                             </td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex gap-1.5 flex-wrap justify-end">
-                                    <?php if ($rowStatus === 'Pending'): ?>
-                                        <?php if ($canManage): ?>
-                                            <button type="button" class="action-btn ab-accept btn-accept"
-                                                data-row="<?= htmlspecialchars(json_encode([
-                                                    'id'     => $iid,
-                                                    'app_no' => $row['application_no'] ?? '',
-                                                    'name'   => $row['full_name'] ?? '',
-                                                    'email'  => $row['email'] ?? '',
-                                                    'mobile' => $row['mobile'] ?? '',
-                                                    'status' => $rowStatus,
-                                                    'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
-                                                ]), ENT_QUOTES) ?>" title="Accept">
-                                                <i class="fas fa-check"></i> Accept
-                                            </button>
-                                            <button type="button" class="action-btn ab-reject btn-reject"
-                                                data-id="<?= $iid ?>"
-                                                data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reject">
-                                                <i class="fas fa-times"></i> Reject
-                                            </button>
-                                        <?php endif; ?>
-                                    <?php elseif ($rowStatus === 'Accepted'): ?>
-                                        <a href="index.php?search=<?= urlencode($row['mobile'] ?? '') ?>" class="action-btn ab-stu" title="View Student">
-                                            <i class="fas fa-user-graduate"></i> View Student
-                                        </a>
-                                    <?php elseif ($rowStatus === 'Rejected'): ?>
-                                        <?php if ($canManage): ?>
-                                            <button type="button" class="action-btn ab-reopen btn-reopen"
-                                                data-id="<?= $iid ?>"
-                                                data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reopen">
-                                                <i class="fas fa-redo"></i> Reopen
-                                            </button>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
-                                </div>
+                                <?php
+                                $inqItems = '';
+                                if ($rowStatus === 'Pending' && $canManage) {
+                                    $inqRowJson = htmlspecialchars(json_encode([
+                                        'id'     => $iid,
+                                        'app_no' => $row['application_no'] ?? '',
+                                        'name'   => $row['full_name'] ?? '',
+                                        'email'  => $row['email'] ?? '',
+                                        'mobile' => $row['mobile'] ?? '',
+                                        'status' => $rowStatus,
+                                        'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                    ]), ENT_QUOTES);
+                                    $inqItems .= '<button type="button" class="action-dropdown-item success btn-accept" data-row="' . $inqRowJson . '"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>';
+                                    $inqItems .= '<button type="button" class="action-dropdown-item danger btn-reject" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>';
+                                } elseif ($rowStatus === 'Accepted') {
+                                    $inqItems .= '<a href="index.php?search=' . urlencode((string)($row['mobile'] ?? '')) . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>';
+                                } elseif ($rowStatus === 'Rejected' && $canManage) {
+                                    $inqItems .= '<button type="button" class="action-dropdown-item warning btn-reopen" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-redo"></i> <span>Reopen Inquiry</span></button>';
+                                }
+                                echo renderListingActionMenuWrap($inqItems);
+                                ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -571,36 +535,28 @@ $canManage = userCanAccess('students_manage');
                             </div>
                         </div>
 
-                        <div class="mv-card-actions">
-                            <?php if ($rowStatus === 'Pending' && $canManage): ?>
-                                <button type="button" class="mv-card-btn mv-card-btn--success btn-accept"
-                                    data-row="<?= htmlspecialchars(json_encode([
-                                        'id'     => $iid,
-                                        'app_no' => $row['application_no'] ?? '',
-                                        'name'   => $row['full_name'] ?? '',
-                                        'email'  => $row['email'] ?? '',
-                                        'mobile' => $row['mobile'] ?? '',
-                                        'status' => $rowStatus,
-                                        'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
-                                    ]), ENT_QUOTES) ?>">
-                                    <i class="fas fa-check"></i> Accept
-                                </button>
-                                <button type="button" class="mv-card-btn mv-card-btn--danger btn-reject"
-                                    data-id="<?= $iid ?>"
-                                    data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>">
-                                    <i class="fas fa-times"></i> Reject
-                                </button>
-                            <?php elseif ($rowStatus === 'Accepted'): ?>
-                                <a href="index.php?search=<?= urlencode($row['mobile'] ?? '') ?>" class="mv-card-btn mv-card-btn--primary">
-                                    <i class="fas fa-user-graduate"></i> View Student
-                                </a>
-                            <?php elseif ($rowStatus === 'Rejected' && $canManage): ?>
-                                <button type="button" class="mv-card-btn mv-card-btn--primary btn-reopen"
-                                    data-id="<?= $iid ?>"
-                                    data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>">
-                                    <i class="fas fa-redo"></i> Reopen
-                                </button>
-                            <?php endif; ?>
+                        <div class="mv-card-actions justify-end">
+                            <?php
+                            $inqMobItems = '';
+                            if ($rowStatus === 'Pending' && $canManage) {
+                                $inqRowJsonM = htmlspecialchars(json_encode([
+                                    'id'     => $iid,
+                                    'app_no' => $row['application_no'] ?? '',
+                                    'name'   => $row['full_name'] ?? '',
+                                    'email'  => $row['email'] ?? '',
+                                    'mobile' => $row['mobile'] ?? '',
+                                    'status' => $rowStatus,
+                                    'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                ]), ENT_QUOTES);
+                                $inqMobItems .= '<button type="button" class="action-dropdown-item success btn-accept" data-row="' . $inqRowJsonM . '"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>';
+                                $inqMobItems .= '<button type="button" class="action-dropdown-item danger btn-reject" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>';
+                            } elseif ($rowStatus === 'Accepted') {
+                                $inqMobItems .= '<a href="index.php?search=' . urlencode((string)($row['mobile'] ?? '')) . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>';
+                            } elseif ($rowStatus === 'Rejected' && $canManage) {
+                                $inqMobItems .= '<button type="button" class="action-dropdown-item warning btn-reopen" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-redo"></i> <span>Reopen Inquiry</span></button>';
+                            }
+                            echo renderListingActionMenuWrap($inqMobItems);
+                            ?>
                         </div>
                     </div>
                 </div>

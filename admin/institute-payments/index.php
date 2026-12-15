@@ -260,21 +260,16 @@ $flashErr = flashGet('inst_pay_err');
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th>Request</th><th>Institute</th><th>Student &amp; Course</th><th class="col-priority-2 text-right">Fee</th><th class="col-priority-2 text-right">Verified</th><th class="text-right">Outstanding</th></tr></thead>
+                    <thead><tr><th>Request ID</th><th>Institute</th><th>Student</th><th class="col-priority-3">Course</th><th class="col-priority-2 text-right">Fee</th><th class="col-priority-2 text-right">Paid</th><th class="text-right">Outstanding</th></tr></thead>
                     <tbody>
                         <?php foreach ($outstandingRows as $or):
                             $outstStr = (string)($or['outstanding_amount'] ?? minorUnitsToDecimal(max(0, moneyToMinorUnits((string)$or['certification_fee']) - moneyToMinorUnits((string)$or['verified_paid']))));
                         ?>
                         <tr>
-                            <td><code class="tbl-code-pill font-bold"><?= e($or['request_no']) ?></code></td>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($or['centre_name']) ?></div>
-                                <div class="tbl-sub-text font-mono"><?= e($or['centre_code'] ?? '') ?></div>
-                            </td>
-                            <td>
-                                <div class="font-semibold text-xs text-slate-800"><?= e($or['student_name']) ?></div>
-                                <div class="tbl-sub-text"><?= e($or['course_title']) ?></div>
-                            </td>
+                            <td class="font-mono font-bold text-xs text-[#082038]"><?= e($or['request_no']) ?></td>
+                            <td title="<?= e($or['centre_name'] . ' (' . ($or['centre_code'] ?? '') . ')') ?>"><?= e($or['centre_name']) ?></td>
+                            <td class="font-semibold text-slate-800" title="<?= e($or['student_name']) ?>"><?= e($or['student_name']) ?></td>
+                            <td class="col-priority-3 text-slate-600" title="<?= e($or['course_title']) ?>"><?= e($or['course_title']) ?></td>
                             <td class="col-priority-2 text-right font-mono text-xs">&#8377;<?= number_format((float)$or['certification_fee'], 2) ?></td>
                             <td class="col-priority-2 text-right font-mono text-xs text-emerald-700">&#8377;<?= number_format((float)$or['verified_paid'], 2) ?></td>
                             <td class="text-right font-mono font-bold text-rose-700">&#8377;<?= e($outstStr) ?></td>
@@ -327,10 +322,11 @@ $flashErr = flashGet('inst_pay_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Payment / Receipt</th>
+                            <th>Payment ID</th>
                             <th class="col-priority-2">Institute</th>
-                            <th>Amount &amp; Method</th>
-                            <th class="col-priority-3">Allocations &amp; Proof</th>
+                            <th class="col-priority-2">Method</th>
+                            <th>Amount</th>
+                            <th class="col-priority-3">Date</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -341,55 +337,42 @@ $flashErr = flashGet('inst_pay_err');
                             $st  = (string)$p['status'];
                             $fullPay = getInstitutePaymentById($pid, null);
                             $allocs  = $fullPay ? $fullPay['allocations'] : [];
+                            $allocSummary = implode(', ', array_map(fn($al) => $al['request_no'] . ' (' . $al['student_name'] . ')', $allocs));
                             $pillCls = $st === 'verified' ? 'is-active' : ($st === 'pending_verification' ? 'is-warning' : 'is-inactive');
+                            $shortSt = $st === 'pending_verification' ? 'Unverified' : ucfirst($st);
                         ?>
                         <tr>
-                            <td>
-                                <div class="font-mono font-bold text-xs text-slate-900"><?= e($p['payment_no']) ?></div>
-                                <?php if (!empty($p['receipt_no'])): ?>
-                                    <div class="font-mono text-xs text-emerald-700"><?= e($p['receipt_no']) ?></div>
-                                <?php endif; ?>
-                                <div class="tbl-sub-text">Paid: <?= e($p['payment_date']) ?></div>
+                            <td class="font-mono font-bold text-xs text-[#082038]" title="<?= !empty($p['receipt_no']) ? 'Receipt: ' . e($p['receipt_no']) : '' ?>"><?= e($p['payment_no']) ?></td>
+                            <td class="col-priority-2" title="<?= e($p['centre_name'] . ' (' . ($p['centre_code'] ?? '') . ')' . ($allocSummary ? ' | ' . $allocSummary : '')) ?>">
+                                <a href="../centres/details.php?id=<?= (int)$p['centre_id'] ?>" class="text-[#082038] no-underline hover:underline font-semibold"><?= e($p['centre_name']) ?></a>
                             </td>
-                            <td class="col-priority-2">
-                                <a href="../centres/details.php?id=<?= (int)$p['centre_id'] ?>" class="tbl-primary-text text-slate-900 no-underline hover:underline"><?= e($p['centre_name']) ?></a>
-                                <div class="font-mono text-xs text-sky-700"><?= e($p['centre_code'] ?? '') ?></div>
-                            </td>
-                            <td>
-                                <div class="text-sm font-bold font-mono">&#8377;<?= number_format((float)$p['amount'], 2) ?></div>
-                                <div class="tbl-sub-text"><?= e($p['payment_method']) ?> &bull; Ref: <span class="font-mono"><?= e($p['transaction_reference'] ?: 'N/A') ?></span></div>
-                            </td>
-                            <td class="col-priority-3 text-xs">
-                                <?php foreach ($allocs as $al): ?>
-                                    <div><span class="font-mono font-semibold"><?= e($al['request_no']) ?></span> (<?= e($al['student_name']) ?>): &#8377;<?= number_format((float)$al['allocated_amount'], 2) ?></div>
-                                <?php endforeach; ?>
-                                <?php if (!empty($p['proof_path'])): ?>
-                                    <a href="proof.php?id=<?= $pid ?>" target="_blank" class="text-sky-700 underline mt-1 inline-block"><i class="fas fa-paperclip mr-1"></i> View Proof</a>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>">
-                                    <?= e(ucwords(str_replace('_', ' ', $st))) ?>
-                                </span>
-                                <?php if (!empty($p['rejection_reason'])): ?>
-                                    <div class="text-xs text-rose-700 mt-1"><?= e($p['rejection_reason']) ?></div>
-                                <?php endif; ?>
+                            <td class="col-priority-2 text-xs text-slate-600" title="Ref: <?= e($p['transaction_reference'] ?: 'N/A') ?>"><?= e(ucwords(str_replace('_', ' ', (string)$p['payment_method']))) ?></td>
+                            <td class="font-mono font-bold text-xs">&#8377;<?= number_format((float)$p['amount'], 2) ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$p['payment_date']))) ?></td>
+                            <td title="<?= !empty($p['rejection_reason']) ? e($p['rejection_reason']) : e(ucwords(str_replace('_', ' ', $st))) ?>">
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($shortSt) ?></span>
                             </td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex flex-wrap gap-1 justify-end">
-                                    <?php if ($st === 'pending_verification'): ?>
-                                        <form method="POST" class="inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="verify" />
-                                            <input type="hidden" name="payment_id" value="<?= $pid ?>" />
-                                            <button type="submit" class="btn btn-sm btn-success">Verify</button>
-                                        </form>
-                                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectPayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>">Reject</button>
-                                    <?php elseif ($st === 'verified'): ?>
-                                        <a href="receipt.php?id=<?= $pid ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-receipt mr-1"></i> Receipt</a>
-                                        <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#reversePayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>">Reverse</button>
-                                    <?php endif; ?>
-                                </div>
+                                <?php ob_start(); ?>
+                                <a href="../centres/details.php?id=<?= (int)$p['centre_id'] ?>" class="action-dropdown-item view"><i class="fas fa-building"></i> <span>View Institute</span></a>
+                                <?php if (!empty($p['proof_path'])): ?>
+                                    <a href="proof.php?id=<?= $pid ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-paperclip"></i> <span>View Payment Proof</span></a>
+                                <?php endif; ?>
+                                <?php if ($st === 'pending_verification'): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <form method="POST">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="verify" />
+                                        <input type="hidden" name="payment_id" value="<?= $pid ?>" />
+                                        <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Verify Payment</span></button>
+                                    </form>
+                                    <button type="button" class="action-dropdown-item danger" data-bs-toggle="modal" data-bs-target="#rejectPayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>"><i class="fas fa-times-circle"></i> <span>Reject Payment</span></button>
+                                <?php elseif ($st === 'verified'): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="receipt.php?id=<?= $pid ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-receipt"></i> <span>Official Receipt</span></a>
+                                    <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#reversePayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>"><i class="fas fa-undo"></i> <span>Reverse Payment</span></button>
+                                <?php endif; ?>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -423,22 +406,27 @@ $flashErr = flashGet('inst_pay_err');
                                 <span class="mv-meta-val"><?= e($p['payment_date']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="../centres/details.php?id=<?= (int)$p['centre_id'] ?>" class="action-dropdown-item view"><i class="fas fa-building"></i> <span>View Institute</span></a>
                             <?php if (!empty($p['proof_path'])): ?>
-                                <a href="proof.php?id=<?= $pid ?>" target="_blank" class="mv-card-btn"><i class="fas fa-paperclip"></i> Proof</a>
+                                <a href="proof.php?id=<?= $pid ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-paperclip"></i> <span>View Proof</span></a>
                             <?php endif; ?>
                             <?php if ($st === 'pending_verification'): ?>
-                                <form method="POST" class="inline">
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="verify" />
                                     <input type="hidden" name="payment_id" value="<?= $pid ?>" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--success">Verify</button>
+                                    <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Verify Payment</span></button>
                                 </form>
-                                <button type="button" class="mv-card-btn mv-card-btn--danger" data-bs-toggle="modal" data-bs-target="#rejectPayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>">Reject</button>
+                                <button type="button" class="action-dropdown-item danger" data-bs-toggle="modal" data-bs-target="#rejectPayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>"><i class="fas fa-times-circle"></i> <span>Reject Payment</span></button>
                             <?php elseif ($st === 'verified'): ?>
-                                <a href="receipt.php?id=<?= $pid ?>" target="_blank" class="mv-card-btn mv-card-btn--primary"><i class="fas fa-receipt"></i> Receipt</a>
-                                <button type="button" class="mv-card-btn" data-bs-toggle="modal" data-bs-target="#reversePayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>">Reverse</button>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="receipt.php?id=<?= $pid ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-receipt"></i> <span>Official Receipt</span></a>
+                                <button type="button" class="action-dropdown-item warning" data-bs-toggle="modal" data-bs-target="#reversePayModal" data-id="<?= $pid ?>" data-no="<?= e($p['payment_no']) ?>"><i class="fas fa-undo"></i> <span>Reverse Payment</span></button>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

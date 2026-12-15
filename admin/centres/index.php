@@ -344,14 +344,13 @@ $csrf         = ensureCsrfToken();
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Institute &amp; Code</th>
-                            <th class="col-priority-2">Contact &amp; City</th>
-                            <th>Auth Status</th>
-                            <th class="text-center col-priority-2">Students / Enr</th>
-                            <th class="text-center col-priority-3">Self / Inst</th>
-                            <th class="text-center col-priority-3">Act / Comp / Cert</th>
+                            <th>Institute</th>
+                            <th class="col-priority-2">Code</th>
+                            <th>Status</th>
+                            <th class="text-center col-priority-2">Students</th>
                             <th class="text-center col-priority-2">Pending Req</th>
-                            <th class="text-right">Verified / Outst</th>
+                            <th class="text-right col-priority-3">Verified</th>
+                            <th class="text-right">Outstanding</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
@@ -366,29 +365,13 @@ $csrf         = ensureCsrfToken();
                         };
                     ?>
                         <tr>
-                            <td>
-                                <a href="details.php?id=<?= $lid ?>" class="tbl-primary-text no-underline hover:text-sky-700"><?= e($loc['centre_name']) ?></a>
-                                <div class="font-mono text-[11px] font-bold text-sky-700 mt-0.5"><?= e($loc['centre_code'] ?? '') ?></div>
+                            <td title="<?= e($loc['centre_name'] . ' | ' . ($loc['contact_person'] ?: '') . ' | ' . $loc['city'] . ', ' . $loc['state']) ?>">
+                                <a href="details.php?id=<?= $lid ?>" class="font-semibold text-[#082038] no-underline hover:text-sky-700"><?= e($loc['centre_name']) ?></a>
                             </td>
-                            <td class="col-priority-2">
-                                <div class="font-medium text-xs text-slate-800"><?= e($loc['contact_person'] ?: '—') ?></div>
-                                <div class="tbl-sub-text"><?= e($loc['city']) ?>, <?= e($loc['state']) ?></div>
-                            </td>
-                            <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($aSt)) ?></span>
-                            </td>
-                            <td class="text-center font-semibold text-xs col-priority-2">
-                                <span title="Unique Students"><?= (int)$loc['unique_students'] ?></span> /
-                                <span class="text-sky-700" title="Course Enrollments"><?= (int)$loc['total_enrollments'] ?></span>
-                            </td>
-                            <td class="text-center text-xs col-priority-3">
-                                <span class="text-indigo-700 font-semibold" title="Self-Registered"><?= (int)$loc['self_registered'] ?></span> /
-                                <span class="text-teal-700 font-semibold" title="Institute-Registered"><?= (int)$loc['institute_registered'] ?></span>
-                            </td>
-                            <td class="text-center text-xs col-priority-3">
-                                <span><?= (int)$loc['active_enrollments'] ?></span> /
-                                <span><?= (int)$loc['completed_enrollments'] ?></span> /
-                                <span class="text-emerald-700 font-bold"><?= (int)$loc['certified_students'] ?></span>
+                            <td class="col-priority-2 font-mono text-xs text-sky-700"><?= e($loc['centre_code'] ?? '') ?></td>
+                            <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($aSt)) ?></span></td>
+                            <td class="text-center font-semibold text-xs col-priority-2" title="Unique Students: <?= (int)$loc['unique_students'] ?> | Total Enrollments: <?= (int)$loc['total_enrollments'] ?>">
+                                <?= (int)$loc['unique_students'] ?>
                             </td>
                             <td class="text-center col-priority-2">
                                 <?php if ((int)$loc['pending_cert_requests'] > 0): ?>
@@ -397,24 +380,21 @@ $csrf         = ensureCsrfToken();
                                     <span class="text-slate-400 text-xs">0</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right font-mono text-xs">
-                                <div class="text-emerald-700 font-bold">&#8377;<?= number_format((float)$loc['verified_payments'], 2) ?></div>
-                                <div class="text-amber-700">&#8377;<?= number_format((float)$loc['outstanding_fees'], 2) ?></div>
-                            </td>
+                            <td class="text-right font-mono text-xs text-emerald-700 font-semibold col-priority-3">&#8377;<?= number_format((float)$loc['verified_payments'], 0) ?></td>
+                            <td class="text-right font-mono text-xs <?= (float)$loc['outstanding_fees'] > 0 ? 'text-amber-700 font-semibold' : 'text-slate-400' ?>">&#8377;<?= number_format((float)$loc['outstanding_fees'], 0) ?></td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex flex-wrap gap-1 justify-end">
-                                    <?php if (userCanAccess('institute_portal_view')): ?>
-                                    <form method="POST" action="open_portal.php" target="_blank" class="inline">
+                                <?php ob_start(); ?>
+                                <?php if (userCanAccess('institute_portal_view')): ?>
+                                    <form method="POST" action="open_portal.php" target="_blank">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="centre_id" value="<?= $lid ?>" />
-                                        <button type="submit" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;" title="Open Institute Portal in new browser tab">
-                                            <i class="fas fa-external-link-alt mr-1"></i> Portal
-                                        </button>
+                                        <button type="submit" class="action-dropdown-item view"><i class="fas fa-external-link-alt"></i> <span>Open Portal</span></button>
                                     </form>
-                                    <?php endif; ?>
-                                    <a href="details.php?id=<?= $lid ?>" class="btn btn-sm btn-outline-primary" title="Manage Institute Details">Details</a>
-                                    <a href="edit.php?id=<?= $lid ?>" class="btn-action btn-edit" title="Edit Centre"><i class="fas fa-pen"></i></a>
-                                </div>
+                                    <div class="action-dropdown-divider"></div>
+                                <?php endif; ?>
+                                <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                                <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Centre</span></a>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -462,18 +442,19 @@ $csrf         = ensureCsrfToken();
                             </div>
                         </div>
 
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
                             <?php if (userCanAccess('institute_portal_view')): ?>
-                            <form method="POST" action="open_portal.php" target="_blank" class="flex-1">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="centre_id" value="<?= $lid ?>" />
-                                <button type="submit" class="mv-card-btn mv-card-btn--primary w-full justify-center">
-                                    <i class="fas fa-external-link-alt"></i> Open Portal
-                                </button>
-                            </form>
+                                <form method="POST" action="open_portal.php" target="_blank">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="centre_id" value="<?= $lid ?>" />
+                                    <button type="submit" class="action-dropdown-item view"><i class="fas fa-external-link-alt"></i> <span>Open Portal</span></button>
+                                </form>
+                                <div class="action-dropdown-divider"></div>
                             <?php endif; ?>
-                            <a href="details.php?id=<?= $lid ?>" class="mv-card-btn">Details</a>
-                            <a href="edit.php?id=<?= $lid ?>" class="mv-card-btn"><i class="fas fa-pen"></i></a>
+                            <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                            <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Centre</span></a>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>
@@ -497,10 +478,9 @@ $csrf         = ensureCsrfToken();
                         <tr>
                             <th>Code</th>
                             <th class="col-priority-2">Type</th>
-                            <th>Name &amp; Address</th>
-                            <th class="col-priority-3">City / State</th>
-                            <th class="col-priority-3">Contact</th>
-                            <th class="col-priority-3">Order</th>
+                            <th>Name</th>
+                            <th class="col-priority-3">City</th>
+                            <th class="col-priority-3">Phone</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -512,35 +492,19 @@ $csrf         = ensureCsrfToken();
                         $isActive = (int)$loc['status'] === 1;
                     ?>
                         <tr>
-                            <td><code class="tbl-code-pill font-bold"><?= e($loc['centre_code']) ?></code></td>
+                            <td class="font-mono text-xs font-bold text-[#082038]"><?= e($loc['centre_code']) ?></td>
                             <td class="col-priority-2">
                                 <?php if ($isOffice): ?>
-                                    <span class="badge-office"><i class="fas fa-landmark mr-1"></i> Enrollment Office</span>
+                                    <span class="badge-office">Enrollment Office</span>
                                 <?php else: ?>
-                                    <span class="badge-centre"><i class="fas fa-building mr-1"></i> Authorised Centre</span>
+                                    <span class="badge-centre">Authorised Centre</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($loc['centre_name']) ?></div>
-                                <div class="tbl-sub-text truncate" style="max-width:280px;"><?= e($loc['address_line']) ?></div>
-                                <?php if (!empty($loc['contact_person'])): ?>
-                                    <div class="text-xs text-[#0284c7] mt-0.5"><i class="fas fa-user mr-1"></i><?= e($loc['contact_person']) ?></div>
-                                <?php endif; ?>
+                            <td class="font-semibold text-[#082038]" title="<?= e($loc['centre_name'] . ' | ' . $loc['address_line'] . (!empty($loc['contact_person']) ? ' | ' . $loc['contact_person'] : '')) ?>">
+                                <?= e($loc['centre_name']) ?>
                             </td>
-                            <td class="col-priority-3">
-                                <div class="font-semibold text-xs"><?= e($loc['city']) ?>, <?= e($loc['state']) ?></div>
-                                <div class="tbl-sub-text">PIN: <?= e($loc['pincode']) ?></div>
-                            </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs"><i class="fas fa-phone mr-1 text-slate-400"></i><?= e($loc['phone']) ?></div>
-                                <?php if (!empty($loc['email'])): ?>
-                                    <div class="tbl-sub-text"><i class="fas fa-envelope mr-1"></i><?= e($loc['email']) ?></div>
-                                <?php endif; ?>
-                                <?php if (!empty($loc['google_map_url']) && validateHttpUrl((string)$loc['google_map_url'])): ?>
-                                    <a href="<?= e($loc['google_map_url']) ?>" target="_blank" rel="noopener" class="text-xs text-[#0284c7] hover:underline"><i class="fas fa-map-pin mr-1"></i>Map</a>
-                                <?php endif; ?>
-                            </td>
-                            <td class="col-priority-3"><span class="badge bg-slate-100 text-slate-800 border border-slate-200">#<?= (int)$loc['display_order'] ?></span></td>
+                            <td class="col-priority-3 text-xs text-slate-600" title="<?= e($loc['city'] . ', ' . $loc['state'] . ' - ' . $loc['pincode']) ?>"><?= e($loc['city']) ?>, <?= e($loc['state']) ?></td>
+                            <td class="col-priority-3 font-mono text-xs text-slate-600" title="<?= e($loc['email'] ?? '') ?>"><?= e($loc['phone']) ?></td>
                             <td>
                                 <div class="flex items-center gap-2">
                                     <label class="toggle-switch">
@@ -551,18 +515,19 @@ $csrf         = ensureCsrfToken();
                                 </div>
                             </td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex gap-1.5">
-                                    <?php if (!$isOffice): ?>
-                                        <a href="details.php?id=<?= $lid ?>" class="btn-action" title="Institute Details"><i class="fas fa-eye"></i></a>
-                                    <?php endif; ?>
-                                    <a href="edit.php?id=<?= $lid ?>" class="btn-action btn-edit" title="Edit Location"><i class="fas fa-pen"></i></a>
-                                    <form method="POST" action="delete.php" class="inline">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="id" value="<?= $lid ?>" />
-                                        <input type="hidden" name="mode" value="delete" />
-                                        <button type="submit" class="btn-action btn-del" title="Delete Location"><i class="fas fa-trash-alt"></i></button>
-                                    </form>
-                                </div>
+                                <?php ob_start(); ?>
+                                <?php if (!$isOffice): ?>
+                                    <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                                <?php endif; ?>
+                                <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Location</span></a>
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST" action="delete.php">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="id" value="<?= $lid ?>" />
+                                    <input type="hidden" name="mode" value="delete" />
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash-alt"></i> <span>Delete Location</span></button>
+                                </form>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -598,11 +563,20 @@ $csrf         = ensureCsrfToken();
                                 <span class="mv-meta-val"><?= e($loc['phone']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
                             <?php if (!$isOffice): ?>
-                                <a href="details.php?id=<?= $lid ?>" class="mv-card-btn mv-card-btn--primary"><i class="fas fa-eye"></i> Details</a>
+                                <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
                             <?php endif; ?>
-                            <a href="edit.php?id=<?= $lid ?>" class="mv-card-btn"><i class="fas fa-pen"></i> Edit</a>
+                            <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Location</span></a>
+                            <div class="action-dropdown-divider"></div>
+                            <form method="POST" action="delete.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="id" value="<?= $lid ?>" />
+                                <input type="hidden" name="mode" value="delete" />
+                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash-alt"></i> <span>Delete Location</span></button>
+                            </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

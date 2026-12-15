@@ -128,17 +128,15 @@ if (!function_exists('renderListingKpiGrid')) {
             ?>
             <<?= $tag ?> class="booking-kpi-card <?= $isSelected ? 'is-selected' : '' ?> <?= $isClickable ? 'is-clickable' : '' ?>" <?= implode(' ', $attrs) ?>>
                 <div class="booking-kpi-top">
-                    <span class="booking-kpi-label"><?= e($label) ?></span>
+                    <span class="booking-kpi-label" title="<?= e($label) ?>"><?= e($label) ?></span>
                     <span class="booking-kpi-icon <?= e($iconBg) ?>">
                         <i class="<?= e($icon) ?>" aria-hidden="true"></i>
                     </span>
                 </div>
-                <div class="booking-kpi-val" <?= $kpiKey !== '' ? 'data-kpi="' . e($kpiKey) . '"' : '' ?>><?= e($value) ?></div>
-                <div class="booking-kpi-sub">
-                    <?php if ($pulse): ?><span class="pulse-dot"></span><?php endif; ?>
-                    <span><?= e($sub) ?></span>
+                <div class="booking-kpi-val-row">
+                    <div class="booking-kpi-val" <?= $kpiKey !== '' ? 'data-kpi="' . e($kpiKey) . '"' : '' ?>><?= e($value) ?></div>
                     <?php if ($isClickable): ?>
-                        <span class="kpi-filter-tag"><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                        <span class="kpi-filter-tag" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
                     <?php endif; ?>
                 </div>
             </<?= $tag ?>>
@@ -376,5 +374,23 @@ if (!function_exists('renderListingPerPageOptions')) {
             $html .= '<option value="' . (int)$opt . '" ' . $sel . '>' . (int)$opt . ' / page</option>';
         }
         return $html;
+    }
+}
+
+if (!function_exists('renderListingActionMenuWrap')) {
+    /**
+     * Render a Tours & Travels style single-control Actions dropdown menu wrap.
+     */
+    function renderListingActionMenuWrap(string $itemsHtml, string $label = 'Actions'): string
+    {
+        if (trim($itemsHtml) === '') {
+            return '<span class="text-xs text-slate-400">&mdash;</span>';
+        }
+        return '<div class="action-dropdown-wrap">'
+             . '<button type="button" class="action-toggle-btn" onclick="toggleActions(this, event)" title="' . e($label) . '" aria-label="' . e($label) . '" aria-expanded="false">'
+             . '<i class="fas fa-ellipsis-v" aria-hidden="true"></i> <span>' . e($label) . '</span>'
+             . '</button>'
+             . '<div class="action-dropdown-menu">' . $itemsHtml . '</div>'
+             . '</div>';
     }
 }

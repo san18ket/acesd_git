@@ -73,27 +73,22 @@ $flashErr   = flashGet('inst_comp_err');
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th>Student</th><th>Course &amp; Enrollment No.</th><th class="col-priority-3">Joined</th><th>Completion Entry</th></tr></thead>
+                    <thead><tr><th>Student ID</th><th>Student</th><th class="col-priority-2">Course</th><th class="col-priority-3">Joined</th><th class="table-col-actions text-right">Completion</th></tr></thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                         <tr>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($r['student_name']) ?></div>
-                                <div class="font-mono text-xs text-sky-700"><?= e($r['student_code']) ?></div>
-                            </td>
-                            <td>
-                                <div class="font-semibold text-xs"><?= e($r['course_title']) ?></div>
-                                <div class="font-mono text-xs text-slate-500"><?= e($r['enrollment_no'] ?? '') ?></div>
-                            </td>
-                            <td class="col-priority-3 text-xs"><?= e($r['enrollment_date']) ?></td>
-                            <td>
-                                <form method="POST" class="flex flex-wrap items-center gap-2">
+                            <td class="font-mono text-xs text-sky-700 font-bold"><?= e($r['student_code']) ?></td>
+                            <td class="font-semibold text-[#082038]"><?= e($r['student_name']) ?></td>
+                            <td class="col-priority-2 text-xs text-slate-700" title="<?= e($r['course_title'] . (!empty($r['enrollment_no']) ? ' (' . $r['enrollment_no'] . ')' : '')) ?>"><?= e($r['course_title']) ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e($r['enrollment_date']) ?></td>
+                            <td class="table-col-actions text-right">
+                                <form method="POST" class="inline-flex items-center gap-1.5">
                                     <?= instituteCsrfField() ?>
                                     <input type="hidden" name="student_course_id" value="<?= (int)$r['student_course_id'] ?>" />
-                                    <input type="date" name="completion_date" value="<?= e(date('Y-m-d')) ?>" required class="form-control form-control-sm" style="width:135px;" />
-                                    <input type="text" name="grade" maxlength="20" placeholder="Grade (e.g. A+)" class="form-control form-control-sm" style="width:105px;" />
-                                    <input type="text" name="remarks" maxlength="200" placeholder="Remarks" class="form-control form-control-sm" style="width:140px;" />
-                                    <button type="submit" <?= instituteIsReadOnly() ? 'disabled' : '' ?> class="btn btn-sm btn-success">Mark Completed</button>
+                                    <input type="date" name="completion_date" value="<?= e(date('Y-m-d')) ?>" required class="form-control form-control-sm" style="width:128px;" />
+                                    <input type="text" name="grade" maxlength="20" placeholder="Grade" class="form-control form-control-sm" style="width:72px;" />
+                                    <input type="text" name="remarks" maxlength="200" placeholder="Remarks" class="form-control form-control-sm" style="width:110px;" />
+                                    <button type="submit" <?= instituteIsReadOnly() ? 'disabled' : '' ?> class="btn btn-sm btn-success">Complete</button>
                                 </form>
                             </td>
                         </tr>

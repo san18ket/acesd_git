@@ -165,13 +165,14 @@ $payQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Transaction Ref</th>
+                            <th>Txn Ref</th>
                             <th class="col-priority-2">Order Ref</th>
                             <th>Student</th>
                             <th class="col-priority-2">Mode</th>
                             <th>Amount</th>
                             <th>Status</th>
                             <th class="col-priority-3">Date</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -184,20 +185,20 @@ $payQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                             };
                         ?>
                             <tr>
-                                <td><code class="tbl-code-pill font-bold text-[#082038]"><?= e($row['transaction_ref']) ?></code></td>
+                                <td class="font-mono text-xs font-bold text-[#082038]"><?= e($row['transaction_ref']) ?></td>
                                 <td class="col-priority-2 font-mono text-xs"><a href="<?= e(adminUrl('orders/view.php?id=' . (int)$row['order_id'])) ?>" class="text-[#0284c7] hover:underline"><?= e($row['order_ref']) ?></a></td>
-                                <td>
-                                    <div class="tbl-primary-text"><?= e($row['account_name']) ?></div>
-                                    <div class="tbl-sub-text"><?= e($row['account_email']) ?></div>
-                                </td>
+                                <td class="font-semibold text-slate-800" title="<?= e($row['account_name'] . ' | ' . $row['account_email']) ?>"><?= e($row['account_name']) ?></td>
                                 <td class="col-priority-2">
                                     <span class="cust-toggle-pill <?= (int)$row['is_sandbox'] === 1 ? 'is-warning' : 'is-active' ?>">
-                                        <?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX TEST' : strtoupper((string)$row['payment_mode']) ?>
+                                        <?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX' : strtoupper((string)$row['payment_mode']) ?>
                                     </span>
                                 </td>
                                 <td class="font-mono font-bold text-xs"><?= e($row['currency']) ?> <?= e($row['amount']) ?></td>
                                 <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span></td>
-                                <td class="col-priority-3 text-xs text-slate-500"><?= e($row['created_at']) ?></td>
+                                <td class="col-priority-3 text-xs text-slate-500"><?= e(date('d M Y', strtotime((string)$row['created_at']))) ?></td>
+                                <td class="table-col-actions text-right">
+                                    <?= renderListingActionMenuWrap('<a href="' . e(adminUrl('orders/view.php?id=' . (int)$row['order_id'])) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Inspect Order</span></a>') ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -233,8 +234,8 @@ $payQueryParams = ['search' => $search, 'status' => $status, 'is_sandbox' => $sc
                                 <span class="mv-meta-val"><?= (int)$row['is_sandbox'] === 1 ? 'SANDBOX TEST' : strtoupper((string)$row['payment_mode']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$row['order_id'])) ?>" class="mv-card-btn mv-card-btn--primary w-full justify-center">Inspect Order</a>
+                        <div class="mv-card-actions justify-end">
+                            <?= renderListingActionMenuWrap('<a href="' . e(adminUrl('orders/view.php?id=' . (int)$row['order_id'])) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Inspect Order</span></a>') ?>
                         </div>
                     </div>
                 </div>

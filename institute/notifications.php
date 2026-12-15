@@ -37,33 +37,31 @@ $flashErr   = flashGet('inst_portal_err');
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>
 
+    <div class="bookings-page-view">
     <?php
     $unreadLink = instituteUrl('notifications.php') . (strpos(instituteUrl('notifications.php'), '?') !== false ? '&' : '?') . 'unread=1';
-    $instMarkAllHtml = '';
+    $instNotifActions = '<a href="' . e(instituteUrl('notifications.php')) . '" class="btn ' . (!$unreadOnly ? 'btn-primary' : 'btn-outline') . '"><i class="fas fa-list"></i><span>All</span></a>'
+                      . '<a href="' . e($unreadLink) . '" class="btn ' . ($unreadOnly ? 'btn-primary' : 'btn-outline') . '"><i class="fas fa-bell"></i><span>Unread (' . (int)$unreadCnt . ')</span></a>';
     if ($unreadCnt > 0 && !instituteIsReadOnly()) {
-        $instMarkAllHtml = '<form method="POST" class="inline">' . instituteCsrfField() . '<input type="hidden" name="action" value="mark_all_read" /><button type="submit" class="btn-outline-hdr"><i class="fas fa-check-double"></i> Mark All Read</button></form>';
+        $instNotifActions .= '<form method="POST" class="inline">' . instituteCsrfField() . '<input type="hidden" name="action" value="mark_all_read" /><button type="submit" class="btn btn-outline"><i class="fas fa-check-double"></i><span>Mark All Read</span></button></form>';
     }
-    renderListingPageHeader([
-        'kicker'      => 'Institute Alerts',
+    echo renderListingPageHeader([
         'title'       => 'Notifications',
         'description' => (int)$unreadCnt . ' unread institute notification(s).',
+        'icon'        => 'fas fa-bell',
         'breadcrumbs' => [
-            ['label' => 'Dashboard', 'url' => instituteUrl('index.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Notifications'],
         ],
-        'actions'     => [
-            ['label' => 'All', 'url' => instituteUrl('notifications.php'), 'class' => !$unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
-            ['label' => 'Unread (' . (int)$unreadCnt . ')', 'url' => $unreadLink, 'class' => $unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
-        ],
-        'extra_html'  => $instMarkAllHtml,
+        'actions'     => $instNotifActions,
     ]);
-    renderListingMobileHeader([
+    echo renderListingMobileHeader([
         'title'       => 'Notifications',
+        'back_url'    => instituteUrl('index.php'),
         'show_search' => false,
-        'show_filter' => false,
-        'action_btn'  => $unreadOnly
-            ? ['label' => 'All', 'url' => instituteUrl('notifications.php'), 'icon' => 'fa-list']
-            : ['label' => 'Unread', 'url' => $unreadLink, 'icon' => 'fa-bell'],
+        'action_html' => $unreadOnly
+            ? '<a href="' . e(instituteUrl('notifications.php')) . '" class="mv-add-btn"><i class="fas fa-list"></i><span>All</span></a>'
+            : '<a href="' . e($unreadLink) . '" class="mv-add-btn"><i class="fas fa-bell"></i><span>Unread</span></a>',
     ]);
     ?>
 

@@ -299,10 +299,10 @@ if (is_string($resetBanner) && $resetBanner !== '') {
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Institute &amp; Code</th>
-                            <th class="col-priority-2">Account Holder</th>
-                            <th>Username / Email</th>
-                            <th>Security Status</th>
+                            <th>Institute</th>
+                            <th class="col-priority-2">Contact Name</th>
+                            <th>Username</th>
+                            <th>Status</th>
                             <th class="col-priority-3">Last Login</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
@@ -310,42 +310,42 @@ if (is_string($resetBanner) && $resetBanner !== '') {
                     <tbody>
                         <?php foreach ($rows as $acc): ?>
                         <tr>
-                            <td>
-                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="tbl-primary-text text-sky-800 no-underline hover:underline"><?= e($acc['centre_name']) ?></a>
-                                <div class="font-mono text-xs text-slate-500 mt-0.5"><?= e($acc['centre_code'] ?? '') ?> &bull; Auth: <?= e(ucfirst((string)$acc['auth_status'])) ?></div>
+                            <td title="<?= e($acc['centre_name'] . ' (' . ($acc['centre_code'] ?? '') . ') | Auth: ' . ucfirst((string)$acc['auth_status'])) ?>">
+                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="font-semibold text-sky-800 no-underline hover:underline"><?= e($acc['centre_name']) ?></a>
                             </td>
-                            <td class="col-priority-2 font-medium text-slate-800"><?= e($acc['full_name']) ?></td>
-                            <td>
-                                <div class="font-mono text-xs font-bold text-slate-800"><?= e($acc['username']) ?></div>
-                                <div class="tbl-sub-text"><?= e($acc['email']) ?></div>
-                            </td>
-                            <td>
-                                <span class="cust-toggle-pill <?= (int)$acc['is_active'] === 1 ? 'is-active' : 'is-inactive' ?>">
-                                    <?= (int)$acc['is_active'] === 1 ? 'Active' : 'Disabled' ?>
-                                </span>
-                                <?php if ((int)$acc['must_change_password'] === 1): ?>
-                                    <span class="cust-toggle-pill is-warning ml-1">Pwd Change Req</span>
+                            <td class="col-priority-2 text-slate-800"><?= e($acc['full_name']) ?></td>
+                            <td class="font-mono text-xs font-bold text-[#082038]" title="<?= e($acc['email']) ?>"><?= e($acc['username']) ?></td>
+                            <td title="<?= (int)$acc['must_change_password'] === 1 ? 'Password change required on next login' : 'Password active' ?>">
+                                <?php if ((int)$acc['is_active'] === 1 && (int)$acc['must_change_password'] === 1): ?>
+                                    <span class="cust-toggle-pill is-warning">Pwd Req</span>
+                                <?php else: ?>
+                                    <span class="cust-toggle-pill <?= (int)$acc['is_active'] === 1 ? 'is-active' : 'is-inactive' ?>">
+                                        <?= (int)$acc['is_active'] === 1 ? 'Active' : 'Disabled' ?>
+                                    </span>
                                 <?php endif; ?>
                             </td>
-                            <td class="col-priority-3 text-xs text-slate-500"><?= !empty($acc['last_login_at']) ? e(date('d M Y H:i', strtotime((string)$acc['last_login_at']))) : 'Never' ?></td>
+                            <td class="col-priority-3 text-xs text-slate-500"><?= !empty($acc['last_login_at']) ? e(date('d M Y', strtotime((string)$acc['last_login_at']))) : 'Never' ?></td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex gap-1 justify-end flex-wrap">
-                                    <form method="POST" class="inline">
-                                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                                        <input type="hidden" name="action" value="reset_password" />
-                                        <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
-                                        <button type="submit" class="btn btn-sm btn-outline-warning">Reset Password</button>
-                                    </form>
-                                    <form method="POST" class="inline">
-                                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                                        <input type="hidden" name="action" value="toggle_active" />
-                                        <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
-                                        <input type="hidden" name="is_active" value="<?= (int)$acc['is_active'] === 1 ? 0 : 1 ?>" />
-                                        <button type="submit" class="btn btn-sm <?= (int)$acc['is_active'] === 1 ? 'btn-outline-danger' : 'btn-outline-success' ?>">
-                                            <?= (int)$acc['is_active'] === 1 ? 'Disable' : 'Enable' ?>
-                                        </button>
-                                    </form>
-                                </div>
+                                <?php ob_start(); ?>
+                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST">
+                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                    <input type="hidden" name="action" value="reset_password" />
+                                    <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item warning"><i class="fas fa-key"></i> <span>Reset Password</span></button>
+                                </form>
+                                <form method="POST">
+                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                    <input type="hidden" name="action" value="toggle_active" />
+                                    <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
+                                    <input type="hidden" name="is_active" value="<?= (int)$acc['is_active'] === 1 ? 0 : 1 ?>" />
+                                    <button type="submit" class="action-dropdown-item <?= (int)$acc['is_active'] === 1 ? 'danger' : 'success' ?>">
+                                        <i class="fas <?= (int)$acc['is_active'] === 1 ? 'fa-ban' : 'fa-check-circle' ?>"></i>
+                                        <span><?= (int)$acc['is_active'] === 1 ? 'Disable Account' : 'Enable Account' ?></span>
+                                    </button>
+                                </form>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -381,22 +381,27 @@ if (is_string($resetBanner) && $resetBanner !== '') {
                                 <span class="mv-meta-val truncate"><?= e($acc['email']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <form method="POST" class="flex-1">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                            <div class="action-dropdown-divider"></div>
+                            <form method="POST">
                                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                 <input type="hidden" name="action" value="reset_password" />
                                 <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
-                                <button type="submit" class="mv-card-btn w-full justify-center">Reset Password</button>
+                                <button type="submit" class="action-dropdown-item warning"><i class="fas fa-key"></i> <span>Reset Password</span></button>
                             </form>
-                            <form method="POST" class="inline">
+                            <form method="POST">
                                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                 <input type="hidden" name="action" value="toggle_active" />
                                 <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
                                 <input type="hidden" name="is_active" value="<?= (int)$acc['is_active'] === 1 ? 0 : 1 ?>" />
-                                <button type="submit" class="mv-card-btn <?= (int)$acc['is_active'] === 1 ? 'mv-card-btn--danger' : 'mv-card-btn--success' ?>">
-                                    <?= (int)$acc['is_active'] === 1 ? 'Disable' : 'Enable' ?>
+                                <button type="submit" class="action-dropdown-item <?= (int)$acc['is_active'] === 1 ? 'danger' : 'success' ?>">
+                                    <i class="fas <?= (int)$acc['is_active'] === 1 ? 'fa-ban' : 'fa-check-circle' ?>"></i>
+                                    <span><?= (int)$acc['is_active'] === 1 ? 'Disable Account' : 'Enable Account' ?></span>
                                 </button>
                             </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

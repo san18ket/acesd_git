@@ -202,24 +202,27 @@ $flashError   = flashGet('nl_error');
                     <tbody>
                         <?php foreach ($rows as $row): ?>
                             <tr>
-                                <td class="tbl-primary-text"><?= e((string)$row['email']) ?></td>
+                                <td class="tbl-primary-text" title="<?= e((string)$row['email']) ?>"><?= e((string)$row['email']) ?></td>
                                 <td>
                                     <span class="cust-toggle-pill <?= $row['status'] === 'subscribed' ? 'is-active' : 'is-muted' ?>">
                                         <?= ucfirst((string)$row['status']) ?>
                                     </span>
                                 </td>
                                 <td class="col-priority-2 text-xs font-medium"><?= (int)$row['consent_given'] === 1 ? 'Confirmed' : 'No' ?></td>
-                                <td class="col-priority-3 text-xs text-slate-500"><?= e((string)$row['consent_source']) ?></td>
+                                <td class="col-priority-3 text-xs text-slate-500" title="<?= e((string)$row['consent_source']) ?>"><?= e((string)($row['consent_source'] ?: 'Website')) ?></td>
                                 <td class="col-priority-3 text-xs text-slate-600"><?= e((string)($row['subscribed_at'] ?: $row['created_at'])) ?></td>
                                 <td class="table-col-actions text-right">
-                                    <form method="POST" class="inline">
+                                    <?php ob_start(); ?>
+                                    <form method="POST">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="subscriber_id" value="<?= (int)$row['id'] ?>" />
                                         <input type="hidden" name="new_status" value="<?= $row['status'] === 'subscribed' ? 'unsubscribed' : 'subscribed' ?>" />
-                                        <button type="submit" class="btn btn-sm <?= $row['status'] === 'subscribed' ? 'btn-outline-danger' : 'btn-outline-primary' ?>">
-                                            <?= $row['status'] === 'subscribed' ? 'Unsubscribe' : 'Resubscribe' ?>
+                                        <button type="submit" class="action-dropdown-item <?= $row['status'] === 'subscribed' ? 'danger' : 'success' ?>">
+                                            <i class="fas <?= $row['status'] === 'subscribed' ? 'fa-user-slash' : 'fa-user-check' ?>"></i>
+                                            <span><?= $row['status'] === 'subscribed' ? 'Unsubscribe' : 'Resubscribe' ?></span>
                                         </button>
                                     </form>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -241,15 +244,18 @@ $flashError   = flashGet('nl_error');
                                 <?= ucfirst((string)$row['status']) ?>
                             </span>
                         </div>
-                        <div class="mv-card-actions">
-                            <form method="POST" class="w-full">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <form method="POST">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="subscriber_id" value="<?= (int)$row['id'] ?>" />
                                 <input type="hidden" name="new_status" value="<?= $row['status'] === 'subscribed' ? 'unsubscribed' : 'subscribed' ?>" />
-                                <button type="submit" class="mv-card-btn w-full justify-center <?= $row['status'] === 'subscribed' ? 'mv-card-btn--danger' : 'mv-card-btn--primary' ?>">
-                                    <?= $row['status'] === 'subscribed' ? 'Unsubscribe' : 'Resubscribe' ?>
+                                <button type="submit" class="action-dropdown-item <?= $row['status'] === 'subscribed' ? 'danger' : 'success' ?>">
+                                    <i class="fas <?= $row['status'] === 'subscribed' ? 'fa-user-slash' : 'fa-user-check' ?>"></i>
+                                    <span><?= $row['status'] === 'subscribed' ? 'Unsubscribe' : 'Resubscribe' ?></span>
                                 </button>
                             </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

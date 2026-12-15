@@ -42,51 +42,20 @@ $flashErr = flashGet('inst_portal_err');
         </div>
     </div>
 
-    <!-- Dashboard Metrics Grid (All Live Database Records) -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4 text-xs">
-        <a href="<?= e(instituteUrl('students/index.php')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Unique Students</div>
-            <div class="text-2xl font-extrabold text-[#082038] mt-1"><?= (int)$metrics['unique_students'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('courses/enrollments.php')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Course Enrollments</div>
-            <div class="text-2xl font-extrabold text-sky-700 mt-1"><?= (int)$metrics['total_enrollments'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('students/index.php?source=self')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Self / Inst Registered</div>
-            <div class="text-xl font-extrabold text-indigo-700 mt-1"><?= (int)$metrics['self_registered'] ?> / <span class="text-teal-700"><?= (int)$metrics['institute_registered'] ?></span></div>
-        </a>
-        <a href="<?= e(instituteUrl('students/inquiries.php')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-amber-600 font-semibold">Pending Inquiries</div>
-            <div class="text-2xl font-extrabold text-amber-700 mt-1"><?= (int)$metrics['pending_inquiries'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('students/index.php?status=active')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Active Enrollments</div>
-            <div class="text-2xl font-extrabold text-[#082038] mt-1"><?= (int)$metrics['active_students'] ?></div>
-        </a>
-
-        <a href="<?= e(instituteUrl('students/index.php?status=completed')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Completed Enrollments</div>
-            <div class="text-2xl font-extrabold text-sky-800 mt-1"><?= (int)$metrics['completed_enrollments'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('certificates/requests.php?status=issued')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-emerald-600 font-semibold">Certified Students</div>
-            <div class="text-2xl font-extrabold text-emerald-700 mt-1"><?= (int)$metrics['certified_students'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-orange-600 font-semibold">Completed, Not Certified</div>
-            <div class="text-2xl font-extrabold text-orange-700 mt-1"><?= (int)$metrics['completed_uncertified'] ?></div>
-        </a>
-        <a href="<?= e(instituteUrl('certificates/requests.php?status=pending')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-slate-500 font-semibold">Pending / Approved Req.</div>
-            <div class="text-xl font-extrabold text-[#082038] mt-1"><?= (int)$metrics['pending_cert_requests'] ?> / <span class="text-indigo-700"><?= (int)$metrics['approved_cert_requests'] ?></span></div>
-        </a>
-        <a href="<?= e(instituteUrl('payments/index.php')) ?>" class="glass-card p-3 no-underline block hover:bg-white">
-            <div class="text-emerald-600 font-semibold">Verified / Outstanding</div>
-            <div class="text-sm font-extrabold text-emerald-700 mt-1">&#8377;<?= number_format((float)$metrics['verified_payments'], 2) ?></div>
-            <div class="text-xs font-bold text-rose-700">Outst: &#8377;<?= number_format((float)$metrics['outstanding_fees'], 2) ?></div>
-        </a>
-    </div>
+    <!-- Dashboard Metrics Grid (Max 4 per desktop row -> 2 rows of 4) -->
+    <?php
+    $instDashCards = [
+        ['label' => 'Unique Students',     'value' => number_format((int)$metrics['unique_students']),       'icon' => 'fas fa-user-graduate',  'icon_class' => 'icon-navy',    'tone' => 'navy',    'href' => instituteUrl('students/index.php')],
+        ['label' => 'Course Enrollments',  'value' => number_format((int)$metrics['total_enrollments']),     'icon' => 'fas fa-book-open',      'icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('courses/enrollments.php')],
+        ['label' => 'Pending Inquiries',   'value' => number_format((int)$metrics['pending_inquiries']),     'icon' => 'fas fa-inbox',          'icon_class' => 'icon-amber',   'tone' => 'amber',   'href' => instituteUrl('students/inquiries.php')],
+        ['label' => 'Active Enrollments',  'value' => number_format((int)$metrics['active_students']),       'icon' => 'fas fa-chalkboard-user','icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('students/index.php?status=active')],
+        ['label' => 'Completed Course',    'value' => number_format((int)$metrics['completed_enrollments']), 'icon' => 'fas fa-clipboard-check','icon_class' => 'icon-indigo',  'tone' => 'indigo',  'href' => instituteUrl('students/index.php?status=completed')],
+        ['label' => 'Certified Students',  'value' => number_format((int)$metrics['certified_students']),    'icon' => 'fas fa-certificate',    'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'href' => instituteUrl('certificates/requests.php?status=issued')],
+        ['label' => 'Pending Requests',    'value' => (int)$metrics['pending_cert_requests'] . ' / ' . (int)$metrics['approved_cert_requests'], 'icon' => 'fas fa-award', 'icon_class' => 'icon-purple', 'tone' => 'purple', 'href' => instituteUrl('certificates/requests.php?status=pending')],
+        ['label' => 'Verified Payments',   'value' => '₹' . number_format((float)$metrics['verified_payments'], 0), 'icon' => 'fas fa-indian-rupee-sign', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'href' => instituteUrl('payments/index.php')],
+    ];
+    echo renderListingKpiGrid($instDashCards, 'instDashKpiGrid');
+    ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Monthly Registration Trends -->

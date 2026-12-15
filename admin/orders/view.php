@@ -35,23 +35,30 @@ $flashError   = flashGet('ord_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Order Inspection</div>
-            <h1 class="page-title font-mono"><?= e($order['order_ref']) ?></h1>
-        </div>
-        <div class="flex gap-2">
-            <?php if ($order['status'] === 'paid' && userCanAccess('payments_manage')): ?>
-                <form method="POST" class="inline">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="order_id" value="<?= $orderId ?>" />
-                    <input type="hidden" name="action" value="reconcile" />
-                    <button type="submit" class="btn-primary-grad"><i class="fas fa-sync mr-1"></i> Reconcile Enrollment</button>
-                </form>
-            <?php endif; ?>
-            <a href="index.php" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Orders</a>
-        </div>
-    </div>
+    <?php
+    $ordAct = '';
+    if ($order['status'] === 'paid' && userCanAccess('payments_manage')) {
+        $ordAct .= '<form method="POST" class="inline">' . csrfField() . '<input type="hidden" name="order_id" value="' . $orderId . '" /><input type="hidden" name="action" value="reconcile" /><button type="submit" class="btn btn-primary"><i class="fas fa-sync"></i><span>Reconcile Enrollment</span></button></form>';
+    }
+    $ordAct .= '<a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Orders</span></a>';
+    echo renderListingPageHeader([
+        'title'       => (string)$order['order_ref'],
+        'description' => 'Order metadata, purchased course items, and gateway settlement attempts.',
+        'badge'       => strtoupper((string)$order['status']),
+        'icon'        => 'fas fa-receipt',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Orders', 'url' => adminUrl('orders/index.php')],
+            ['label' => (string)$order['order_ref']],
+        ],
+        'actions'     => $ordAct,
+    ]);
+    echo renderListingMobileHeader([
+        'title'       => (string)$order['order_ref'],
+        'back_url'    => adminUrl('orders/index.php'),
+        'show_search' => false,
+    ]);
+    ?>
 
     <?php if ($flashSuccess): ?>
         <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">
@@ -84,8 +91,8 @@ $flashError   = flashGet('ord_error');
         <div class="lg:col-span-7">
             <div class="glass-card h-full">
                 <h6 class="font-bold text-sm text-[#082038] mb-3">Order Items (Immutable Price Snapshots)</h6>
-                <div class="overflow-x-auto">
-                    <table class="table w-full text-sm">
+                <div class="modern-table-container !mb-0 !p-2">
+                    <table class="modern-table">
                         <thead>
                             <tr>
                                 <th>Course</th>
@@ -96,9 +103,8 @@ $flashError   = flashGet('ord_error');
                         <tbody>
                             <?php foreach ($order['items'] as $it): ?>
                                 <tr>
-                                    <td>
-                                        <div class="font-semibold"><?= e($it['course_title_snapshot']) ?></div>
-                                        <div class="text-xs font-mono text-slate-500"><?= e($it['course_code_snapshot']) ?></div>
+                                    <td title="<?= e($it['course_title_snapshot'] . ' (' . $it['course_code_snapshot'] . ')') ?>">
+                                        <span class="cell-ellipsis font-semibold"><?= e($it['course_title_snapshot']) ?> <span class="text-xs font-mono font-normal text-slate-500">(<?= e($it['course_code_snapshot']) ?>)</span></span>
                                     </td>
                                     <td><?= e($order['currency']) ?> <?= e($it['original_price_snapshot']) ?></td>
                                     <td class="font-bold text-emerald-700"><?= e($order['currency']) ?> <?= e($it['unit_price_snapshot']) ?></td>
@@ -116,8 +122,8 @@ $flashError   = flashGet('ord_error');
         <?php if (empty($order['payments'])): ?>
             <p class="text-xs text-slate-400 italic">No payment attempts recorded for this order yet.</p>
         <?php else: ?>
-            <div class="overflow-x-auto">
-                <table class="table w-full text-sm">
+            <div class="modern-table-container !mb-0 !p-2">
+                <table class="modern-table">
                     <thead>
                         <tr>
                             <th>Transaction Ref</th>
@@ -131,12 +137,12 @@ $flashError   = flashGet('ord_error');
                     <tbody>
                         <?php foreach ($order['payments'] as $pay): ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($pay['transaction_ref']) ?></td>
-                                <td><?= e($pay['provider']) ?> (<?= e($pay['payment_mode']) ?>)</td>
+                                <td class="font-mono font-bold" title="<?= e($pay['transaction_ref']) ?>"><?= e($pay['transaction_ref']) ?></td>
+                                <td title="<?= e($pay['provider'] . ' (' . $pay['payment_mode'] . ')') ?>"><?= e($pay['provider']) ?> (<?= e($pay['payment_mode']) ?>)</td>
                                 <td><?= e($pay['currency']) ?> <?= e($pay['amount']) ?></td>
-                                <td class="uppercase font-bold text-xs"><?= e($pay['status']) ?></td>
+                                <td><span class="cust-toggle-pill <?= $pay['status'] === 'verified' ? 'is-active' : ($pay['status'] === 'failed' ? 'is-muted' : 'is-warn') ?>"><?= e(ucfirst((string)$pay['status'])) ?></span></td>
                                 <td class="text-xs text-slate-500"><?= e($pay['verified_at'] ?: '-') ?></td>
-                                <td class="text-xs text-slate-600"><?= e($pay['failure_reason'] ?: 'Verified') ?></td>
+                                <td class="text-xs text-slate-600" title="<?= e($pay['failure_reason'] ?: 'Verified') ?>"><?= e($pay['failure_reason'] ?: 'Verified') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

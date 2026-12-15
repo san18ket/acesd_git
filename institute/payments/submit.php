@@ -51,25 +51,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
+    <div class="bookings-page-view">
     <?php
-    renderListingPageHeader([
-        'kicker'      => 'Payments & Ledger',
+    echo renderListingPageHeader([
         'title'       => 'Submit Certification Fee Payment',
         'description' => 'Allocate full or partial payments against outstanding certificate requests for ACESD verification.',
+        'icon'        => 'fas fa-indian-rupee-sign',
         'breadcrumbs' => [
-            ['label' => 'Dashboard', 'url' => instituteUrl('index.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Payments', 'url' => instituteUrl('payments/index.php')],
             ['label' => 'Submit Payment'],
         ],
-        'actions'     => [
-            ['label' => 'Payment History', 'url' => instituteUrl('payments/index.php'), 'icon' => 'fa-arrow-left', 'class' => 'btn-outline-hdr'],
-        ],
+        'actions'     => '<a href="' . e(instituteUrl('payments/index.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Payment History</span></a>',
     ]);
-    renderListingMobileHeader([
+    echo renderListingMobileHeader([
         'title'       => 'Submit Payment',
+        'back_url'    => instituteUrl('payments/index.php'),
         'show_search' => false,
-        'show_filter' => false,
-        'action_btn'  => ['label' => 'History', 'url' => instituteUrl('payments/index.php'), 'icon' => 'fa-receipt'],
+        'action_html' => '<a href="' . e(instituteUrl('payments/index.php')) . '" class="mv-add-btn"><i class="fas fa-receipt"></i><span>History</span></a>',
     ]);
     ?>
 

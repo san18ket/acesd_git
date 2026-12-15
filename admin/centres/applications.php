@@ -301,14 +301,10 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
             <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
         </select>
 
-        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($dateFrom) ?>" title="From Date" />
-        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($dateTo) ?>" title="To Date" />
-
-        <select name="limit" class="fbc-select fbc-select--limit" data-default="15" title="Records per page">
-            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
-        </select>
-
         <div class="fbc-actions">
+            <button type="button" class="fbc-btn fbc-adv-toggle" id="advFilterToggleBtn" aria-expanded="false" aria-controls="advFilterPanel" title="Date Filters">
+                <i class="fa-solid fa-sliders"></i> <span>Filters</span>
+            </button>
             <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
@@ -318,6 +314,11 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                     <span>Clear (<?= $activeFilterCount ?>)</span>
                 </button>
             </div>
+        </div>
+
+        <div class="fbc-adv-panel" id="advFilterPanel">
+            <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($dateFrom) ?>" title="From Date" />
+            <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($dateTo) ?>" title="To Date" />
         </div>
     </form>
 
@@ -337,10 +338,10 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application</th>
+                            <th>Application ID</th>
                             <th>Institute</th>
-                            <th class="col-priority-2">Contact</th>
-                            <th class="col-priority-3">Location</th>
+                            <th class="col-priority-2">Applicant</th>
+                            <th class="col-priority-3">City</th>
                             <th>Status</th>
                             <th class="col-priority-3">Submitted</th>
                             <th class="table-col-actions text-right">Actions</th>
@@ -358,61 +359,43 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                             $sugUser = generateSuggestedInstituteUsername((string)$r['institute_name'], $suggestedCode);
                         ?>
                         <tr>
-                            <td>
-                                <span class="tbl-code-pill font-bold"><?= e($r['inquiry_no']) ?></span>
-                                <?php if (!empty($r['approved_centre_code'])): ?>
-                                    <div class="font-mono text-xs text-sky-700 mt-1"><?= e($r['approved_centre_code']) ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div class="tbl-primary-text"><?= e($r['institute_name']) ?></div>
-                                <div class="tbl-sub-text"><?= e($r['institute_type']) ?><?= !empty($r['registration_no']) ? ' • Reg: ' . e($r['registration_no']) : '' ?></div>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="text-xs font-semibold text-slate-800"><?= e($r['contact_person']) ?></div>
-                                <div class="tbl-sub-text"><?= e($r['mobile']) ?> • <?= e($r['email']) ?></div>
-                            </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs font-medium"><?= e($r['city']) ?>, <?= e($r['state']) ?></div>
-                                <div class="tbl-sub-text">PIN: <?= e($r['pincode']) ?></div>
-                            </td>
-                            <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
-                                <?php if ($st === 'rejected' && !empty($r['rejection_reason'])): ?>
-                                    <div class="text-xs text-rose-700 mt-1"><?= e(mb_strimwidth((string)$r['rejection_reason'], 0, 50, '...')) ?></div>
-                                <?php endif; ?>
+                            <td class="font-mono text-xs font-bold text-[#082038]" title="<?= !empty($r['approved_centre_code']) ? 'Centre: ' . e($r['approved_centre_code']) : '' ?>"><?= e($r['inquiry_no']) ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= e($r['institute_name'] . ' | ' . $r['institute_type'] . (!empty($r['registration_no']) ? ' | Reg: ' . $r['registration_no'] : '')) ?>"><?= e($r['institute_name']) ?></td>
+                            <td class="col-priority-2 text-slate-700" title="<?= e($r['contact_person'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>"><?= e($r['contact_person']) ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600" title="<?= e($r['city'] . ', ' . $r['state'] . ' - ' . $r['pincode']) ?>"><?= e($r['city']) ?>, <?= e($r['state']) ?></td>
+                            <td title="<?= !empty($r['rejection_reason']) ? e($r['rejection_reason']) : '' ?>">
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($st === 'under_review' ? 'Under Review' : ucfirst($st)) ?></span>
                             </td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
                             <td class="table-col-actions text-right">
-                                <div class="inline-flex flex-wrap gap-1 justify-end">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary"
-                                        data-bs-toggle="modal" data-bs-target="#viewAppModal"
-                                        data-app='<?= e(json_encode($r)) ?>'>Details</button>
-                                    <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
-                                        <?php if ($st === 'pending'): ?>
-                                        <form method="POST" class="inline">
-                                            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                                            <input type="hidden" name="action" value="mark_review" />
-                                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                            <button type="submit" class="btn btn-sm btn-outline-info">Review</button>
-                                        </form>
-                                        <?php endif; ?>
-                                        <button type="button" class="btn btn-sm btn-success"
-                                            data-bs-toggle="modal" data-bs-target="#approveAppModal"
-                                            data-id="<?= (int)$r['id'] ?>"
-                                            data-inquiry-no="<?= e($r['inquiry_no']) ?>"
-                                            data-name="<?= e($r['institute_name']) ?>"
-                                            data-email="<?= e($r['email']) ?>"
-                                            data-city="<?= e($r['city'] . ', ' . $r['state']) ?>"
-                                            data-sug-user="<?= e($sugUser) ?>">Approve</button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                            data-bs-toggle="modal" data-bs-target="#rejectAppModal"
-                                            data-id="<?= (int)$r['id'] ?>"
-                                            data-name="<?= e($r['institute_name']) ?>">Reject</button>
-                                    <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
-                                        <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="btn btn-sm btn-outline-primary">Institute</a>
+                                <?php ob_start(); ?>
+                                <button type="button" class="action-dropdown-item view" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'><i class="fas fa-eye"></i> <span>View Application</span></button>
+                                <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <?php if ($st === 'pending'): ?>
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                        <input type="hidden" name="action" value="mark_review" />
+                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                        <button type="submit" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Mark Under Review</span></button>
+                                    </form>
                                     <?php endif; ?>
-                                </div>
+                                    <button type="button" class="action-dropdown-item success"
+                                        data-bs-toggle="modal" data-bs-target="#approveAppModal"
+                                        data-id="<?= (int)$r['id'] ?>"
+                                        data-inquiry-no="<?= e($r['inquiry_no']) ?>"
+                                        data-name="<?= e($r['institute_name']) ?>"
+                                        data-email="<?= e($r['email']) ?>"
+                                        data-city="<?= e($r['city'] . ', ' . $r['state']) ?>"
+                                        data-sug-user="<?= e($sugUser) ?>"><i class="fas fa-check-circle"></i> <span>Approve Application</span></button>
+                                    <button type="button" class="action-dropdown-item danger"
+                                        data-bs-toggle="modal" data-bs-target="#rejectAppModal"
+                                        data-id="<?= (int)$r['id'] ?>"
+                                        data-name="<?= e($r['institute_name']) ?>"><i class="fas fa-times-circle"></i> <span>Reject Application</span></button>
+                                <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
+                                    <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="action-dropdown-item success"><i class="fas fa-building"></i> <span>Open Institute</span></a>
+                                <?php endif; ?>
+                                <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -451,18 +434,29 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                                 <span class="mv-meta-val"><?= e($r['mobile']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <button type="button" class="mv-card-btn" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'>Details</button>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <button type="button" class="action-dropdown-item view" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'><i class="fas fa-eye"></i> <span>View Application</span></button>
                             <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
-                            <button type="button" class="mv-card-btn mv-card-btn--success" data-bs-toggle="modal" data-bs-target="#approveAppModal"
-                                data-id="<?= (int)$r['id'] ?>" data-inquiry-no="<?= e($r['inquiry_no']) ?>"
-                                data-name="<?= e($r['institute_name']) ?>" data-email="<?= e($r['email']) ?>"
-                                data-city="<?= e($r['city'] . ', ' . $r['state']) ?>" data-sug-user="<?= e($sugUser) ?>">Approve</button>
-                            <button type="button" class="mv-card-btn mv-card-btn--danger" data-bs-toggle="modal" data-bs-target="#rejectAppModal"
-                                data-id="<?= (int)$r['id'] ?>" data-name="<?= e($r['institute_name']) ?>">Reject</button>
+                                <div class="action-dropdown-divider"></div>
+                                <?php if ($st === 'pending'): ?>
+                                <form method="POST">
+                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                    <input type="hidden" name="action" value="mark_review" />
+                                    <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Mark Under Review</span></button>
+                                </form>
+                                <?php endif; ?>
+                                <button type="button" class="action-dropdown-item success" data-bs-toggle="modal" data-bs-target="#approveAppModal"
+                                    data-id="<?= (int)$r['id'] ?>" data-inquiry-no="<?= e($r['inquiry_no']) ?>"
+                                    data-name="<?= e($r['institute_name']) ?>" data-email="<?= e($r['email']) ?>"
+                                    data-city="<?= e($r['city'] . ', ' . $r['state']) ?>" data-sug-user="<?= e($sugUser) ?>"><i class="fas fa-check-circle"></i> <span>Approve Application</span></button>
+                                <button type="button" class="action-dropdown-item danger" data-bs-toggle="modal" data-bs-target="#rejectAppModal"
+                                    data-id="<?= (int)$r['id'] ?>" data-name="<?= e($r['institute_name']) ?>"><i class="fas fa-times-circle"></i> <span>Reject Application</span></button>
                             <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
-                            <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="mv-card-btn mv-card-btn--primary">Open Institute</a>
+                                <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="action-dropdown-item success"><i class="fas fa-building"></i> <span>Open Institute</span></a>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

@@ -133,8 +133,8 @@ $csvUrl = $repBase . $sep . http_build_query([
         ['kpi_key' => 'page', 'label' => 'Current Page', 'value' => $page . ' / ' . $totalPages, 'sub' => $limit . ' rows per page', 'icon' => 'fa-solid fa-list', 'icon_class' => 'icon-teal', 'tone' => 'teal'],
     ], 'listingKpiGrid', 'booking-kpi-grid--3') ?>
 
-    <!-- Compact Filter Bar -->
-    <form method="GET" action="<?= e(appUrl('institute/reports/index.php')) ?>" id="listingFilterForm" class="filter-bar-compact no-print" style="flex-wrap:wrap;">
+    <!-- Compact Filter Bar + Collapsible Secondary Advanced Filters -->
+    <form method="GET" action="<?= e(appUrl('institute/reports/index.php')) ?>" id="listingFilterForm" class="filter-bar-compact no-print">
         <?= $ctxHidden ?>
         <select name="type" class="fbc-select" onchange="this.form.submit()" title="Report Type">
             <?php foreach ($allowedTypes as $k => $lbl): ?>
@@ -150,21 +150,14 @@ $csvUrl = $repBase . $sep . http_build_query([
             </button>
         </div>
 
-        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
-            <option value="0">All Courses</option>
-            <?php foreach ($authCourses as $ac): ?>
-            <option value="<?= (int)$ac['id'] ?>" <?= (int)$filters['course_id'] === (int)$ac['id'] ? 'selected' : '' ?>><?= e($ac['title']) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
-        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
-
         <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
             <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
         </select>
 
         <div class="fbc-actions">
+            <button type="button" class="fbc-btn fbc-adv-toggle" id="advFilterToggleBtn" aria-expanded="false" aria-controls="advFilterPanel" title="Date &amp; Course Filters">
+                <i class="fa-solid fa-sliders"></i> <span>Filters</span>
+            </button>
             <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Report">
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
@@ -174,6 +167,18 @@ $csvUrl = $repBase . $sep . http_build_query([
                     <span>Clear (<?= $activeFilterCount ?>)</span>
                 </button>
             </div>
+        </div>
+
+        <div class="fbc-adv-panel" id="advFilterPanel">
+            <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+                <option value="0">All Courses</option>
+                <?php foreach ($authCourses as $ac): ?>
+                <option value="<?= (int)$ac['id'] ?>" <?= (int)$filters['course_id'] === (int)$ac['id'] ? 'selected' : '' ?>><?= e($ac['title']) ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
+            <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
         </div>
     </form>
 
@@ -196,7 +201,7 @@ $csvUrl = $repBase . $sep . http_build_query([
                         <?php foreach ($dataset['rows'] as $row): ?>
                         <tr>
                             <?php foreach ($row as $val): ?>
-                            <td class="text-xs"><?= e((string)($val ?? '—')) ?></td>
+                            <td class="text-xs" title="<?= e((string)($val ?? '—')) ?>"><?= e((string)($val ?? '—')) ?></td>
                             <?php endforeach; ?>
                         </tr>
                         <?php endforeach; ?>

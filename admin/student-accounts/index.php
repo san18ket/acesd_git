@@ -237,9 +237,10 @@ $csrf         = ensureCsrfToken();
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Account</th>
-                            <th class="col-priority-2">Contact</th>
-                            <th class="col-priority-2">Linked Student Profile</th>
+                            <th>Code</th>
+                            <th>Account Name</th>
+                            <th class="col-priority-2">Email</th>
+                            <th class="col-priority-2">Student ID</th>
                             <th>Status</th>
                             <th class="col-priority-3">Last Login</th>
                             <th class="table-col-actions text-right">Actions</th>
@@ -255,49 +256,39 @@ $csrf         = ensureCsrfToken();
                             };
                         ?>
                             <tr>
-                                <td>
-                                    <div class="tbl-primary-text"><?= e($row['full_name']) ?></div>
-                                    <div class="text-xs font-mono text-[#0369a1]"><?= e($row['account_code']) ?></div>
-                                </td>
-                                <td class="col-priority-2">
-                                    <div class="text-xs font-semibold text-slate-700"><?= e($row['email']) ?></div>
-                                    <div class="tbl-sub-text"><?= e($row['mobile'] ?: 'No mobile') ?></div>
-                                </td>
-                                <td class="col-priority-2">
-                                    <?php if (!empty($row['student_code'])): ?>
-                                        <span class="tbl-code-pill"><?= e($row['student_code']) ?></span>
-                                        <div class="tbl-sub-text mt-0.5"><?= e($row['linked_student_name'] ?? '') ?></div>
-                                    <?php else: ?>
-                                        <span class="text-xs text-slate-400 italic">Not linked yet</span>
-                                    <?php endif; ?>
+                                <td class="font-mono text-xs font-bold text-[#0369a1]"><?= e($row['account_code']) ?></td>
+                                <td class="font-semibold text-[#082038]" title="<?= e($row['full_name']) ?>"><?= e($row['full_name']) ?></td>
+                                <td class="col-priority-2 text-xs text-slate-600" title="<?= e($row['email'] . ($row['mobile'] ? ' | ' . $row['mobile'] : '')) ?>"><?= e($row['email']) ?></td>
+                                <td class="col-priority-2 font-mono text-xs" title="<?= e($row['linked_student_name'] ?? '') ?>">
+                                    <?= !empty($row['student_code']) ? e($row['student_code']) : '<span class="text-slate-400">—</span>' ?>
                                 </td>
                                 <td>
-                                    <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
+                                    <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($st === 'pending_verification' ? 'Unverified' : ucfirst($st)) ?></span>
                                 </td>
                                 <td class="col-priority-3 text-xs text-slate-600">
-                                    <?= !empty($row['last_login_at']) ? e($row['last_login_at']) : '<span class="text-slate-400">Never</span>' ?>
+                                    <?= !empty($row['last_login_at']) ? e(date('d M Y', strtotime((string)$row['last_login_at']))) : '<span class="text-slate-400">Never</span>' ?>
                                 </td>
                                 <td class="table-col-actions text-right">
-                                    <div class="inline-flex gap-1.5 flex-wrap justify-end">
-                                        <a href="view.php?id=<?= (int)$row['id'] ?>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-eye"></i> Manage</a>
-                                        <?php if ($st !== 'active'): ?>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="set_status" />
-                                                <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
-                                                <input type="hidden" name="new_status" value="active" />
-                                                <button type="submit" class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Activate</button>
-                                            </form>
-                                        <?php else: ?>
-                                            <form method="POST" class="inline">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="set_status" />
-                                                <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
-                                                <input type="hidden" name="new_status" value="suspended" />
-                                                <button type="submit" class="btn btn-sm bg-amber-600 text-white hover:bg-amber-700">Suspend</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php ob_start(); ?>
+                                    <a href="view.php?id=<?= (int)$row['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View &amp; Manage Account</span></a>
+                                    <?php if ($st !== 'active'): ?>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="set_status" />
+                                            <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
+                                            <input type="hidden" name="new_status" value="active" />
+                                            <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Activate Account</span></button>
+                                        </form>
+                                    <?php else: ?>
+                                        <form method="POST">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="set_status" />
+                                            <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
+                                            <input type="hidden" name="new_status" value="suspended" />
+                                            <button type="submit" class="action-dropdown-item danger"><i class="fas fa-ban"></i> <span>Suspend Account</span></button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -338,27 +329,27 @@ $csrf         = ensureCsrfToken();
                                 <span class="mv-meta-val"><?= !empty($row['last_login_at']) ? e($row['last_login_at']) : 'Never' ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions">
-                            <a href="view.php?id=<?= (int)$row['id'] ?>" class="mv-card-btn mv-card-btn--primary">
-                                <i class="fas fa-eye"></i> Manage
-                            </a>
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <a href="view.php?id=<?= (int)$row['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View &amp; Manage</span></a>
                             <?php if ($st !== 'active'): ?>
-                                <form method="POST" class="inline">
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="set_status" />
                                     <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
                                     <input type="hidden" name="new_status" value="active" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--success">Activate</button>
+                                    <button type="submit" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Activate</span></button>
                                 </form>
                             <?php else: ?>
-                                <form method="POST" class="inline">
+                                <form method="POST">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="set_status" />
                                     <input type="hidden" name="account_id" value="<?= (int)$row['id'] ?>" />
                                     <input type="hidden" name="new_status" value="suspended" />
-                                    <button type="submit" class="mv-card-btn mv-card-btn--danger">Suspend</button>
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-ban"></i> <span>Suspend</span></button>
                                 </form>
                             <?php endif; ?>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
                 </div>

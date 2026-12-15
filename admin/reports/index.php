@@ -133,8 +133,8 @@ $csvUrl = '?' . http_build_query(array_merge($filters, ['type' => $reportType, '
         echo renderListingKpiGrid($repKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3');
     endif; ?>
 
-    <!-- Compact Filter Bar -->
-    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact no-print" style="flex-wrap:wrap;">
+    <!-- Compact Filter Bar + Collapsible Secondary Advanced Filters -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact no-print">
         <select name="type" class="fbc-select" onchange="this.form.submit()" title="Report Dataset">
             <?php foreach ($allowedTypes as $k => $label): ?>
                 <option value="<?= e($k) ?>" <?= $reportType === $k ? 'selected' : '' ?>><?= e($label) ?></option>
@@ -149,35 +149,14 @@ $csvUrl = '?' . http_build_query(array_merge($filters, ['type' => $reportType, '
             </button>
         </div>
 
-        <select name="course_id" class="fbc-select" title="Course">
-            <option value="0">All Courses</option>
-            <?php foreach ($courses as $c): ?>
-                <option value="<?= (int)$c['id'] ?>" <?= (int)$filters['course_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['course_code']) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="centre_id" class="fbc-select" title="Authorized Institute">
-            <option value="0">All Institutes</option>
-            <?php foreach ($centresList as $cl): ?>
-                <option value="<?= (int)$cl['id'] ?>" <?= (int)$filters['centre_id'] === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)</option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="payment_scope" class="fbc-select" title="Scope / Mode">
-            <option value="all" <?= $filters['payment_scope'] === 'all' ? 'selected' : '' ?>>All Modes</option>
-            <option value="sandbox" <?= $filters['payment_scope'] === 'sandbox' ? 'selected' : '' ?>>Sandbox (TEST)</option>
-            <option value="real" <?= $filters['payment_scope'] === 'real' ? 'selected' : '' ?>>Live Only</option>
-        </select>
-
-        <input type="text" name="status" class="fbc-text-input" value="<?= $filters['status'] === 'all' ? '' : e($filters['status']) ?>" placeholder="Status (e.g. active, paid)" style="width:155px;" />
-        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
-        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
-
         <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
             <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
         </select>
 
         <div class="fbc-actions">
+            <button type="button" class="fbc-btn fbc-adv-toggle" id="advFilterToggleBtn" aria-expanded="false" aria-controls="advFilterPanel" title="Dataset Filters">
+                <i class="fa-solid fa-sliders"></i> <span>Filters</span>
+            </button>
             <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Report">
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
@@ -187,6 +166,32 @@ $csvUrl = '?' . http_build_query(array_merge($filters, ['type' => $reportType, '
                     <span>Clear (<?= $activeFilterCount ?>)</span>
                 </button>
             </div>
+        </div>
+
+        <div class="fbc-adv-panel" id="advFilterPanel">
+            <select name="course_id" class="fbc-select" title="Course">
+                <option value="0">All Courses</option>
+                <?php foreach ($courses as $c): ?>
+                    <option value="<?= (int)$c['id'] ?>" <?= (int)$filters['course_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['course_code']) ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <select name="centre_id" class="fbc-select" title="Authorized Institute">
+                <option value="0">All Institutes</option>
+                <?php foreach ($centresList as $cl): ?>
+                    <option value="<?= (int)$cl['id'] ?>" <?= (int)$filters['centre_id'] === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)</option>
+                <?php endforeach; ?>
+            </select>
+
+            <select name="payment_scope" class="fbc-select" title="Scope / Mode">
+                <option value="all" <?= $filters['payment_scope'] === 'all' ? 'selected' : '' ?>>All Modes</option>
+                <option value="sandbox" <?= $filters['payment_scope'] === 'sandbox' ? 'selected' : '' ?>>Sandbox (TEST)</option>
+                <option value="real" <?= $filters['payment_scope'] === 'real' ? 'selected' : '' ?>>Live Only</option>
+            </select>
+
+            <input type="text" name="status" class="fbc-text-input" value="<?= $filters['status'] === 'all' ? '' : e($filters['status']) ?>" placeholder="Status (e.g. active, paid)" />
+            <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
+            <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
         </div>
     </form>
 
@@ -212,13 +217,13 @@ $csvUrl = '?' . http_build_query(array_merge($filters, ['type' => $reportType, '
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($dataset['rows'] as $row): ?>
-                            <tr>
-                                <?php foreach ($row as $val): ?>
-                                    <td class="text-xs"><?= e((string)($val ?? '-')) ?></td>
+                                <?php foreach ($dataset['rows'] as $row): ?>
+                                    <tr>
+                                        <?php foreach ($row as $val): ?>
+                                            <td class="text-xs" title="<?= e((string)($val ?? '-')) ?>"><?= e((string)($val ?? '-')) ?></td>
+                                        <?php endforeach; ?>
+                                    </tr>
                                 <?php endforeach; ?>
-                            </tr>
-                        <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>

@@ -155,55 +155,38 @@ $err = flashGet('inst_rej_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Ref &amp; Student</th>
-                            <th class="col-priority-3">Source</th>
-                            <th class="col-priority-2">Courses</th>
+                            <th>Inquiry ID</th>
+                            <th>Applicant</th>
+                            <th class="col-priority-2">Course</th>
                             <th class="col-priority-2">Rejection Reason</th>
                             <th class="col-priority-3">Rejected On</th>
-                            <th class="table-col-actions text-right">Action</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $row):
                             $courseNames = array_map(static fn($c) => (string)$c['name'], $row['courses'] ?? []);
                             $reasonText  = trim((string)($row['admin_notes'] ?? ''));
-                            $rejDate     = !empty($row['reviewed_at']) ? date('d M Y, h:i A', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
+                            $rejDate     = !empty($row['reviewed_at']) ? date('d M Y', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
                             $revBy       = trim((string)($row['reviewer_institute_username'] ?? $row['reviewer_name'] ?? ''));
                         ?>
                         <tr>
-                            <td>
-                                <div class="font-mono text-rose-700 font-bold text-xs"><?= e($row['application_no']) ?></div>
-                                <div class="tbl-primary-text mt-0.5"><?= e($row['full_name']) ?></div>
-                                <div class="tbl-sub-text"><?= e($row['mobile']) ?> &bull; <?= e($row['email']) ?></div>
-                            </td>
-                            <td class="col-priority-3">
-                                <span class="badge bg-indigo-100 text-indigo-800"><?= e(ucfirst((string)($row['registration_source'] ?? 'self'))) ?></span>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="font-semibold text-xs text-slate-800"><?= e(implode(', ', $courseNames) ?: '—') ?></div>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 max-w-xs">
-                                    <?= e($reasonText !== '' ? $reasonText : 'Rejected without specific note') ?>
-                                </div>
-                            </td>
-                            <td class="col-priority-3 text-xs">
-                                <div class="text-slate-700 font-medium"><?= e($rejDate) ?></div>
-                                <?php if ($revBy !== ''): ?>
-                                    <div class="tbl-sub-text mt-0.5">By <?= e($revBy) ?></div>
-                                <?php endif; ?>
-                            </td>
+                            <td class="font-mono text-rose-700 font-bold text-xs"><?= e($row['application_no']) ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= e($row['full_name'] . ' | ' . $row['mobile'] . ' | ' . $row['email']) ?>"><?= e($row['full_name']) ?></td>
+                            <td class="col-priority-2 text-xs text-slate-700" title="<?= e(implode(', ', $courseNames)) ?>"><?= e(implode(', ', $courseNames) ?: '—') ?></td>
+                            <td class="col-priority-2 text-xs text-rose-700" title="<?= e($reasonText !== '' ? $reasonText : 'Rejected without specific note') ?>"><?= e($reasonText !== '' ? $reasonText : '—') ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600" title="<?= e($revBy !== '' ? 'By ' . $revBy : '') ?>"><?= e($rejDate) ?></td>
                             <td class="table-col-actions text-right">
-                                <?php if (!instituteIsReadOnly()): ?>
-                                    <form method="POST" action="<?= e(instituteUrl('students/rejected.php')) ?>" class="inline">
+                                <?php if (!instituteIsReadOnly()):
+                                    ob_start(); ?>
+                                    <form method="POST" action="<?= e(instituteUrl('students/rejected.php')) ?>">
                                         <?= instituteCsrfField() ?>
                                         <input type="hidden" name="action" value="reopen" />
                                         <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
-                                        <button type="submit" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-undo mr-1"></i> Reopen
-                                        </button>
+                                        <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen Inquiry</span></button>
                                     </form>
-                                <?php else: ?>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean());
+                                else: ?>
                                     <span class="cust-toggle-pill is-muted">View Only</span>
                                 <?php endif; ?>
                             </td>
@@ -240,15 +223,15 @@ $err = flashGet('inst_rej_err');
                             </div>
                         </div>
                         <?php if (!instituteIsReadOnly()): ?>
-                        <div class="mv-card-actions">
-                            <form method="POST" action="<?= e(instituteUrl('students/rejected.php')) ?>" class="w-full">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <form method="POST" action="<?= e(instituteUrl('students/rejected.php')) ?>">
                                 <?= instituteCsrfField() ?>
                                 <input type="hidden" name="action" value="reopen" />
                                 <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
-                                <button type="submit" class="mv-card-btn mv-card-btn--primary w-full justify-center">
-                                    <i class="fas fa-undo"></i> Reopen to Inquiries
-                                </button>
+                                <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen to Inquiries</span></button>
                             </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                         <?php endif; ?>
                     </div>

@@ -276,12 +276,12 @@ $rejQueryParams = [
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application &amp; Student</th>
-                            <th class="col-priority-2">Institute &amp; Source</th>
-                            <th class="col-priority-3">Courses</th>
+                            <th>Application ID</th>
+                            <th>Applicant</th>
+                            <th class="col-priority-2">Institute</th>
                             <th class="col-priority-2">Rejection Reason</th>
                             <th class="col-priority-3">Rejected On</th>
-                            <th class="table-col-actions text-right">Action</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -293,55 +293,23 @@ $rejQueryParams = [
                             $srcLabel  = ucfirst((string)($row['registration_source'] ?? 'self'));
                         ?>
                         <tr>
-                            <td>
-                                <div class="flex items-center gap-3">
-                                    <?php if (!empty($row['profile_photo'])): ?>
-                                        <img src="<?= e(resolveUploadUrl('student_photos', (string)$row['profile_photo'])) ?>" alt="" class="inq-avatar" />
-                                    <?php else: ?>
-                                        <div class="inq-avatar"><?= e($initials) ?></div>
-                                    <?php endif; ?>
-                                    <div class="min-w-0">
-                                        <div class="font-mono text-xs font-bold text-rose-700"><?= e($row['application_no']) ?></div>
-                                        <div class="tbl-primary-text truncate"><?= e($row['full_name']) ?></div>
-                                        <div class="tbl-sub-text truncate"><?= e($row['mobile']) ?> &bull; <?= e($row['email']) ?></div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="text-xs font-semibold text-slate-800"><?= e($row['centre_name'] ?? 'Main / Unassigned') ?></div>
-                                <?php if (!empty($row['centre_code'])): ?>
-                                    <div class="font-mono text-[11px] text-sky-700"><?= e($row['centre_code']) ?></div>
-                                <?php endif; ?>
-                                <span class="badge bg-indigo-50 text-indigo-700 mt-1 text-[11px]"><?= e($srcLabel) ?></span>
-                            </td>
-                            <td class="col-priority-3">
-                                <?php foreach ($row['courses'] ?? [] as $c): ?>
-                                    <span class="course-chip"><?= e($c['name']) ?></span>
-                                <?php endforeach; ?>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 max-w-xs">
-                                    <?= e($reasonTxt !== '' ? $reasonTxt : 'Rejected without specific note') ?>
-                                </div>
-                            </td>
-                            <td class="col-priority-3">
-                                <div class="text-xs font-medium text-slate-700"><?= e($rejDate) ?></div>
-                                <?php if ($revName !== ''): ?>
-                                    <div class="tbl-sub-text">By <?= e($revName) ?></div>
-                                <?php endif; ?>
-                            </td>
+                            <td class="font-mono text-xs font-bold text-rose-700" title="Source: <?= e($srcLabel) ?>"><?= e($row['application_no']) ?></td>
+                            <td title="<?= e($row['full_name'] . ' | ' . $row['mobile'] . ' | ' . $row['email']) ?>" class="font-semibold text-[#082038]"><?= e($row['full_name']) ?></td>
+                            <td class="col-priority-2" title="<?= e(($row['centre_name'] ?? 'Direct') . (!empty($row['centre_code']) ? ' (' . $row['centre_code'] . ')' : '')) ?>"><?= e($row['centre_name'] ?? 'Direct') ?></td>
+                            <td class="col-priority-2 text-rose-700" title="<?= e($reasonTxt !== '' ? $reasonTxt : 'Rejected without specific note') ?>"><?= e($reasonTxt !== '' ? $reasonTxt : '—') ?></td>
+                            <td class="col-priority-3 text-xs text-slate-600" title="<?= e($revName !== '' ? 'Reviewed by ' . $revName : '') ?>"><?= e(date('d M Y', strtotime((string)($row['reviewed_at'] ?: $row['created_at'])))) ?></td>
                             <td class="table-col-actions text-right">
-                                <?php if ($canManage): ?>
-                                    <form method="POST" action="rejected.php" class="inline">
+                                <?php if ($canManage):
+                                    ob_start(); ?>
+                                    <form method="POST" action="rejected.php">
                                         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                         <input type="hidden" name="action" value="reopen" />
                                         <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
-                                        <button type="submit" class="btn btn-sm btn-outline-warning" style="border-radius:10px;font-weight:600;">
-                                            <i class="fas fa-undo mr-1"></i> Reopen
-                                        </button>
+                                        <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen Inquiry</span></button>
                                     </form>
-                                <?php else: ?>
-                                    <span class="cust-toggle-pill is-inactive">Rejected</span>
+                                    <?= renderListingActionMenuWrap((string)ob_get_clean());
+                                else: ?>
+                                    <span class="text-xs text-slate-400">&mdash;</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -398,15 +366,15 @@ $rejQueryParams = [
                         </div>
 
                         <?php if ($canManage): ?>
-                        <div class="mv-card-actions">
-                            <form method="POST" action="rejected.php" class="w-full">
+                        <div class="mv-card-actions justify-end">
+                            <?php ob_start(); ?>
+                            <form method="POST" action="rejected.php">
                                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                 <input type="hidden" name="action" value="reopen" />
                                 <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
-                                <button type="submit" class="mv-card-btn mv-card-btn--primary w-full justify-center">
-                                    <i class="fas fa-undo"></i> Reopen Inquiry
-                                </button>
+                                <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen Inquiry</span></button>
                             </form>
+                            <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                         <?php endif; ?>
                     </div>
