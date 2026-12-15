@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── Filters & pagination ─────────────────────────────────────
 $page     = max(1, (int)($_GET['page']   ?? 1));
 $limitRaw = (int)($_GET['limit'] ?? 25);
-$limit    = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
+$limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $search   = trim((string)($_GET['search']    ?? ''));
 $status   = trim((string)($_GET['status']    ?? 'Pending'));
 $courseId = (int)($_GET['course_id'] ?? 0);
@@ -111,6 +111,108 @@ $stats      = getInquiryStats();
 $courses    = getAllCourses();
 $totalPages = $list['total'] > 0 ? (int)ceil($list['total'] / $limit) : 1;
 
+$totalInqCount = (int)array_sum($stats);
+$inqKpiCards = [
+    [
+        'kpi_key'    => 'all',
+        'label'      => 'Total Inquiries',
+        'value'      => $totalInqCount,
+        'sub'        => 'All applications',
+        'icon'       => 'fa-solid fa-inbox',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => ($status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'all',
+    ],
+    [
+        'kpi_key'    => 'pending',
+        'label'      => 'Pending',
+        'value'      => (int)($stats['Pending'] ?? 0),
+        'sub'        => 'Awaiting review',
+        'icon'       => 'fa-solid fa-clock',
+        'icon_class' => 'icon-amber',
+        'tone'       => 'amber',
+        'pulse'      => ((int)($stats['Pending'] ?? 0) > 0),
+        'selected'   => ($status === 'Pending'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'Pending',
+    ],
+    [
+        'kpi_key'    => 'accepted',
+        'label'      => 'Accepted',
+        'value'      => (int)($stats['Accepted'] ?? 0),
+        'sub'        => 'Approved enrollments',
+        'icon'       => 'fa-solid fa-circle-check',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($status === 'Accepted'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'Accepted',
+    ],
+    [
+        'kpi_key'    => 'rejected',
+        'label'      => 'Rejected',
+        'value'      => (int)($stats['Rejected'] ?? 0),
+        'sub'        => 'Declined applications',
+        'icon'       => 'fa-solid fa-circle-xmark',
+        'icon_class' => 'icon-rose',
+        'tone'       => 'rose',
+        'selected'   => ($status === 'Rejected'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'Rejected',
+    ],
+];
+
+$inqMvPills = [
+    [
+        'label'      => 'All',
+        'count'      => $totalInqCount,
+        'active'     => ($status === 'all'),
+        'filter_key' => 'status',
+        'filter_val' => 'all',
+    ],
+    [
+        'label'      => 'Pending',
+        'count'      => (int)($stats['Pending'] ?? 0),
+        'active'     => ($status === 'Pending'),
+        'filter_key' => 'status',
+        'filter_val' => 'Pending',
+    ],
+    [
+        'label'      => 'Accepted',
+        'count'      => (int)($stats['Accepted'] ?? 0),
+        'active'     => ($status === 'Accepted'),
+        'filter_key' => 'status',
+        'filter_val' => 'Accepted',
+    ],
+    [
+        'label'      => 'Rejected',
+        'count'      => (int)($stats['Rejected'] ?? 0),
+        'active'     => ($status === 'Rejected'),
+        'filter_key' => 'status',
+        'filter_val' => 'Rejected',
+    ],
+];
+
+$activeFilterCount = 0;
+if ($search !== '') $activeFilterCount++;
+if ($status !== 'Pending') $activeFilterCount++;
+if ($courseId > 0) $activeFilterCount++;
+if ($dateRange !== 'all') $activeFilterCount++;
+
+$inqQueryParams = [
+    'search'     => $search,
+    'status'     => $status,
+    'course_id'  => $courseId,
+    'date_range' => $dateRange,
+    'limit'      => $limit,
+];
+
 // Flash messages
 $flashSuccess = '';
 $flashError   = '';
@@ -127,31 +229,17 @@ $canManage = userCanAccess('students_manage');
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <style>
-        .inq-table th { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; background:#faf7ff; font-weight:700; }
-        .inq-table td { vertical-align:middle; }
-        .inq-table tr:last-child td { border-bottom:0; }
-        .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
-        .pill-pending  { background:rgba(245,158,11,.12);  color:#b45309; }
-        .pill-accepted { background:rgba(16,185,129,.12);  color:#047857; }
-        .pill-rejected { background:rgba(239,68,68,.12);   color:#b91c1c; }
-        .inq-avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.8rem; flex-shrink:0; }
-        .course-chip { display:inline-block; background:#f3f4f6; color:#374151; border-radius:999px; padding:2px 8px; font-size:.67rem; font-weight:600; margin:2px 2px 2px 0; }
+        .inq-avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.8rem; flex-shrink:0; border:2px solid #e2e8f0; }
+        .course-chip { display:inline-block; background:#f1f5f9; color:#334155; border-radius:999px; padding:2px 8px; font-size:.68rem; font-weight:600; margin:2px 2px 2px 0; }
         .more-chip { background:#e0f2fe; color:#0369a1; cursor:pointer; }
-        .action-btn { display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; font-size:.73rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; transition:all .2s; }
+        .action-btn { display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:8px; font-size:.75rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; transition:all .15s; white-space:nowrap; }
         .ab-view   { background:#e0f2fe; color:#0369a1; }
         .ab-accept { background:rgba(16,185,129,.12); color:#047857; }
         .ab-reject { background:#fee2e2; color:#b91c1c; }
         .ab-reopen { background:rgba(245,158,11,.12); color:#b45309; }
         .ab-stu    { background:rgba(6,182,212,.1); color:#0e7490; }
-        .action-btn:hover { filter:brightness(.92); transform:translateY(-1px); }
+        .action-btn:hover { filter:brightness(.94); transform:translateY(-1px); }
         .action-btn:disabled { opacity:.5; pointer-events:none; }
-        .filter-form select, .filter-form input[type=text] { border:1px solid #e5e7eb; border-radius:10px; padding:9px 12px; font-size:.85rem; background:#fff; }
-        .filter-form select:focus, .filter-form input:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
-        .pg-btn { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; padding:0 10px; border-radius:8px; font-size:.8rem; font-weight:600; text-decoration:none; border:1px solid #e5e7eb; color:#374151; background:#fff; transition:all .2s; }
-        .pg-btn:hover, .pg-btn.active { background:linear-gradient(135deg,#002d54,#0284c7); color:#fff; border-color:transparent; }
-        .pg-btn.disabled { opacity:.4; pointer-events:none; }
-        .empty-state { text-align:center; padding:48px 16px; color:#94a3b8; }
-        .empty-state i { font-size:2.5rem; margin-bottom:12px; display:block; }
         /* Modal */
         .inq-modal { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); backdrop-filter:blur(4px); align-items:center; justify-content:center; }
         .inq-modal.open { display:flex; }
@@ -162,136 +250,6 @@ $canManage = userCanAccess('students_manage');
         .modal-info-val { font-weight:600; text-align:right; }
         .grade-select { border:1px solid #e5e7eb; border-radius:10px; padding:10px 13px; width:100%; font-size:.88rem; }
         .grade-select:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
-
-        /* ══════════════════════════════════════════════════════════════
-           Responsive Device Table -> Professional Cards Transformation
-           ══════════════════════════════════════════════════════════════ */
-        .card-field-label { display: none; }
-
-        @media (max-width: 991.98px) {
-            .glass-card-table {
-                background: transparent !important;
-                border: none !important;
-                box-shadow: none !important;
-                padding: 0 !important;
-            }
-            .table-responsive-wrapper { overflow: visible !important; }
-            .inq-table thead { display: none !important; }
-            .inq-table { display: block !important; width: 100% !important; border: none !important; }
-            .inq-table tbody {
-                display: flex !important;
-                flex-direction: column !important;
-                gap: 16px !important;
-                padding: 4px 0 !important;
-            }
-            .inq-table tr.inq-row-card {
-                display: grid !important;
-                grid-template-columns: 1fr 1fr !important;
-                background: #ffffff !important;
-                border: 1px solid #e2e8f0 !important;
-                border-radius: 18px !important;
-                padding: 16px 18px !important;
-                box-shadow: 0 4px 18px rgba(0,45,84,.05) !important;
-                position: relative !important;
-                gap: 10px 14px !important;
-                transition: all .2s ease !important;
-            }
-            .inq-table tr.inq-row-card:hover {
-                box-shadow: 0 8px 24px rgba(0,45,84,.09) !important;
-                border-color: #cbd5e1 !important;
-                transform: translateY(-2px);
-            }
-            .inq-table tr.inq-row-card > td {
-                padding: 0 !important;
-                border: none !important;
-                box-sizing: border-box !important;
-            }
-            .inq-td-student {
-                grid-column: 1 / -1 !important;
-                padding-right: 110px !important;
-            }
-            .inq-td-status {
-                position: absolute !important;
-                top: 16px !important;
-                right: 16px !important;
-                z-index: 3 !important;
-                width: auto !important;
-            }
-            .card-field-label {
-                display: inline-flex !important;
-                align-items: center !important;
-                font-size: .65rem !important;
-                font-weight: 800 !important;
-                color: #64748b !important;
-                text-transform: uppercase !important;
-                letter-spacing: .04em !important;
-                gap: 5px !important;
-                margin-bottom: 4px !important;
-            }
-            .card-field-label i {
-                color: #0284c7 !important;
-                font-size: .7rem !important;
-            }
-            .inq-td-app {
-                grid-column: 1 / 2 !important;
-                background: #f8fafc !important;
-                border: 1px solid #f1f5f9 !important;
-                border-radius: 12px !important;
-                padding: 8px 12px !important;
-            }
-            .inq-td-contact {
-                grid-column: 2 / 3 !important;
-                background: #f8fafc !important;
-                border: 1px solid #f1f5f9 !important;
-                border-radius: 12px !important;
-                padding: 8px 12px !important;
-            }
-            .inq-td-date {
-                grid-column: 1 / -1 !important;
-                background: #f8fafc !important;
-                border: 1px solid #f1f5f9 !important;
-                border-radius: 12px !important;
-                padding: 8px 12px !important;
-            }
-            .inq-td-courses {
-                grid-column: 1 / -1 !important;
-                background: #f0f7ff !important;
-                border: 1px solid rgba(2,132,199,.15) !important;
-                border-radius: 12px !important;
-                padding: 10px 12px !important;
-            }
-            .inq-td-actions {
-                grid-column: 1 / -1 !important;
-                padding-top: 10px !important;
-                border-top: 1px dashed #e2e8f0 !important;
-                margin-top: 2px !important;
-            }
-            .inq-td-actions .action-btn {
-                padding: 7px 14px !important;
-                font-size: .78rem !important;
-                border-radius: 10px !important;
-            }
-        }
-
-        @media (max-width: 575.98px) {
-            .inq-table tr.inq-row-card {
-                grid-template-columns: 1fr !important;
-                padding: 14px !important;
-                gap: 10px !important;
-            }
-            .inq-td-student {
-                padding-right: 90px !important;
-            }
-            .inq-td-app,
-            .inq-td-contact,
-            .inq-td-date {
-                grid-column: 1 / -1 !important;
-            }
-            .inq-td-actions .action-btn {
-                flex: 1 1 auto !important;
-                justify-content: center !important;
-            }
-        }
     </style>
 </head>
 <body>
@@ -301,154 +259,261 @@ $canManage = userCanAccess('students_manage');
 <div class="main-content" id="mainContent">
     <?php include __DIR__ . '/../includes/navbar.php'; ?>
 
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('students/inquiries.php')) ?>"
+         data-reset-url="<?= e(adminUrl('students/inquiries.php')) ?>"
+         data-default-status="Pending"
+         data-default-limit="25">
+
     <?php if ($flashSuccess): ?>
-        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;">
+        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;padding:12px 16px;">
             <i class="fas fa-check-circle"></i> <?= $flashSuccess ?>
         </div>
     <?php endif; ?>
     <?php if ($flashError): ?>
-        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:600;">
+        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:600;padding:12px 16px;">
             <i class="fas fa-exclamation-circle"></i> <?= $flashError ?>
         </div>
     <?php endif; ?>
 
-    <!-- Page Header -->
-    <div class="glass-card flex justify-between items-center flex-wrap gap-3 mb-3" style="padding:1.2rem 1.5rem;">
-        <div>
-            <div style="font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#94a3b8;">Student Management</div>
-            <h4 class="mb-0 mt-1" style="font-weight:800;">Registration Inquiries</h4>
-            <div class="text-xs text-slate-500 mt-1">Review and manage registration applications submitted from the website.</div>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $courseOptsHtml = '<option value="0">All Courses</option>';
+    foreach ($courses as $c) {
+        $sel = $courseId === (int)$c['id'] ? ' selected' : '';
+        $courseOptsHtml .= '<option value="' . (int)$c['id'] . '"' . $sel . '>' . htmlspecialchars($c['name']) . '</option>';
+    }
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Course</label>
+                <select id="mvFilterCourse">' . $courseOptsHtml . '</select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Date Range</label>
+                <select id="mvFilterDateRange">
+                    <option value="all"' . ($dateRange === 'all' ? ' selected' : '') . '>All Time</option>
+                    <option value="today"' . ($dateRange === 'today' ? ' selected' : '') . '>Today</option>
+                    <option value="week"' . ($dateRange === 'week' ? ' selected' : '') . '>This Week</option>
+                    <option value="month"' . ($dateRange === 'month' ? ' selected' : '') . '>This Month</option>
+                </select>
+            </div>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="rejected.php" style="padding:10px 18px;font-size:.85rem;border-radius:12px;text-decoration:none;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
-                <i class="fas fa-user-times"></i> Rejected Students (<?= (int)$stats['Rejected'] ?>)
-            </a>
-            <a href="inquiries.php" class="btn-primary-grad-sm" style="padding:10px 20px;font-size:.85rem;border-radius:12px;text-decoration:none;">
-                <i class="fas fa-sync-alt mr-1"></i> Refresh
-            </a>
-        </div>
-    </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-12 gap-3 mb-3">
-        <div class="col-span-6 md:col-span-3">
-            <div class="sc sc-3">
-                <div class="sc-bar"></div>
-                <div class="sc-title-row">
-                    <div class="sc-icon"><i class="fas fa-clock"></i></div>
-                    <span class="sc-label">Pending</span>
-                </div>
-                <div class="sc-value"><?= number_format($stats['Pending']) ?></div>
-            </div>
-        </div>
-        <div class="col-span-6 md:col-span-3">
-            <div class="sc sc-4">
-                <div class="sc-bar"></div>
-                <div class="sc-title-row">
-                    <div class="sc-icon"><i class="fas fa-check-circle"></i></div>
-                    <span class="sc-label">Accepted</span>
-                </div>
-                <div class="sc-value"><?= number_format($stats['Accepted']) ?></div>
-            </div>
-        </div>
-        <div class="col-span-6 md:col-span-3">
-            <div class="sc sc-1">
-                <div class="sc-bar"></div>
-                <div class="sc-title-row">
-                    <div class="sc-icon"><i class="fas fa-times-circle"></i></div>
-                    <span class="sc-label">Rejected</span>
-                </div>
-                <div class="sc-value"><?= number_format($stats['Rejected']) ?></div>
-            </div>
-        </div>
-        <div class="col-span-6 md:col-span-3">
-            <div class="sc sc-2">
-                <div class="sc-bar"></div>
-                <div class="sc-title-row">
-                    <div class="sc-icon"><i class="fas fa-inbox"></i></div>
-                    <span class="sc-label">Total</span>
-                </div>
-                <div class="sc-value"><?= number_format(array_sum($stats)) ?></div>
-            </div>
-        </div>
-    </div>
+    echo renderListingMobileHeader([
+        'title'               => 'Registration Inquiries',
+        'back_url'            => adminUrl('students/index.php'),
+        'action_html'         => '<a href="rejected.php" class="mv-add-btn" title="Rejected Inquiries"><i class="fa-solid fa-user-times"></i><span>Rejected (' . (int)($stats['Rejected'] ?? 0) . ')</span></a>',
+        'form_action'         => 'inquiries.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search app no, name, email, mobile…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $inqMvPills,
+    ]);
+    ?>
 
-    <!-- Filters -->
-    <div class="glass-card mb-3" style="padding:1.2rem 1.5rem;">
-        <form method="GET" class="filter-form">
-            <div class="grid grid-cols-12 gap-2 items-end">
-                <div class="col-span-12 md:col-span-4">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Search</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Application no., name, email or mobile…" style="width:100%;">
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Status</label>
-                    <select name="status" style="width:100%;">
-                        <option value="all"     <?= $status === 'all'      ? 'selected' : '' ?>>All Status</option>
-                        <option value="Pending"  <?= $status === 'Pending'  ? 'selected' : '' ?>>Pending</option>
-                        <option value="Accepted" <?= $status === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
-                        <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Course</label>
-                    <select name="course_id" style="width:100%;">
-                        <option value="0">All Courses</option>
-                        <?php foreach ($courses as $c): ?>
-                            <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Date</label>
-                    <select name="date_range" style="width:100%;">
-                        <option value="all"   <?= $dateRange === 'all'   ? 'selected' : '' ?>>All Time</option>
-                        <option value="today" <?= $dateRange === 'today' ? 'selected' : '' ?>>Today</option>
-                        <option value="week"  <?= $dateRange === 'week'  ? 'selected' : '' ?>>This Week</option>
-                        <option value="month" <?= $dateRange === 'month' ? 'selected' : '' ?>>This Month</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-1">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Per Page</label>
-                    <select name="limit" style="width:100%;">
-                        <?php foreach ([10, 25, 50, 100] as $l): ?>
-                            <option value="<?= $l ?>" <?= $limit === $l ? 'selected' : '' ?>><?= $l ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-12 md:col-span-1 flex gap-2">
-                    <button type="submit" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;" title="Filter"><i class="fas fa-search"></i> <span class="md:hidden">Filter</span></button>
-                    <a href="inquiries.php" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;background:linear-gradient(135deg,#64748b,#94a3b8);text-decoration:none;" title="Reset"><i class="fas fa-times"></i> <span class="md:hidden">Reset</span></a>
-                </div>
-            </div>
-        </form>
-    </div>
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'Registration Inquiries',
+        'description' => 'Review and manage student registration applications submitted from website & centres.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Student Management', 'url' => adminUrl('students/index.php')],
+            ['label' => 'Inquiries'],
+        ],
+        'actions'     => '<a href="rejected.php" class="btn btn-outline"><i class="fa-solid fa-user-times text-rose-600"></i><span>Rejected (' . (int)($stats['Rejected'] ?? 0) . ')</span></a>',
+    ]) ?>
 
-    <!-- Table -->
-    <div class="glass-card glass-card-table" style="padding:0;overflow:hidden;">
-        <div class="table-responsive-wrapper" style="overflow-x:auto;">
-            <table class="inq-table" style="width:100%;border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="padding:14px 16px;">Application</th>
-                        <th style="padding:14px 16px;">Student</th>
-                        <th style="padding:14px 16px;">Contact</th>
-                        <th style="padding:14px 16px;">Courses</th>
-                        <th style="padding:14px 16px;">Submitted</th>
-                        <th style="padding:14px 16px;">Status</th>
-                        <th style="padding:14px 16px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($list['rows'])): ?>
-                    <tr><td colspan="7">
-                        <div class="empty-state">
-                            <i class="fas fa-inbox"></i>
-                            <div class="font-bold mb-1">No Registration Inquiries</div>
-                            <div class="text-xs">There are currently no applications matching your search or filters.</div>
-                        </div>
-                    </td></tr>
-                <?php else: foreach ($list['rows'] as $row):
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($inqKpiCards, 'listingKpiGrid') ?>
+
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="inquiries.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Search application no, name, email or mobile…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="status" class="fbc-select" data-default="Pending" title="Inquiry Status">
+            <option value="all"      <?= $status === 'all'      ? 'selected' : '' ?>>All Status</option>
+            <option value="Pending"  <?= $status === 'Pending'  ? 'selected' : '' ?>>Pending</option>
+            <option value="Accepted" <?= $status === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
+            <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
+        </select>
+
+        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+            <option value="0">All Courses</option>
+            <?php foreach ($courses as $c): ?>
+                <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="date_range" class="fbc-select" data-mobile-sync="mvFilterDateRange" title="Date Range">
+            <option value="all"   <?= $dateRange === 'all'   ? 'selected' : '' ?>>All Time</option>
+            <option value="today" <?= $dateRange === 'today' ? 'selected' : '' ?>>Today</option>
+            <option value="week"  <?= $dateRange === 'week'  ? 'selected' : '' ?>>This Week</option>
+            <option value="month" <?= $dateRange === 'month' ? 'selected' : '' ?>>This Month</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Student Applications', (int)$list['total'], 'totalRecordsPill') ?>
+
+        <?php if (empty($list['rows'])): ?>
+            <?= renderListingEmptyState(
+                'No Registration Inquiries',
+                'There are currently no applications matching your search or filter criteria.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-inbox'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Application</th>
+                            <th>Student</th>
+                            <th class="col-priority-3">Contact</th>
+                            <th class="col-priority-2">Courses</th>
+                            <th class="col-priority-3">Submitted</th>
+                            <th>Status</th>
+                            <th class="table-col-actions text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($list['rows'] as $row):
+                        $iid      = (int)$row['id'];
+                        $appNo    = htmlspecialchars($row['application_no'] ?? '');
+                        $name     = htmlspecialchars($row['full_name'] ?? 'N/A');
+                        $email    = htmlspecialchars($row['email'] ?? '');
+                        $mobile   = htmlspecialchars($row['mobile'] ?? '');
+                        $rowStatus = $row['status'] ?? 'Pending';
+                        $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
+                        $initials = strtoupper(mb_substr($row['full_name'] ?? 'A', 0, 1));
+                        $pillCls  = $rowStatus === 'Accepted' ? 'is-active' : ($rowStatus === 'Rejected' ? 'is-inactive' : 'is-warning');
+                        $pillIcon = $rowStatus === 'Accepted' ? 'fa-check-circle' : ($rowStatus === 'Rejected' ? 'fa-times-circle' : 'fa-clock');
+                        $rowCourses = $row['courses'] ?? [];
+                        $submittedDate = !empty($row['created_at']) ? date('d M Y', strtotime($row['created_at'])) : ($row['registration_date'] ?? 'N/A');
+                        $coursesJson = htmlspecialchars(json_encode(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses)), ENT_QUOTES);
+                    ?>
+                        <tr>
+                            <td>
+                                <code class="tbl-code-pill"><?= $appNo ?></code>
+                                <?php if (!empty($row['centre_name'])): ?>
+                                    <div class="text-xs font-semibold text-sky-700 mt-1"><?= htmlspecialchars((string)$row['centre_name']) ?> (<?= htmlspecialchars((string)($row['centre_code'] ?? '')) ?>)</div>
+                                <?php endif; ?>
+                                <div class="mt-0.5"><span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;">Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?></span></div>
+                            </td>
+                            <td>
+                                <div class="flex items-center gap-2.5">
+                                    <?php if ($photo): ?>
+                                        <img src="<?= $photo ?>" alt="" class="inq-avatar">
+                                    <?php else: ?>
+                                        <div class="inq-avatar"><?= htmlspecialchars($initials) ?></div>
+                                    <?php endif; ?>
+                                    <div class="min-w-0">
+                                        <div class="tbl-primary-text truncate"><?= $name ?></div>
+                                        <?php if ($email): ?><div class="tbl-sub-text truncate"><?= $email ?></div><?php endif; ?>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs font-semibold text-slate-700"><?= $mobile ?: '—' ?></div>
+                            </td>
+                            <td class="col-priority-2" style="max-width:220px;">
+                                <?php if (empty($rowCourses)): ?>
+                                    <span class="text-xs text-slate-500">—</span>
+                                <?php elseif (count($rowCourses) <= 2): ?>
+                                    <?php foreach ($rowCourses as $c): ?>
+                                        <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <?php foreach (array_slice($rowCourses, 0, 2) as $c): ?>
+                                        <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
+                                    <?php endforeach; ?>
+                                    <span class="course-chip more-chip" onclick="showCoursesModal(<?= $coursesJson ?>)">+<?= count($rowCourses) - 2 ?> more</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs text-slate-600"><?= htmlspecialchars($submittedDate) ?></div>
+                            </td>
+                            <td>
+                                <span class="cust-toggle-pill <?= $pillCls ?>">
+                                    <i class="fas <?= $pillIcon ?>"></i> <?= htmlspecialchars($rowStatus) ?>
+                                </span>
+                            </td>
+                            <td class="table-col-actions text-right">
+                                <div class="inline-flex gap-1.5 flex-wrap justify-end">
+                                    <?php if ($rowStatus === 'Pending'): ?>
+                                        <?php if ($canManage): ?>
+                                            <button type="button" class="action-btn ab-accept btn-accept"
+                                                data-row="<?= htmlspecialchars(json_encode([
+                                                    'id'     => $iid,
+                                                    'app_no' => $row['application_no'] ?? '',
+                                                    'name'   => $row['full_name'] ?? '',
+                                                    'email'  => $row['email'] ?? '',
+                                                    'mobile' => $row['mobile'] ?? '',
+                                                    'status' => $rowStatus,
+                                                    'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                                ]), ENT_QUOTES) ?>" title="Accept">
+                                                <i class="fas fa-check"></i> Accept
+                                            </button>
+                                            <button type="button" class="action-btn ab-reject btn-reject"
+                                                data-id="<?= $iid ?>"
+                                                data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reject">
+                                                <i class="fas fa-times"></i> Reject
+                                            </button>
+                                        <?php endif; ?>
+                                    <?php elseif ($rowStatus === 'Accepted'): ?>
+                                        <a href="index.php?search=<?= urlencode($row['mobile'] ?? '') ?>" class="action-btn ab-stu" title="View Student">
+                                            <i class="fas fa-user-graduate"></i> View Student
+                                        </a>
+                                    <?php elseif ($rowStatus === 'Rejected'): ?>
+                                        <?php if ($canManage): ?>
+                                            <button type="button" class="action-btn ab-reopen btn-reopen"
+                                                data-id="<?= $iid ?>"
+                                                data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reopen">
+                                                <i class="fas fa-redo"></i> Reopen
+                                            </button>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($list['rows'] as $row):
                     $iid      = (int)$row['id'];
                     $appNo    = htmlspecialchars($row['application_no'] ?? '');
                     $name     = htmlspecialchars($row['full_name'] ?? 'N/A');
@@ -457,132 +522,95 @@ $canManage = userCanAccess('students_manage');
                     $rowStatus = $row['status'] ?? 'Pending';
                     $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
                     $initials = strtoupper(mb_substr($row['full_name'] ?? 'A', 0, 1));
-                    $pillClass = $rowStatus === 'Accepted' ? 'pill-accepted' : ($rowStatus === 'Rejected' ? 'pill-rejected' : 'pill-pending');
-                    $pillIcon  = $rowStatus === 'Accepted' ? 'fa-check-circle' : ($rowStatus === 'Rejected' ? 'fa-times-circle' : 'fa-clock');
+                    $pillCls  = $rowStatus === 'Accepted' ? 'is-active' : ($rowStatus === 'Rejected' ? 'is-inactive' : 'is-warning');
+                    $pillIcon = $rowStatus === 'Accepted' ? 'fa-check-circle' : ($rowStatus === 'Rejected' ? 'fa-times-circle' : 'fa-clock');
                     $rowCourses = $row['courses'] ?? [];
                     $submittedDate = !empty($row['created_at']) ? date('d M Y', strtotime($row['created_at'])) : ($row['registration_date'] ?? 'N/A');
                     $coursesJson = htmlspecialchars(json_encode(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses)), ENT_QUOTES);
                 ?>
-                    <tr class="inq-row-card" style="border-bottom:1px solid #f1f5f9;">
-                        <td class="inq-td-app" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-file-signature"></i> Application</span>
-                            <div><code style="font-size:.75rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= $appNo ?></code></div>
-                            <?php if (!empty($row['centre_name'])): ?>
-                                <div class="text-xs font-semibold text-sky-700 mt-1"><?= htmlspecialchars((string)$row['centre_name']) ?> (<?= htmlspecialchars((string)($row['centre_code'] ?? '')) ?>)</div>
-                            <?php endif; ?>
-                            <div class="mt-0.5"><span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;">Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?></span></div>
-                        </td>
-                        <td class="inq-td-student" style="padding:12px 16px;">
-                            <div class="flex items-center gap-2">
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 <?php if ($photo): ?>
-                                    <img src="<?= $photo ?>" alt="" class="inq-avatar" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">
+                                    <img src="<?= $photo ?>" alt="" class="inq-avatar">
                                 <?php else: ?>
                                     <div class="inq-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
-                                <div>
-                                    <div class="font-bold" style="font-size:.87rem;"><?= $name ?></div>
-                                    <?php if ($email): ?><div class="text-xs text-slate-500"><?= $email ?></div><?php endif; ?>
+                                <div class="min-w-0">
+                                    <div class="mv-card-title truncate"><?= $name ?></div>
+                                    <div class="mv-card-sub truncate"><?= $appNo ?><?= $email ? ' · ' . $email : '' ?></div>
                                 </div>
                             </div>
-                        </td>
-                        <td class="inq-td-contact" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-phone-alt"></i> Contact</span>
-                            <div class="text-xs font-semibold"><?= $mobile ?: '—' ?></div>
-                        </td>
-                        <td class="inq-td-courses" style="padding:12px 16px;max-width:200px;">
-                            <span class="card-field-label"><i class="fas fa-graduation-cap"></i> Courses</span>
-                            <div>
-                            <?php if (empty($rowCourses)): ?>
-                                <span class="text-xs text-slate-500">—</span>
-                            <?php elseif (count($rowCourses) <= 2): ?>
-                                <?php foreach ($rowCourses as $c): ?>
-                                    <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
-                                <?php endforeach; ?>
-                            <?php else: ?>
-                                <?php foreach (array_slice($rowCourses, 0, 2) as $c): ?>
-                                    <span class="course-chip"><?= htmlspecialchars($c['name']) ?></span>
-                                <?php endforeach; ?>
-                                <span class="course-chip more-chip" onclick="showCoursesModal(<?= $coursesJson ?>)">+<?= count($rowCourses) - 2 ?> more</span>
-                            <?php endif; ?>
-                            </div>
-                        </td>
-                        <td class="inq-td-date" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-calendar-alt"></i> Submitted</span>
-                            <div class="text-xs"><?= htmlspecialchars($submittedDate) ?></div>
-                        </td>
-                        <td class="inq-td-status" style="padding:12px 16px;">
-                            <span class="status-pill <?= $pillClass ?>">
-                                <i class="fas <?= $pillIcon ?> mr-1"></i><?= htmlspecialchars($rowStatus) ?>
+                            <span class="cust-toggle-pill <?= $pillCls ?>">
+                                <i class="fas <?= $pillIcon ?>"></i> <?= htmlspecialchars($rowStatus) ?>
                             </span>
-                        </td>
-                        <td class="inq-td-actions" style="padding:12px 16px;">
-                            <div class="flex gap-1 flex-wrap">
-                                <?php if ($rowStatus === 'Pending'): ?>
-                                    <?php if ($canManage): ?>
-                                        <button class="action-btn ab-accept btn-accept"
-                                            data-row="<?= htmlspecialchars(json_encode([
-                                                'id'     => $iid,
-                                                'app_no' => $row['application_no'] ?? '',
-                                                'name'   => $row['full_name'] ?? '',
-                                                'email'  => $row['email'] ?? '',
-                                                'mobile' => $row['mobile'] ?? '',
-                                                'status' => $rowStatus,
-                                                'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
-                                            ]), ENT_QUOTES) ?>" title="Accept">
-                                            <i class="fas fa-check"></i> Accept
-                                        </button>
-                                        <button class="action-btn ab-reject btn-reject"
-                                            data-id="<?= $iid ?>"
-                                            data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reject">
-                                            <i class="fas fa-times"></i> Reject
-                                        </button>
-                                    <?php endif; ?>
-                                <?php elseif ($rowStatus === 'Accepted'): ?>
-                                    <a href="index.php?search=<?= urlencode($row['mobile'] ?? '') ?>" class="action-btn ab-stu" title="View Student">
-                                        <i class="fas fa-user-graduate"></i> View Student
-                                    </a>
-                                <?php elseif ($rowStatus === 'Rejected'): ?>
-                                    <?php if ($canManage): ?>
-                                        <button class="action-btn ab-reopen btn-reopen"
-                                            data-id="<?= $iid ?>"
-                                            data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>" title="Reopen">
-                                            <i class="fas fa-redo"></i> Reopen
-                                        </button>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
+                        </div>
 
-        <!-- Pagination -->
-        <?php if ($list['total'] > 0): ?>
-        <div class="flex justify-between items-center flex-wrap gap-2 px-4 py-3" style="border-top:1px solid #f1f5f9;">
-            <div class="text-xs text-slate-500">
-                Showing <?= number_format(($page - 1) * $limit + 1) ?>&ndash;<?= number_format(min($page * $limit, $list['total'])) ?> of <?= number_format($list['total']) ?> applications
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Contact</span>
+                                <span class="mv-meta-val"><?= $mobile ?: '—' ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Submitted</span>
+                                <span class="mv-meta-val"><?= htmlspecialchars($submittedDate) ?></span>
+                            </div>
+                            <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                <span class="mv-meta-label">Courses</span>
+                                <span class="mv-meta-val">
+                                    <?php if (empty($rowCourses)): ?>
+                                        —
+                                    <?php elseif (count($rowCourses) <= 2): ?>
+                                        <?php foreach ($rowCourses as $c): ?><span class="course-chip"><?= htmlspecialchars($c['name']) ?></span><?php endforeach; ?>
+                                    <?php else: ?>
+                                        <?php foreach (array_slice($rowCourses, 0, 2) as $c): ?><span class="course-chip"><?= htmlspecialchars($c['name']) ?></span><?php endforeach; ?>
+                                        <span class="course-chip more-chip" onclick="showCoursesModal(<?= $coursesJson ?>)">+<?= count($rowCourses) - 2 ?> more</span>
+                                    <?php endif; ?>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="mv-card-actions">
+                            <?php if ($rowStatus === 'Pending' && $canManage): ?>
+                                <button type="button" class="mv-card-btn mv-card-btn--success btn-accept"
+                                    data-row="<?= htmlspecialchars(json_encode([
+                                        'id'     => $iid,
+                                        'app_no' => $row['application_no'] ?? '',
+                                        'name'   => $row['full_name'] ?? '',
+                                        'email'  => $row['email'] ?? '',
+                                        'mobile' => $row['mobile'] ?? '',
+                                        'status' => $rowStatus,
+                                        'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                    ]), ENT_QUOTES) ?>">
+                                    <i class="fas fa-check"></i> Accept
+                                </button>
+                                <button type="button" class="mv-card-btn mv-card-btn--danger btn-reject"
+                                    data-id="<?= $iid ?>"
+                                    data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            <?php elseif ($rowStatus === 'Accepted'): ?>
+                                <a href="index.php?search=<?= urlencode($row['mobile'] ?? '') ?>" class="mv-card-btn mv-card-btn--primary">
+                                    <i class="fas fa-user-graduate"></i> View Student
+                                </a>
+                            <?php elseif ($rowStatus === 'Rejected' && $canManage): ?>
+                                <button type="button" class="mv-card-btn mv-card-btn--primary btn-reopen"
+                                    data-id="<?= $iid ?>"
+                                    data-name="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>">
+                                    <i class="fas fa-redo"></i> Reopen
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             </div>
-            <div class="flex gap-1 flex-wrap">
-                <?php $baseUrl = 'inquiries.php?search=' . urlencode($search) . '&status=' . urlencode($status) . '&course_id=' . $courseId . '&date_range=' . urlencode($dateRange) . '&limit=' . $limit; ?>
-                <a href="<?= $baseUrl ?>&page=1" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angles-left"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= max(1, $page - 1) ?>" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angle-left"></i></a>
-                <?php
-                    $start = max(1, $page - 2);
-                    $end   = min($totalPages, $page + 2);
-                    if ($start > 1) echo '<span class="pg-btn disabled">&hellip;</span>';
-                    for ($i = $start; $i <= $end; $i++):
-                ?>
-                    <a href="<?= $baseUrl ?>&page=<?= $i ?>" class="pg-btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
-                <?php endfor;
-                    if ($end < $totalPages) echo '<span class="pg-btn disabled">&hellip;</span>';
-                ?>
-                <a href="<?= $baseUrl ?>&page=<?= min($totalPages, $page + 1) ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angle-right"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= $totalPages ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angles-right"></i></a>
-            </div>
-        </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('inquiries.php', $inqQueryParams, $page, $totalPages, (int)$list['total'], $limit, 'listingPaginationWrapper', 'application(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

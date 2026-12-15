@@ -42,10 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$page   = max(1, (int)($_GET['page'] ?? 1));
-$limit  = 20;
-$status = 'Pending';
-$search = trim((string)($_GET['search'] ?? ''));
+$page     = max(1, (int)($_GET['page'] ?? 1));
+$limitRaw = (int)($_GET['limit'] ?? 20);
+$limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 20;
+$statusIn = trim((string)($_GET['status'] ?? 'Pending'));
+$status   = in_array($statusIn, ['all', 'Pending', 'Accepted', 'Rejected'], true) ? $statusIn : 'Pending';
+$search   = trim((string)($_GET['search'] ?? ''));
 $inqStats = getInquiryStats(INSTITUTE_CENTRE_ID);
 
 $list = listInquiries([
@@ -56,6 +58,30 @@ $list = listInquiries([
 $rows       = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
+
+$totalInq = (int)($inqStats['Pending'] ?? 0) + (int)($inqStats['Accepted'] ?? 0) + (int)($inqStats['Rejected'] ?? 0);
+$inqKpiCards = [
+    ['kpi_key' => 'all', 'label' => 'Total Inquiries', 'value' => $totalInq, 'sub' => 'Institute applications', 'icon' => 'fa-solid fa-inbox', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['kpi_key' => 'pending', 'label' => 'Pending Review', 'value' => (int)($inqStats['Pending'] ?? 0), 'sub' => 'Awaiting admission check', 'icon' => 'fa-solid fa-clock', 'icon_class' => 'icon-amber', 'tone' => 'amber', 'pulse' => ((int)($inqStats['Pending'] ?? 0) > 0), 'selected' => ($status === 'Pending'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'Pending'],
+    ['kpi_key' => 'accepted', 'label' => 'Accepted', 'value' => (int)($inqStats['Accepted'] ?? 0), 'sub' => 'Approved students', 'icon' => 'fa-solid fa-circle-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($status === 'Accepted'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'Accepted'],
+    ['kpi_key' => 'rejected', 'label' => 'Rejected', 'value' => (int)($inqStats['Rejected'] ?? 0), 'sub' => 'Declined applications', 'icon' => 'fa-solid fa-circle-xmark', 'icon_class' => 'icon-rose', 'tone' => 'rose', 'selected' => ($status === 'Rejected'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'Rejected'],
+];
+
+$inqMvPills = [
+    ['label' => 'All', 'count' => $totalInq, 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Pending', 'count' => (int)($inqStats['Pending'] ?? 0), 'active' => ($status === 'Pending'), 'filter_key' => 'status', 'filter_val' => 'Pending'],
+    ['label' => 'Accepted', 'count' => (int)($inqStats['Accepted'] ?? 0), 'active' => ($status === 'Accepted'), 'filter_key' => 'status', 'filter_val' => 'Accepted'],
+    ['label' => 'Rejected', 'count' => (int)($inqStats['Rejected'] ?? 0), 'active' => ($status === 'Rejected'), 'filter_key' => 'status', 'filter_val' => 'Rejected'],
+];
+
+$ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? '<input type="hidden" name="ctx" value="' . e(INSTITUTE_ACTIVE_CONTEXT) . '" data-preserve="1" />'
+    : '';
+$ctxParam = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? ['ctx' => INSTITUTE_ACTIVE_CONTEXT]
+    : [];
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'Pending' ? 1 : 0);
+$inqQueryParams = array_merge($ctxParam, ['status' => $status, 'search' => $search, 'limit' => $limit]);
 
 $flashOk  = flashGet('inst_inq_ok');
 $flashErr = flashGet('inst_inq_err');
@@ -69,102 +95,151 @@ $flashErr = flashGet('inst_inq_err');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Student Management</div>
-            <h1 class="page-title">Pending Student Inquiries (<?= (int)$total ?>)</h1>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(appUrl('institute/students/inquiries.php')) ?>"
+         data-reset-url="<?= e(instituteUrl('students/inquiries.php')) ?>"
+         data-default-status="Pending"
+         data-default-limit="20">
+
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?= renderListingMobileHeader([
+        'title'               => 'Student Inquiries',
+        'back_url'            => instituteUrl('dashboard.php'),
+        'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="mv-add-btn"><i class="fa-solid fa-user-plus"></i><span>Register</span></a>' : '',
+        'form_action'         => appUrl('institute/students/inquiries.php'),
+        'hidden_inputs'       => $ctxHidden,
+        'search'              => $search,
+        'search_placeholder'  => 'Search ref, name, mobile, email…',
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $inqMvPills,
+    ]) ?>
+
+    <?php
+    $hdrActions = '<a href="' . e(instituteUrl('students/rejected.php')) . '" class="btn btn-outline"><i class="fas fa-user-times text-rose-600"></i><span>Rejected (' . (int)($inqStats['Rejected'] ?? 0) . ')</span></a>';
+    if (!instituteIsReadOnly()) {
+        $hdrActions .= '<a href="' . e(instituteUrl('students/register.php')) . '" class="btn btn-primary"><i class="fas fa-user-plus"></i><span>Direct Register Student</span></a>';
+    }
+    echo renderListingPageHeader([
+        'title'       => 'Student Inquiries',
+        'description' => 'Screen incoming student admission inquiries, accept qualified applicants, or decline ineligible applications.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Student Management', 'url' => instituteUrl('students/index.php')],
+            ['label' => 'Inquiries'],
+        ],
+        'actions'     => $hdrActions,
+    ]);
+    ?>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
+
+    <?= renderListingKpiGrid($inqKpiCards, 'listingKpiGrid') ?>
+
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="<?= e(appUrl('institute/students/inquiries.php')) ?>" id="listingFilterForm" class="filter-bar-compact">
+        <?= $ctxHidden ?>
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search inquiry ref, student name, mobile, email…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="<?= e(instituteUrl('students/rejected.php')) ?>" class="btn btn-sm btn-outline-danger">
-                <i class="fas fa-user-times mr-1"></i> Rejected Students (<?= (int)($inqStats['Rejected'] ?? 0) ?>)
-            </a>
-            <a href="<?= e(instituteUrl('students/register.php')) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
-                <i class="fas fa-user-plus mr-1"></i> Direct Register Student
-            </a>
+
+        <select name="status" class="fbc-select" data-default="Pending" title="Inquiry Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
+            <option value="Pending" <?= $status === 'Pending' ? 'selected' : '' ?>>Pending</option>
+            <option value="Accepted" <?= $status === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
+            <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="20" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
         </div>
-    </div>
+    </form>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Student Inquiries', (int)$total, 'totalRecordsPill') ?>
 
-    <div class="glass-card mb-4">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <?php if (defined('INSTITUTE_ACTIVE_CONTEXT')): ?>
-                <input type="hidden" name="ctx" value="<?= e(INSTITUTE_ACTIVE_CONTEXT) ?>" />
-            <?php endif; ?>
-            <div class="md:col-span-6"><input type="text" name="search" class="form-control" value="<?= e($search) ?>" placeholder="Search inquiry ref, student name, mobile, email..." /></div>
-            <div class="md:col-span-3">
-                <select name="status" class="form-select">
-                    <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-                    <option value="Pending" <?= $status === 'Pending' ? 'selected' : '' ?>>Pending</option>
-                    <option value="Accepted" <?= $status === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
-                    <option value="Rejected" <?= $status === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
-                </select>
-            </div>
-            <div class="md:col-span-3 flex gap-2">
-                <button type="submit" class="btn btn-primary flex-1" style="background:#002d54;border-color:#002d54;">Filter</button>
-                <a href="<?= e(instituteUrl('students/inquiries.php')) ?>" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </form>
-    </div>
-
-    <div class="glass-card">
         <?php if (empty($rows)): ?>
-            <div class="py-10 text-center text-slate-500">No student inquiries found for your institute.</div>
+            <?= renderListingEmptyState(
+                'No Student Inquiries Found',
+                'No student inquiries match your current search or filter criteria.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-inbox'
+            ) ?>
         <?php else: ?>
-            <div class="table-responsive hidden md:block">
-                <table class="table align-middle text-xs">
+            <div class="modern-table-container">
+                <table class="modern-table">
                     <thead>
                         <tr>
                             <th>Inquiry Ref</th>
                             <th>Student Details</th>
-                            <th>Course(s)</th>
-                            <th>Source</th>
-                            <th>Submitted</th>
+                            <th class="col-priority-2">Course(s)</th>
+                            <th class="col-priority-3">Source</th>
+                            <th class="col-priority-3">Submitted</th>
                             <th>Status</th>
-                            <th class="text-end">Actions</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $r):
                             $st = (string)($r['status'] ?? 'Pending');
                             $cNames = array_map(static fn($c) => (string)$c['name'], (array)($r['courses'] ?? []));
+                            $pillCls = $st === 'Accepted' ? 'is-active' : ($st === 'Rejected' ? 'is-inactive' : 'is-warning');
                         ?>
                         <tr>
                             <td>
-                                <div class="font-mono font-bold"><?= e($r['application_no']) ?></div>
-                                <div class="font-mono text-sky-700"><?= e($__instCentre['centre_code'] ?? '') ?></div>
+                                <code class="tbl-code-pill font-bold"><?= e($r['application_no']) ?></code>
+                                <div class="font-mono text-xs text-sky-700 mt-0.5"><?= e($__instCentre['centre_code'] ?? '') ?></div>
                             </td>
                             <td>
-                                <div class="font-bold text-slate-900"><?= e($r['full_name']) ?></div>
-                                <div class="text-slate-500"><?= e($r['mobile']) ?> • <?= e($r['email']) ?></div>
+                                <div class="tbl-primary-text"><?= e($r['full_name']) ?></div>
+                                <div class="tbl-sub-text"><?= e($r['mobile']) ?> &bull; <?= e($r['email']) ?></div>
                             </td>
-                            <td><?= e(implode(', ', $cNames) ?: '—') ?></td>
-                            <td><span class="badge bg-indigo-100 text-indigo-800"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?> Registration</span></td>
-                            <td><?= e($r['registration_date']) ?></td>
+                            <td class="col-priority-2 text-xs font-medium"><?= e(implode(', ', $cNames) ?: '—') ?></td>
+                            <td class="col-priority-3"><span class="badge bg-indigo-100 text-indigo-800"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?> Registration</span></td>
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e($r['registration_date']) ?></td>
                             <td>
-                                <span class="badge <?= $st === 'Accepted' ? 'bg-emerald-100 text-emerald-800' : ($st === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') ?>">
+                                <span class="cust-toggle-pill <?= $pillCls ?>">
                                     <?= e($st) ?>
                                 </span>
                             </td>
-                            <td class="text-end">
-                                <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
-                                    <form method="POST" class="inline">
-                                        <?= instituteCsrfField() ?>
-                                        <input type="hidden" name="action" value="accept" />
-                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                        <button type="submit" class="btn btn-sm btn-success">Accept</button>
-                                    </form>
-                                    <form method="POST" class="inline">
-                                        <?= instituteCsrfField() ?>
-                                        <input type="hidden" name="action" value="reject" />
-                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                        <input type="hidden" name="reason" value="Rejected by institute during screening." />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
-                                    </form>
-                                <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
-                                    <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="btn btn-sm btn-outline-primary">View Student</a>
-                                <?php endif; ?>
+                            <td class="table-col-actions text-right">
+                                <div class="inline-flex gap-1 justify-end">
+                                    <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                                        <form method="POST" class="inline">
+                                            <?= instituteCsrfField() ?>
+                                            <input type="hidden" name="action" value="accept" />
+                                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                            <button type="submit" class="btn btn-sm btn-success">Accept</button>
+                                        </form>
+                                        <form method="POST" class="inline">
+                                            <?= instituteCsrfField() ?>
+                                            <input type="hidden" name="action" value="reject" />
+                                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                            <input type="hidden" name="reason" value="Rejected by institute during screening." />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                                        </form>
+                                    <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
+                                        <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="btn btn-sm btn-outline-primary">View Student</a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -172,41 +247,58 @@ $flashErr = flashGet('inst_inq_err');
                 </table>
             </div>
 
-            <!-- Mobile Cards -->
-            <div class="grid gap-3 md:hidden">
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
                 <?php foreach ($rows as $r):
                     $st = (string)($r['status'] ?? 'Pending');
                     $cNames = array_map(static fn($c) => (string)$c['name'], (array)($r['courses'] ?? []));
+                    $pillCls = $st === 'Accepted' ? 'is-active' : ($st === 'Rejected' ? 'is-inactive' : 'is-warning');
                 ?>
-                <div class="border border-slate-200 rounded-2xl p-3 bg-white text-xs">
-                    <div class="flex justify-between">
-                        <span class="font-mono font-bold"><?= e($r['application_no']) ?></span>
-                        <span class="badge bg-slate-100 text-slate-800"><?= e($st) ?></span>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e($r['full_name']) ?></div>
+                                <div class="mv-card-sub"><?= e($r['application_no']) ?> &bull; <?= e($r['mobile']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($st) ?></span>
+                        </div>
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                <span class="mv-meta-label">Courses</span>
+                                <span class="mv-meta-val"><?= e(implode(', ', $cNames) ?: '—') ?></span>
+                            </div>
+                        </div>
+                        <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                        <div class="mv-card-actions">
+                            <form method="POST" class="flex-1">
+                                <?= instituteCsrfField() ?>
+                                <input type="hidden" name="action" value="accept" />
+                                <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                <button type="submit" class="mv-card-btn mv-card-btn--success w-full justify-center">Accept</button>
+                            </form>
+                            <form method="POST" class="flex-1">
+                                <?= instituteCsrfField() ?>
+                                <input type="hidden" name="action" value="reject" />
+                                <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                <input type="hidden" name="reason" value="Rejected by institute during screening." />
+                                <button type="submit" class="mv-card-btn mv-card-btn--danger w-full justify-center">Reject</button>
+                            </form>
+                        </div>
+                        <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
+                        <div class="mv-card-actions">
+                            <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="mv-card-btn mv-card-btn--primary w-full justify-center">View Student</a>
+                        </div>
+                        <?php endif; ?>
                     </div>
-                    <div class="font-bold text-sm mt-1"><?= e($r['full_name']) ?></div>
-                    <div class="text-slate-600"><?= e($r['mobile']) ?> • <?= e(implode(', ', $cNames)) ?></div>
-                    <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
-                    <div class="flex gap-2 mt-3">
-                        <form method="POST" class="flex-1">
-                            <?= instituteCsrfField() ?>
-                            <input type="hidden" name="action" value="accept" />
-                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                            <button type="submit" class="btn btn-sm btn-success w-full">Accept</button>
-                        </form>
-                        <form method="POST" class="flex-1">
-                            <?= instituteCsrfField() ?>
-                            <input type="hidden" name="action" value="reject" />
-                            <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                            <input type="hidden" name="reason" value="Rejected by institute during screening." />
-                            <button type="submit" class="btn btn-sm btn-outline-danger w-full">Reject</button>
-                        </form>
-                    </div>
-                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>
-            <?= renderInstitutePagination('students/inquiries.php', ['status' => $status, 'search' => $search], $page, $totalPages) ?>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination(appUrl('institute/students/inquiries.php'), $inqQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'inquiry(ies)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

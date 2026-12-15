@@ -52,6 +52,14 @@ $flashSuccess = flashGet('categories_success');
 $formName     = $editCat ? (string)$editCat['name'] : '';
 $formOrder    = $editCat ? (string)$editCat['display_order'] : '0';
 $formStatus   = $editCat ? (string)$editCat['status'] : '1';
+
+$activeCatCnt = count(array_filter($categories, static fn($c) => (int)$c['status'] === 1));
+$catLinkedCourses = array_sum(array_map(static fn($c) => (int)($c['active_courses_count'] ?? 0), $categories));
+$catKpiCards = [
+    ['kpi_key' => 'total', 'label' => 'Total Categories', 'value' => count($categories), 'sub' => 'Curriculum groups', 'icon' => 'fa-solid fa-tags', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
+    ['kpi_key' => 'active', 'label' => 'Active Categories', 'value' => $activeCatCnt, 'sub' => 'Visible in catalog', 'icon' => 'fa-solid fa-circle-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald'],
+    ['kpi_key' => 'linked', 'label' => 'Active Courses', 'value' => $catLinkedCourses, 'sub' => 'Categorized active courses', 'icon' => 'fa-solid fa-book', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+];
 ?>
 <!doctype html>
 <html lang="en">
@@ -62,25 +70,36 @@ $formStatus   = $editCat ? (string)$editCat['status'] : '1';
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Courses Management</div>
-            <h1 class="page-title">Course Categories (<?= count($categories) ?>)</h1>
-        </div>
-        <a href="<?= e(adminUrl('courses/index.php')) ?>" class="btn-outline-grad">
-            <i class="fas fa-arrow-left"></i> Back to Courses
-        </a>
-    </div>
+    <div class="bookings-page-view">
+    <?= renderListingMobileHeader([
+        'title'       => 'Course Categories',
+        'back_url'    => adminUrl('courses/index.php'),
+        'action_html' => '<a href="' . e(adminUrl('courses/index.php')) . '" class="mv-add-btn"><i class="fa-solid fa-graduation-cap"></i><span>Courses</span></a>',
+        'show_search' => false,
+    ]) ?>
+
+    <?= renderListingPageHeader([
+        'title'       => 'Course Categories',
+        'description' => 'Organize courses into structured curriculum categories and control storefront display order.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses Management', 'url' => adminUrl('courses/index.php')],
+            ['label' => 'Categories'],
+        ],
+        'actions'     => '<a href="' . e(adminUrl('courses/index.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Courses</span></a>',
+    ]) ?>
 
     <?php if ($flashSuccess): ?>
-        <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">
+        <div class="alert alert-success alert-dismissible rounded-2xl mb-3" role="alert">
             <i class="fas fa-check-circle mr-1"></i> <?= e($flashSuccess) ?>
             <button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button>
         </div>
     <?php endif; ?>
     <?php if ($error !== ''): ?>
-        <div class="alert alert-danger rounded-2xl"><i class="fas fa-exclamation-circle mr-1"></i> <?= e($error) ?></div>
+        <div class="alert alert-danger rounded-2xl mb-3"><i class="fas fa-exclamation-circle mr-1"></i> <?= e($error) ?></div>
     <?php endif; ?>
+
+    <?= renderListingKpiGrid($catKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3') ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4">
@@ -124,36 +143,38 @@ $formStatus   = $editCat ? (string)$editCat['status'] : '1';
         </div>
 
         <div class="lg:col-span-8">
-            <div class="glass-card">
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Category</th>
-                                <th>Slug</th>
-                                <th>Order</th>
-                                <th>Active Courses</th>
-                                <th>Status</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($categories)): ?>
-                                <tr><td colspan="6" class="text-center py-6 text-slate-500">No course categories configured yet.</td></tr>
-                            <?php else: ?>
+            <section class="table-card">
+                <?= renderListingSectionHeader('Course Categories', count($categories)) ?>
+
+                <?php if (empty($categories)): ?>
+                    <?= renderListingEmptyState('No Course Categories Configured', 'Create a category using the form to start grouping courses.', '', 'fas fa-tags') ?>
+                <?php else: ?>
+                    <div class="modern-table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th class="col-priority-2">Slug</th>
+                                    <th class="col-priority-3">Order</th>
+                                    <th class="col-priority-3">Active Courses</th>
+                                    <th>Status</th>
+                                    <th class="table-col-actions text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
                                 <?php foreach ($categories as $cat): ?>
                                     <tr>
-                                        <td class="font-semibold text-slate-800"><?= e((string)$cat['name']) ?></td>
-                                        <td><code class="text-xs text-slate-600"><?= e((string)$cat['slug']) ?></code></td>
-                                        <td><?= (int)$cat['display_order'] ?></td>
-                                        <td><?= (int)$cat['active_courses_count'] ?></td>
+                                        <td class="tbl-primary-text"><?= e((string)$cat['name']) ?></td>
+                                        <td class="col-priority-2"><code class="tbl-code-pill"><?= e((string)$cat['slug']) ?></code></td>
+                                        <td class="col-priority-3 text-xs font-bold"><?= (int)$cat['display_order'] ?></td>
+                                        <td class="col-priority-3 text-xs font-bold"><?= (int)$cat['active_courses_count'] ?></td>
                                         <td>
-                                            <span class="badge <?= (int)$cat['status'] === 1 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700' ?>">
+                                            <span class="cust-toggle-pill <?= (int)$cat['status'] === 1 ? 'is-active' : 'is-inactive' ?>">
                                                 <?= (int)$cat['status'] === 1 ? 'Active' : 'Hidden' ?>
                                             </span>
                                         </td>
-                                        <td class="text-end">
-                                            <div class="inline-flex gap-1.5">
+                                        <td class="table-col-actions text-right">
+                                            <div class="inline-flex gap-1.5 justify-end flex-wrap">
                                                 <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
                                                 <form method="POST" class="inline">
                                                     <?= csrfField() ?>
@@ -174,12 +195,48 @@ $formStatus   = $editCat ? (string)$editCat['status'] : '1';
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Mobile App-Like Cards (<= 768px) -->
+                    <div class="cards-grid">
+                        <?php foreach ($categories as $cat): ?>
+                        <div class="mv-booking-card-wrapper">
+                            <div class="mv-booking-card">
+                                <div class="mv-card-header">
+                                    <div class="min-w-0">
+                                        <div class="mv-card-title truncate"><?= e((string)$cat['name']) ?></div>
+                                        <div class="mv-card-sub"><?= e((string)$cat['slug']) ?> &bull; <?= (int)$cat['active_courses_count'] ?> active course(s)</div>
+                                    </div>
+                                    <span class="cust-toggle-pill <?= (int)$cat['status'] === 1 ? 'is-active' : 'is-inactive' ?>">
+                                        <?= (int)$cat['status'] === 1 ? 'Active' : 'Hidden' ?>
+                                    </span>
+                                </div>
+                                <div class="mv-card-actions">
+                                    <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="mv-card-btn mv-card-btn--primary">Edit</a>
+                                    <form method="POST" class="inline">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="toggle_category" />
+                                        <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                        <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
+                                        <button type="submit" class="mv-card-btn"><?= (int)$cat['status'] === 1 ? 'Hide' : 'Activate' ?></button>
+                                    </form>
+                                    <form method="POST" class="inline">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="delete_category" />
+                                        <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                        <button type="submit" class="mv-card-btn mv-card-btn--danger">Delete</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
         </div>
+    </div>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

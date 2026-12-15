@@ -27,12 +27,24 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 }
 
 $page        = max(1, (int)($_GET['page'] ?? 1));
-$limit       = 25;
+$limitRaw    = (int)($_GET['limit'] ?? 25);
+$limit       = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $dataset     = getReportDataset($reportType, $filters, $page, $limit, false);
 $total       = $dataset['total'];
 $totalPages  = max(1, (int)ceil($total / $limit));
 $courses     = getAllCourses();
 $centresList = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM `centres` WHERE `centre_type` = 'authorised_centre' ORDER BY `centre_name` ASC")->fetchAll();
+
+$activeFilterCount = 0;
+if ($filters['search'] !== '') $activeFilterCount++;
+if ($filters['status'] !== 'all' && $filters['status'] !== '') $activeFilterCount++;
+if ($filters['course_id'] > 0) $activeFilterCount++;
+if ($filters['centre_id'] > 0) $activeFilterCount++;
+if ($filters['payment_scope'] !== 'all') $activeFilterCount++;
+if ($filters['date_from'] !== '' || $filters['date_to'] !== '') $activeFilterCount++;
+
+$repQueryParams = array_merge($filters, ['type' => $reportType, 'limit' => $limit]);
+$csvUrl = '?' . http_build_query(array_merge($filters, ['type' => $reportType, 'export' => 'csv']));
 ?>
 <!doctype html>
 <html lang="en">
@@ -42,139 +54,208 @@ $centresList = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM `
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Reports &amp; Analytics</div>
-            <h1 class="page-title"><?= e($dataset['title']) ?> (<?= number_format($total) ?>)</h1>
-        </div>
-        <div class="flex flex-wrap gap-2 no-print">
-            <button type="button" onclick="window.print()" class="btn btn-outline-secondary"><i class="fas fa-print mr-1"></i> Print Report</button>
-            <?php if (userCanAccess('reports_export')): ?>
-                <a href="?<?= e(http_build_query(array_merge($filters, ['type' => $reportType, 'export' => 'csv']))) ?>" class="btn-primary-grad">
-                    <i class="fas fa-file-csv mr-1"></i> Export Formula-Safe CSV
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('reports/index.php')) ?>"
+         data-reset-url="<?= e(adminUrl('reports/index.php?type=' . urlencode($reportType))) ?>"
+         data-default-status="all"
+         data-default-limit="25">
 
-    <?php if (!empty($dataset['summary'])): ?>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-                <div class="flex justify-between items-center">
-                    <span><strong>Sandbox Settled Total (TEST ONLY):</strong></span>
-                    <strong class="text-lg">₹<?= e($dataset['summary']['sandbox_paid_total']) ?></strong>
-                </div>
-                <div class="text-xs text-amber-800 mt-1 flex flex-wrap gap-3">
-                    <span>Succeeded: <strong><?= (int)($dataset['summary']['sandbox_ok_count'] ?? 0) ?></strong></span>
-                    <span>Pending: <strong><?= (int)($dataset['summary']['sandbox_pending_count'] ?? 0) ?></strong></span>
-                    <span>Failed: <strong><?= (int)($dataset['summary']['sandbox_failed_count'] ?? 0) ?></strong></span>
-                    <span>Cancelled: <strong><?= (int)($dataset['summary']['sandbox_cancel_count'] ?? 0) ?></strong></span>
-                </div>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Report Dataset</label>
+                <select onchange="if(this.value) window.location.href=\'index.php?type=\'+encodeURIComponent(this.value)">';
+    foreach ($allowedTypes as $k => $label) {
+        $mobFilterHtml .= '<option value="' . e($k) . '"' . ($reportType === $k ? ' selected' : '') . '>' . e($label) . '</option>';
+    }
+    $mobFilterHtml .= '
+                </select>
             </div>
-            <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm flex justify-between items-center">
-                <span><strong>Live Verified Revenue (Real Providers Only):</strong></span>
-                <strong class="text-lg">₹<?= e($dataset['summary']['real_paid_total']) ?></strong>
+            <div class="mv-filter-field">
+                <label>From Date</label>
+                <input type="date" id="mvFilterFrom" value="' . e($filters['date_from']) . '">
+            </div>
+            <div class="mv-filter-field">
+                <label>To Date</label>
+                <input type="date" id="mvFilterTo" value="' . e($filters['date_to']) . '">
             </div>
         </div>
-    <?php endif; ?>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
 
-    <div class="glass-card mb-4">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-3">
-                <label class="form-label">Report Dataset</label>
-                <select name="type" class="form-select" onchange="this.form.submit()">
-                    <?php foreach ($allowedTypes as $k => $label): ?>
-                        <option value="<?= e($k) ?>" <?= $reportType === $k ? 'selected' : '' ?>><?= e($label) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" value="<?= e($filters['search']) ?>" placeholder="Filter rows..." />
-            </div>
-            <div class="md:col-span-2">
-                <label class="form-label">Course</label>
-                <select name="course_id" class="form-select">
-                    <option value="0">All Courses</option>
-                    <?php foreach ($courses as $c): ?>
-                        <option value="<?= (int)$c['id'] ?>" <?= (int)$filters['course_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['course_code']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="md:col-span-2">
-                <label class="form-label">Scope / Mode</label>
-                <select name="payment_scope" class="form-select">
-                    <option value="all" <?= $filters['payment_scope'] === 'all' ? 'selected' : '' ?>>All</option>
-                    <option value="sandbox" <?= $filters['payment_scope'] === 'sandbox' ? 'selected' : '' ?>>Sandbox (TEST)</option>
-                    <option value="real" <?= $filters['payment_scope'] === 'real' ? 'selected' : '' ?>>Live Only</option>
-                </select>
-            </div>
-            <div class="md:col-span-2 flex gap-1">
-                <button type="submit" class="btn-primary-grad flex-1 justify-center"><i class="fas fa-filter mr-1"></i> Run</button>
-                <a href="index.php?type=<?= urlencode($reportType) ?>" class="btn-outline-grad"><i class="fas fa-times"></i></a>
-            </div>
-            <div class="md:col-span-3">
-                <label class="form-label">From Date</label>
-                <input type="date" name="date_from" class="form-control" value="<?= e($filters['date_from']) ?>" />
-            </div>
-            <div class="md:col-span-3">
-                <label class="form-label">To Date</label>
-                <input type="date" name="date_to" class="form-control" value="<?= e($filters['date_to']) ?>" />
-            </div>
-            <div class="md:col-span-3">
-                <label class="form-label">Status Filter (Optional)</label>
-                <input type="text" name="status" class="form-control" value="<?= $filters['status'] === 'all' ? '' : e($filters['status']) ?>" placeholder="e.g. active, valid, paid" />
-            </div>
-            <div class="md:col-span-3">
-                <label class="form-label">Authorized Institute</label>
-                <select name="centre_id" class="form-select">
-                    <option value="0">All Institutes</option>
-                    <?php foreach ($centresList as $cl): ?>
-                        <option value="<?= (int)$cl['id'] ?>" <?= (int)$filters['centre_id'] === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)</option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </form>
-    </div>
+    echo renderListingMobileHeader([
+        'title'               => e($dataset['title']),
+        'back_url'            => adminUrl('index.php'),
+        'action_html'         => userCanAccess('reports_export') ? '<a href="' . e($csvUrl) . '" class="mv-add-btn"><i class="fa-solid fa-file-csv"></i><span>CSV</span></a>' : '',
+        'form_action'         => 'index.php',
+        'search'              => $filters['search'],
+        'search_placeholder'  => 'Filter rows…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+    ]);
+    ?>
 
-    <div class="glass-card">
-        <div class="overflow-x-auto">
-            <table class="table w-full text-xs">
-                <thead>
-                    <tr>
-                        <?php foreach ($dataset['columns'] as $colHead): ?>
-                            <th><?= e($colHead) ?></th>
-                        <?php endforeach; ?>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($dataset['rows'])): ?>
+    <?php
+    $hdrActions = '<button type="button" onclick="window.print()" class="btn btn-outline"><i class="fas fa-print"></i><span>Print Report</span></button>';
+    if (userCanAccess('reports_export')) {
+        $hdrActions .= '<a href="' . e($csvUrl) . '" class="btn btn-primary"><i class="fas fa-file-csv"></i><span>Export Formula-Safe CSV</span></a>';
+    }
+    echo renderListingPageHeader([
+        'title'       => e($dataset['title']),
+        'description' => 'Generate filtered administrative reports with formula-safe CSV export and print layout.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Reports & Analytics'],
+            ['label' => e($dataset['title'])],
+        ],
+        'actions'     => $hdrActions,
+    ]);
+    ?>
+
+    <?php if (!empty($dataset['summary'])):
+        $repKpiCards = [
+            ['kpi_key' => 'rows', 'label' => 'Matching Records', 'value' => (int)$total, 'sub' => e($dataset['title']), 'icon' => 'fa-solid fa-chart-column', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
+            ['kpi_key' => 'live_rev', 'label' => 'Live Verified Revenue', 'value' => '₹' . e($dataset['summary']['real_paid_total']), 'sub' => 'Real providers only', 'icon' => 'fa-solid fa-indian-rupee-sign', 'icon_class' => 'icon-emerald', 'tone' => 'emerald'],
+            ['kpi_key' => 'sbx_rev', 'label' => 'Sandbox Settled (TEST)', 'value' => '₹' . e($dataset['summary']['sandbox_paid_total']), 'sub' => (int)($dataset['summary']['sandbox_ok_count'] ?? 0) . ' OK • ' . (int)($dataset['summary']['sandbox_failed_count'] ?? 0) . ' Failed', 'icon' => 'fa-solid fa-flask', 'icon_class' => 'icon-amber', 'tone' => 'amber'],
+        ];
+        echo renderListingKpiGrid($repKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3');
+    else:
+        $repKpiCards = [
+            ['kpi_key' => 'rows', 'label' => 'Matching Records', 'value' => (int)$total, 'sub' => e($dataset['title']), 'icon' => 'fa-solid fa-table', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
+            ['kpi_key' => 'types', 'label' => 'Available Reports', 'value' => count($allowedTypes), 'sub' => 'Datasets enabled', 'icon' => 'fa-solid fa-chart-pie', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+            ['kpi_key' => 'page', 'label' => 'Page View', 'value' => $page . ' / ' . $totalPages, 'sub' => $limit . ' rows per page', 'icon' => 'fa-solid fa-list', 'icon_class' => 'icon-teal', 'tone' => 'teal'],
+        ];
+        echo renderListingKpiGrid($repKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3');
+    endif; ?>
+
+    <!-- Compact Filter Bar -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact no-print" style="flex-wrap:wrap;">
+        <select name="type" class="fbc-select" onchange="this.form.submit()" title="Report Dataset">
+            <?php foreach ($allowedTypes as $k => $label): ?>
+                <option value="<?= e($k) ?>" <?= $reportType === $k ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($filters['search']) ?>" placeholder="Filter rows…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $filters['search'] === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="course_id" class="fbc-select" title="Course">
+            <option value="0">All Courses</option>
+            <?php foreach ($courses as $c): ?>
+                <option value="<?= (int)$c['id'] ?>" <?= (int)$filters['course_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['course_code']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="centre_id" class="fbc-select" title="Authorized Institute">
+            <option value="0">All Institutes</option>
+            <?php foreach ($centresList as $cl): ?>
+                <option value="<?= (int)$cl['id'] ?>" <?= (int)$filters['centre_id'] === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)</option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="payment_scope" class="fbc-select" title="Scope / Mode">
+            <option value="all" <?= $filters['payment_scope'] === 'all' ? 'selected' : '' ?>>All Modes</option>
+            <option value="sandbox" <?= $filters['payment_scope'] === 'sandbox' ? 'selected' : '' ?>>Sandbox (TEST)</option>
+            <option value="real" <?= $filters['payment_scope'] === 'real' ? 'selected' : '' ?>>Live Only</option>
+        </select>
+
+        <input type="text" name="status" class="fbc-text-input" value="<?= $filters['status'] === 'all' ? '' : e($filters['status']) ?>" placeholder="Status (e.g. active, paid)" style="width:155px;" />
+        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
+        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Report">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Report Results Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader(e($dataset['title']), (int)$total, 'totalRecordsPill') ?>
+
+        <?php if (empty($dataset['rows'])): ?>
+            <?= renderListingEmptyState(
+                'No Report Records Found',
+                'No records match your selected dataset filters.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-chart-bar'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
                         <tr>
-                            <td colspan="<?= count($dataset['columns']) ?>" class="text-center py-10 text-slate-400">No records match the selected filters.</td>
+                            <?php foreach ($dataset['columns'] as $colHead): ?>
+                                <th><?= e($colHead) ?></th>
+                            <?php endforeach; ?>
                         </tr>
-                    <?php else: ?>
+                    </thead>
+                    <tbody>
                         <?php foreach ($dataset['rows'] as $row): ?>
                             <tr>
                                 <?php foreach ($row as $val): ?>
-                                    <td><?= e((string)($val ?? '-')) ?></td>
+                                    <td class="text-xs"><?= e((string)($val ?? '-')) ?></td>
                                 <?php endforeach; ?>
                             </tr>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    </tbody>
+                </table>
+            </div>
 
-        <?php if ($totalPages > 1): ?>
-            <div class="flex justify-between items-center mt-4 pt-3 border-t border-slate-100 text-xs">
-                <span class="text-slate-500">Page <?= $page ?> of <?= $totalPages ?></span>
-                <div class="flex gap-1">
-                    <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
-                        <a href="?<?= e(http_build_query(array_merge($filters, ['type' => $reportType, 'page' => $p]))) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary-grad' : 'btn-outline-secondary' ?>"><?= $p ?></a>
-                    <?php endfor; ?>
+            <!-- Mobile App-Like Report Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($dataset['rows'] as $row):
+                    $vals = array_values($row);
+                    $cols = array_values($dataset['columns']);
+                ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e((string)($vals[0] ?? '-')) ?></div>
+                                <?php if (isset($vals[1])): ?>
+                                    <div class="mv-card-sub truncate"><?= e((string)($cols[1] ?? '')) ?>: <?= e((string)$vals[1]) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="mv-card-meta-grid">
+                            <?php for ($ci = 2; $ci < count($cols); $ci++): ?>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label"><?= e((string)$cols[$ci]) ?></span>
+                                <span class="mv-meta-val truncate"><?= e((string)($vals[$ci] ?? '-')) ?></span>
+                            </div>
+                            <?php endfor; ?>
+                        </div>
+                    </div>
                 </div>
+                <?php endforeach; ?>
             </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('index.php', $repQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'record(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

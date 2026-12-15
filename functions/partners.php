@@ -1017,6 +1017,14 @@ function listInstituteAccountsAdmin(array $filters = [], int $page = 1, int $lim
         $where[] = '(ia.`username` LIKE :s1 OR ia.`full_name` LIKE :s2 OR ia.`email` LIKE :s3 OR ce.`centre_name` LIKE :s4 OR ce.`centre_code` LIKE :s5)';
         $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = $params[':s5'] = $s;
     }
+    $accStatus = trim((string)($filters['status'] ?? 'all'));
+    if ($accStatus === 'active') {
+        $where[] = 'ia.`is_active` = 1';
+    } elseif ($accStatus === 'inactive') {
+        $where[] = 'ia.`is_active` = 0';
+    } elseif ($accStatus === 'pwd_change') {
+        $where[] = 'ia.`must_change_password` = 1';
+    }
 
     $whereSql  = implode(' AND ', $where);
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `institute_accounts` ia INNER JOIN `centres` ce ON ce.`id` = ia.`centre_id` WHERE {$whereSql}");

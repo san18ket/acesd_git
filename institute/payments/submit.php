@@ -51,13 +51,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Payments</div>
-            <h1 class="page-title">Submit Certification Fee Payment</h1>
-        </div>
-        <a href="<?= e(instituteUrl('payments/index.php')) ?>" class="btn btn-sm btn-outline-secondary">Payment History</a>
-    </div>
+    <?php
+    renderListingPageHeader([
+        'kicker'      => 'Payments & Ledger',
+        'title'       => 'Submit Certification Fee Payment',
+        'description' => 'Allocate full or partial payments against outstanding certificate requests for ACESD verification.',
+        'breadcrumbs' => [
+            ['label' => 'Dashboard', 'url' => instituteUrl('index.php')],
+            ['label' => 'Payments', 'url' => instituteUrl('payments/index.php')],
+            ['label' => 'Submit Payment'],
+        ],
+        'actions'     => [
+            ['label' => 'Payment History', 'url' => instituteUrl('payments/index.php'), 'icon' => 'fa-arrow-left', 'class' => 'btn-outline-hdr'],
+        ],
+    ]);
+    renderListingMobileHeader([
+        'title'       => 'Submit Payment',
+        'show_search' => false,
+        'show_filter' => false,
+        'action_btn'  => ['label' => 'History', 'url' => instituteUrl('payments/index.php'), 'icon' => 'fa-receipt'],
+    ]);
+    ?>
 
     <?php if ($error !== ''): ?><div class="alert alert-danger rounded-2xl"><?= e($error) ?></div><?php endif; ?>
 
@@ -74,35 +88,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="POST" enctype="multipart/form-data" class="space-y-4">
                 <?= instituteCsrfField() ?>
 
-                <div class="table-responsive">
-                    <table class="table align-middle text-xs">
-                        <thead>
-                            <tr>
-                                <th>Request No.</th>
-                                <th>Student &amp; Course</th>
-                                <th>Total Fee</th>
-                                <th>Already Verified / Pending</th>
-                                <th>Max Allocatable</th>
-                                <th style="width:160px;">Allocate Amount (&#8377;)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($outstanding as $o):
-                                $maxAllocStr = (string)($o['allocatable_amount'] ?? '0.00');
-                            ?>
-                            <tr>
-                                <td class="font-mono font-bold"><?= e($o['request_no']) ?></td>
-                                <td><?= e($o['student_name']) ?> (<?= e($o['course_title']) ?>)</td>
-                                <td>&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></td>
-                                <td>&#8377;<?= number_format((float)$o['verified_paid'], 2) ?> / &#8377;<?= number_format((float)$o['submitted_pending'], 2) ?></td>
-                                <td class="font-bold text-rose-700">&#8377;<?= e($maxAllocStr) ?></td>
-                                <td>
-                                    <input type="number" name="allocations[<?= (int)$o['id'] ?>]" step="0.01" min="0" max="<?= e($maxAllocStr) ?>" value="0.00" class="form-control form-control-sm font-mono alloc-input" onchange="recalcPayTotal()" onkeyup="recalcPayTotal()" />
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                <div class="table-card mb-4">
+                    <div class="modern-table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Request No.</th>
+                                    <th>Student &amp; Course</th>
+                                    <th style="text-align:right;">Total Fee</th>
+                                    <th class="col-priority-2" style="text-align:right;">Verified / Pending</th>
+                                    <th style="text-align:right;">Max Allocatable</th>
+                                    <th style="width:170px;">Allocate (&#8377;)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($outstanding as $o):
+                                    $reqId = (int)$o['id'];
+                                    $maxAllocStr = (string)($o['allocatable_amount'] ?? '0.00');
+                                ?>
+                                <tr>
+                                    <td class="font-mono font-bold text-slate-900"><?= e($o['request_no']) ?></td>
+                                    <td>
+                                        <div class="font-semibold text-slate-900 text-xs"><?= e($o['student_name']) ?></div>
+                                        <div class="text-[11px] text-slate-500"><?= e($o['course_title']) ?></div>
+                                    </td>
+                                    <td class="font-mono text-xs" style="text-align:right;">&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></td>
+                                    <td class="col-priority-2 font-mono text-xs text-slate-600" style="text-align:right;">&#8377;<?= number_format((float)$o['verified_paid'], 2) ?> / &#8377;<?= number_format((float)$o['submitted_pending'], 2) ?></td>
+                                    <td class="font-mono font-bold text-rose-700 text-xs" style="text-align:right;">&#8377;<?= e($maxAllocStr) ?></td>
+                                    <td>
+                                        <input type="number" name="allocations[<?= $reqId ?>]" data-alloc-id="<?= $reqId ?>" data-alloc-view="desktop" step="0.01" min="0" max="<?= e($maxAllocStr) ?>" value="0.00" class="form-control form-control-sm font-mono alloc-input" oninput="syncAllocInput(this)" onchange="syncAllocInput(this)" />
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="cards-grid">
+                        <?php foreach ($outstanding as $o):
+                            $reqId = (int)$o['id'];
+                            $maxAllocStr = (string)($o['allocatable_amount'] ?? '0.00');
+                        ?>
+                        <div class="mobile-card">
+                            <div class="card-header">
+                                <div>
+                                    <div class="font-mono font-bold text-xs text-[#002d54]"><?= e($o['request_no']) ?></div>
+                                    <div class="font-semibold text-slate-900 text-xs mt-0.5"><?= e($o['student_name']) ?></div>
+                                    <div class="text-[11px] text-slate-500"><?= e($o['course_title']) ?></div>
+                                </div>
+                                <span class="badge-pill badge-pending font-mono">Max &#8377;<?= e($maxAllocStr) ?></span>
+                            </div>
+                            <div class="card-row">
+                                <span class="row-label">Total Fee</span>
+                                <span class="row-value font-mono">&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></span>
+                            </div>
+                            <div class="card-row">
+                                <span class="row-label">Verified / Pending</span>
+                                <span class="row-value font-mono">&#8377;<?= number_format((float)$o['verified_paid'], 2) ?> / &#8377;<?= number_format((float)$o['submitted_pending'], 2) ?></span>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-slate-100">
+                                <label class="text-[11px] font-bold text-slate-700 block mb-1">Allocate Amount (&#8377;)</label>
+                                <input type="number" name="allocations[<?= $reqId ?>]" data-alloc-id="<?= $reqId ?>" data-alloc-view="mobile" step="0.01" min="0" max="<?= e($maxAllocStr) ?>" value="0.00" class="form-control form-control-sm font-mono alloc-input-mob" oninput="syncAllocInput(this)" onchange="syncAllocInput(this)" />
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
@@ -145,9 +195,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script>
+    function syncAllocStates() {
+        const isMobile = window.matchMedia('(max-width: 768px)').matches;
+        document.querySelectorAll('.alloc-input').forEach(inp => { inp.disabled = isMobile; });
+        document.querySelectorAll('.alloc-input-mob').forEach(inp => { inp.disabled = !isMobile; });
+    }
+    function syncAllocInput(src) {
+        const id = src.getAttribute('data-alloc-id');
+        document.querySelectorAll('[data-alloc-id="' + id + '"]').forEach(el => {
+            if (el !== src) el.value = src.value;
+        });
+        recalcPayTotal();
+    }
     function recalcPayTotal() {
         let minorSum = 0;
-        document.querySelectorAll('.alloc-input').forEach(inp => {
+        const activeSelector = window.matchMedia('(max-width: 768px)').matches ? '.alloc-input-mob' : '.alloc-input';
+        document.querySelectorAll(activeSelector).forEach(inp => {
             const v = Number.parseFloat(inp.value || '0');
             if (!Number.isNaN(v) && v > 0) {
                 minorSum += Math.round(v * 100);
@@ -156,6 +219,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         const totalEl = document.getElementById('payTotalAmount');
         if (totalEl) totalEl.value = (minorSum / 100).toFixed(2);
     }
+    window.addEventListener('resize', syncAllocStates);
+    document.addEventListener('DOMContentLoaded', syncAllocStates);
     </script>
 </body>
 </html>

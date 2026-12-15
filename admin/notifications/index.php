@@ -41,23 +41,35 @@ $csrf         = ensureCsrfToken();
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">System Alerts</div>
-            <h1 class="page-title">Notifications (<?= (int)$unreadCnt ?> unread)</h1>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="index.php" class="btn <?= !$unreadOnly ? 'btn-primary' : 'btn-outline-secondary' ?>">All</a>
-            <a href="index.php?unread=1" class="btn <?= $unreadOnly ? 'btn-primary' : 'btn-outline-secondary' ?>">Unread Only</a>
-            <?php if ($unreadCnt > 0): ?>
-            <form method="POST" class="inline">
-                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                <input type="hidden" name="action" value="mark_all_read" />
-                <button type="submit" class="btn btn-outline-primary"><i class="fas fa-check-double mr-1"></i> Mark All Read</button>
-            </form>
-            <?php endif; ?>
-        </div>
-    </div>
+    <?php
+    $notifActions = [
+        ['label' => 'All', 'url' => 'index.php', 'class' => !$unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
+        ['label' => 'Unread Only (' . (int)$unreadCnt . ')', 'url' => 'index.php?unread=1', 'class' => $unreadOnly ? 'btn-primary-hdr' : 'btn-outline-hdr'],
+    ];
+    $markAllForm = '';
+    if ($unreadCnt > 0) {
+        $markAllForm = '<form method="POST" class="inline"><input type="hidden" name="csrf_token" value="' . e($csrf) . '" /><input type="hidden" name="action" value="mark_all_read" /><button type="submit" class="btn-outline-hdr"><i class="fas fa-check-double"></i> Mark All Read</button></form>';
+    }
+    renderListingPageHeader([
+        'kicker'      => 'System Alerts',
+        'title'       => 'Notifications',
+        'description' => (int)$unreadCnt . ' unread notification(s) across ACESD admin workflows.',
+        'breadcrumbs' => [
+            ['label' => 'Dashboard', 'url' => adminUrl('index.php')],
+            ['label' => 'Notifications'],
+        ],
+        'actions'     => $notifActions,
+        'extra_html'  => $markAllForm,
+    ]);
+    renderListingMobileHeader([
+        'title'       => 'Notifications',
+        'show_search' => false,
+        'show_filter' => false,
+        'action_btn'  => $unreadOnly
+            ? ['label' => 'All', 'url' => 'index.php', 'icon' => 'fa-list']
+            : ['label' => 'Unread', 'url' => 'index.php?unread=1', 'icon' => 'fa-bell'],
+    ]);
+    ?>
 
     <?php if ($flashSuccess): ?><div class="alert alert-success rounded-2xl"><?= e($flashSuccess) ?></div><?php endif; ?>
     <?php if ($flashError): ?><div class="alert alert-danger rounded-2xl"><?= e($flashError) ?></div><?php endif; ?>

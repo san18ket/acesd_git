@@ -58,14 +58,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $page   = max(1, (int)($_GET['page'] ?? 1));
-$limit  = 20;
+$limitRaw = (int)($_GET['limit'] ?? 20);
+$limit  = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 20;
 $search = trim((string)($_GET['search'] ?? ''));
 $cidFil = (int)($_GET['centre_id'] ?? 0);
+$status = trim((string)($_GET['status'] ?? 'all'));
 
-$list       = listInstituteAccountsAdmin(['search' => $search, 'centre_id' => $cidFil], $page, $limit);
+$list       = listInstituteAccountsAdmin(['search' => $search, 'centre_id' => $cidFil, 'status' => $status], $page, $limit);
 $rows       = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
+
+$iaStats = $pdo->query("
+    SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN `is_active` = 1 THEN 1 ELSE 0 END) AS active_cnt,
+        SUM(CASE WHEN `is_active` = 0 THEN 1 ELSE 0 END) AS inactive_cnt,
+        SUM(CASE WHEN `must_change_password` = 1 THEN 1 ELSE 0 END) AS pwd_cnt
+    FROM `institute_accounts`
+")->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'active_cnt' => 0, 'inactive_cnt' => 0, 'pwd_cnt' => 0];
+
+$iaKpiCards = [
+    [
+        'kpi_key'    => 'all',
+        'label'      => 'Total Accounts',
+        'value'      => (int)($iaStats['total'] ?? 0),
+        'sub'        => 'All portal logins',
+        'icon'       => 'fa-solid fa-user-lock',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => ($status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'all',
+    ],
+    [
+        'kpi_key'    => 'active',
+        'label'      => 'Active Accounts',
+        'value'      => (int)($iaStats['active_cnt'] ?? 0),
+        'sub'        => 'Enabled for login',
+        'icon'       => 'fa-solid fa-circle-check',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($status === 'active'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'active',
+    ],
+    [
+        'kpi_key'    => 'inactive',
+        'label'      => 'Inactive Accounts',
+        'value'      => (int)($iaStats['inactive_cnt'] ?? 0),
+        'sub'        => 'Disabled access',
+        'icon'       => 'fa-solid fa-user-slash',
+        'icon_class' => 'icon-rose',
+        'tone'       => 'rose',
+        'selected'   => ($status === 'inactive'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'inactive',
+    ],
+    [
+        'kpi_key'    => 'pwd_change',
+        'label'      => 'Password Change Req.',
+        'value'      => (int)($iaStats['pwd_cnt'] ?? 0),
+        'sub'        => 'Pending first-login update',
+        'icon'       => 'fa-solid fa-key',
+        'icon_class' => 'icon-amber',
+        'tone'       => 'amber',
+        'selected'   => ($status === 'pwd_change'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'pwd_change',
+    ],
+];
+
+$iaMvPills = [
+    ['label' => 'All', 'count' => (int)($iaStats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Active', 'count' => (int)($iaStats['active_cnt'] ?? 0), 'active' => ($status === 'active'), 'filter_key' => 'status', 'filter_val' => 'active'],
+    ['label' => 'Inactive', 'count' => (int)($iaStats['inactive_cnt'] ?? 0), 'active' => ($status === 'inactive'), 'filter_key' => 'status', 'filter_val' => 'inactive'],
+    ['label' => 'Pwd Req', 'count' => (int)($iaStats['pwd_cnt'] ?? 0), 'active' => ($status === 'pwd_change'), 'filter_key' => 'status', 'filter_val' => 'pwd_change'],
+];
+
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($cidFil > 0 ? 1 : 0) + ($status !== 'all' ? 1 : 0);
+$iaQueryParams = ['search' => $search, 'centre_id' => $cidFil, 'status' => $status, 'limit' => $limit];
 
 $flashOk  = flashGet('inst_acc_ok');
 $flashErr = flashGet('inst_acc_err');
@@ -88,18 +164,68 @@ if (is_string($resetBanner) && $resetBanner !== '') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">Centres Management</div>
-            <h1 class="page-title">Institute Portal Accounts</h1>
-        </div>
-        <button type="button" class="btn-primary-grad" data-bs-toggle="modal" data-bs-target="#createInstAccModal">
-            <i class="fas fa-plus"></i> Create Institute Account
-        </button>
-    </div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('centres/accounts.php')) ?>"
+         data-reset-url="<?= e(adminUrl('centres/accounts.php')) ?>"
+         data-default-status="all"
+         data-default-limit="20">
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $centreOpts = '<option value="0">All Authorised Centres</option>';
+    foreach ($centresList as $cl) {
+        $sel = $cidFil === (int)$cl['id'] ? ' selected' : '';
+        $centreOpts .= '<option value="' . (int)$cl['id'] . '"' . $sel . '>' . e($cl['centre_name']) . '</option>';
+    }
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Authorised Centre</label>
+                <select id="mvFilterCentre">' . $centreOpts . '</select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Account Status</label>
+                <select id="mvFilterStatus">
+                    <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All Accounts</option>
+                    <option value="active"' . ($status === 'active' ? ' selected' : '') . '>Active</option>
+                    <option value="inactive"' . ($status === 'inactive' ? ' selected' : '') . '>Inactive</option>
+                    <option value="pwd_change"' . ($status === 'pwd_change' ? ' selected' : '') . '>Password Change Required</option>
+                </select>
+            </div>
+        </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
+
+    echo renderListingMobileHeader([
+        'title'               => 'Institute Accounts',
+        'back_url'            => adminUrl('centres/index.php?type=authorised_centre'),
+        'action_html'         => '<button type="button" class="mv-add-btn" data-bs-toggle="modal" data-bs-target="#createInstAccModal"><i class="fa-solid fa-plus"></i><span>Create</span></button>',
+        'form_action'         => 'accounts.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search username, email, institute…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $iaMvPills,
+    ]);
+    ?>
+
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'Institute Portal Accounts',
+        'description' => 'Create and manage training partner portal login accounts and temporary password resets.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Centres Management', 'url' => adminUrl('centres/index.php?type=authorised_centre')],
+            ['label' => 'Institute Accounts'],
+        ],
+        'actions'     => '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createInstAccModal"><i class="fa-solid fa-plus"></i><span>Create Institute Account</span></button>',
+    ]) ?>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
 
     <?php if ($credBox): ?>
     <div class="glass-card mb-4 border-2 border-sky-400 bg-sky-50">
@@ -111,74 +237,106 @@ if (is_string($resetBanner) && $resetBanner !== '') {
     </div>
     <?php endif; ?>
 
-    <div class="glass-card mb-4">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-5">
-                <input type="text" name="search" class="form-control" value="<?= e($search) ?>" placeholder="Search username, email, name, institute or centre code..." />
-            </div>
-            <div class="md:col-span-4">
-                <select name="centre_id" class="form-select">
-                    <option value="0">All Authorised Centres</option>
-                    <?php foreach ($centresList as $cl): ?>
-                    <option value="<?= (int)$cl['id'] ?>" <?= $cidFil === (int)$cl['id'] ? 'selected' : '' ?>>
-                        <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="md:col-span-3 flex gap-2">
-                <button type="submit" class="btn btn-primary flex-1" style="background:#002d54;border-color:#002d54;">Filter</button>
-                <a href="accounts.php" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </form>
-    </div>
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($iaKpiCards, 'listingKpiGrid') ?>
 
-    <div class="glass-card">
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="accounts.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search username, email, name, institute or centre code…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="centre_id" class="fbc-select" data-mobile-sync="mvFilterCentre" title="Authorised Centre">
+            <option value="0">All Authorised Centres</option>
+            <?php foreach ($centresList as $cl): ?>
+            <option value="<?= (int)$cl['id'] ?>" <?= $cidFil === (int)$cl['id'] ? 'selected' : '' ?>>
+                <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
+            </option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="status" class="fbc-select" data-mobile-sync="mvFilterStatus" title="Account Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Status</option>
+            <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>Active</option>
+            <option value="inactive" <?= $status === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+            <option value="pwd_change" <?= $status === 'pwd_change' ? 'selected' : '' ?>>Password Change Required</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="20" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Institute Portal Accounts', (int)$total, 'totalRecordsPill') ?>
+
         <?php if (empty($rows)): ?>
-            <div class="py-10 text-center text-slate-500">No institute portal accounts found.</div>
+            <?= renderListingEmptyState(
+                'No Institute Accounts Found',
+                'No institute portal accounts match your current search or filter criteria.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createInstAccModal"><i class="fa-solid fa-plus"></i> Create Account</button>',
+                'fas fa-user-lock'
+            ) ?>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table align-middle">
+            <div class="modern-table-container">
+                <table class="modern-table">
                     <thead>
                         <tr>
                             <th>Institute &amp; Code</th>
-                            <th>Account Holder</th>
+                            <th class="col-priority-2">Account Holder</th>
                             <th>Username / Email</th>
-                            <th>Security</th>
-                            <th>Last Login</th>
-                            <th class="text-end">Actions</th>
+                            <th>Security Status</th>
+                            <th class="col-priority-3">Last Login</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $acc): ?>
                         <tr>
                             <td>
-                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="font-semibold text-sky-800 no-underline"><?= e($acc['centre_name']) ?></a>
-                                <div class="font-mono text-xs text-slate-500"><?= e($acc['centre_code'] ?? '') ?> • Auth: <?= e(ucfirst((string)$acc['auth_status'])) ?></div>
+                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="tbl-primary-text text-sky-800 no-underline hover:underline"><?= e($acc['centre_name']) ?></a>
+                                <div class="font-mono text-xs text-slate-500 mt-0.5"><?= e($acc['centre_code'] ?? '') ?> &bull; Auth: <?= e(ucfirst((string)$acc['auth_status'])) ?></div>
                             </td>
-                            <td><?= e($acc['full_name']) ?></td>
+                            <td class="col-priority-2 font-medium text-slate-800"><?= e($acc['full_name']) ?></td>
                             <td>
-                                <div class="font-mono text-xs font-bold"><?= e($acc['username']) ?></div>
-                                <div class="text-xs text-slate-500"><?= e($acc['email']) ?></div>
+                                <div class="font-mono text-xs font-bold text-slate-800"><?= e($acc['username']) ?></div>
+                                <div class="tbl-sub-text"><?= e($acc['email']) ?></div>
                             </td>
                             <td>
-                                <span class="badge <?= (int)$acc['is_active'] === 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' ?>">
+                                <span class="cust-toggle-pill <?= (int)$acc['is_active'] === 1 ? 'is-active' : 'is-inactive' ?>">
                                     <?= (int)$acc['is_active'] === 1 ? 'Active' : 'Disabled' ?>
                                 </span>
                                 <?php if ((int)$acc['must_change_password'] === 1): ?>
-                                    <span class="badge bg-amber-100 text-amber-800">Pwd Change Pending</span>
+                                    <span class="cust-toggle-pill is-warning ml-1">Pwd Change Req</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-xs text-slate-500"><?= !empty($acc['last_login_at']) ? e(date('d M Y H:i', strtotime((string)$acc['last_login_at']))) : 'Never' ?></td>
-                            <td class="text-end">
-                                <div class="inline-flex gap-1">
-                                    <form method="POST">
+                            <td class="col-priority-3 text-xs text-slate-500"><?= !empty($acc['last_login_at']) ? e(date('d M Y H:i', strtotime((string)$acc['last_login_at']))) : 'Never' ?></td>
+                            <td class="table-col-actions text-right">
+                                <div class="inline-flex gap-1 justify-end flex-wrap">
+                                    <form method="POST" class="inline">
                                         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                         <input type="hidden" name="action" value="reset_password" />
                                         <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
                                         <button type="submit" class="btn btn-sm btn-outline-warning">Reset Password</button>
                                     </form>
-                                    <form method="POST">
+                                    <form method="POST" class="inline">
                                         <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
                                         <input type="hidden" name="action" value="toggle_active" />
                                         <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
@@ -194,7 +352,61 @@ if (is_string($resetBanner) && $resetBanner !== '') {
                     </tbody>
                 </table>
             </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($rows as $acc): ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <a href="details.php?id=<?= (int)$acc['centre_id'] ?>" class="mv-card-title truncate no-underline block"><?= e($acc['centre_name']) ?></a>
+                                <div class="mv-card-sub truncate"><?= e($acc['username']) ?> &bull; <?= e($acc['full_name']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= (int)$acc['is_active'] === 1 ? 'is-active' : 'is-inactive' ?>">
+                                <?= (int)$acc['is_active'] === 1 ? 'Active' : 'Disabled' ?>
+                            </span>
+                        </div>
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Centre Code</span>
+                                <span class="mv-meta-val font-mono"><?= e($acc['centre_code'] ?? '') ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Last Login</span>
+                                <span class="mv-meta-val"><?= !empty($acc['last_login_at']) ? e(date('d M Y', strtotime((string)$acc['last_login_at']))) : 'Never' ?></span>
+                            </div>
+                            <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                <span class="mv-meta-label">Email</span>
+                                <span class="mv-meta-val truncate"><?= e($acc['email']) ?></span>
+                            </div>
+                        </div>
+                        <div class="mv-card-actions">
+                            <form method="POST" class="flex-1">
+                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                <input type="hidden" name="action" value="reset_password" />
+                                <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
+                                <button type="submit" class="mv-card-btn w-full justify-center">Reset Password</button>
+                            </form>
+                            <form method="POST" class="inline">
+                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                <input type="hidden" name="action" value="toggle_active" />
+                                <input type="hidden" name="account_id" value="<?= (int)$acc['id'] ?>" />
+                                <input type="hidden" name="is_active" value="<?= (int)$acc['is_active'] === 1 ? 0 : 1 ?>" />
+                                <button type="submit" class="mv-card-btn <?= (int)$acc['is_active'] === 1 ? 'mv-card-btn--danger' : 'mv-card-btn--success' ?>">
+                                    <?= (int)$acc['is_active'] === 1 ? 'Disable' : 'Enable' ?>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('accounts.php', $iaQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'account(s)') ?>
     </div>
 
     <!-- Create Account Modal -->

@@ -135,7 +135,7 @@ if (!function_exists('renderCertRequestDropdownHtml')) {
         }
 
         return '<div class="d-inline-block creq-action-menu">'
-             . '<button class="btn btn-sm btn-outline-secondary creq-dots-btn" type="button" aria-expanded="false" aria-label="Secondary actions">'
+             . '<button class="creq-dots-btn" type="button" aria-expanded="false" aria-label="Secondary actions" title="More Actions">'
              . '<i class="fas fa-ellipsis-v"></i>'
              . '</button>'
              . '<template class="creq-menu-tpl">' . implode('', $items) . '</template>'
@@ -160,29 +160,29 @@ if (!function_exists('renderCertRequestDesktopRow')) {
         ob_start();
         ?>
         <tr data-req-id="<?= $reqId ?>">
-            <td>
-                <div class="font-mono font-bold text-slate-900"><?= e($r['request_no']) ?></div>
+            <td class="col-priority-1">
+                <div class="font-mono font-bold text-[#082038] text-xs"><?= e($r['request_no']) ?></div>
                 <div class="text-[11px] text-slate-500"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
                 <?php if (!empty($r['official_certificate_id'])): ?>
                     <div class="font-mono text-[11px] font-bold text-emerald-700 mt-0.5"><i class="fas fa-certificate mr-1"></i><?= e($r['official_certificate_id']) ?></div>
                 <?php endif; ?>
             </td>
-            <td>
-                <div class="font-semibold text-slate-900"><?= e($r['student_name']) ?></div>
+            <td class="col-priority-1">
+                <div class="font-bold text-[#082038]"><?= e($r['student_name']) ?></div>
                 <div class="font-mono text-[11px] text-sky-700"><?= e($r['student_code']) ?></div>
             </td>
-            <td>
-                <a href="../centres/details.php?id=<?= (int)$r['centre_id'] ?>" class="font-semibold text-slate-900 no-underline hover:text-sky-700"><?= e($r['centre_name']) ?></a>
+            <td class="col-priority-2" data-column-priority="secondary">
+                <a href="../centres/details.php?id=<?= (int)$r['centre_id'] ?>" class="font-semibold text-[#082038] no-underline hover:text-sky-700"><?= e($r['centre_name']) ?></a>
                 <div class="font-mono text-[11px] text-slate-500"><?= e($r['centre_code'] ?? '') ?></div>
             </td>
-            <td>
-                <div class="font-medium text-slate-900"><?= e($r['course_title'] ?? $r['course_name'] ?? '') ?></div>
+            <td class="col-priority-3 col-optional" data-column-priority="optional">
+                <div class="font-medium text-slate-900 table-cell-truncate" title="<?= e($r['course_title'] ?? $r['course_name'] ?? '') ?>"><?= e($r['course_title'] ?? $r['course_name'] ?? '') ?></div>
                 <div class="text-[11px] text-slate-500">
                     Comp: <?= e($r['completion_date']) ?>
                     <?php if (!empty($r['grade'])): ?> &bull; Grade: <strong><?= e($r['grade']) ?></strong><?php endif; ?>
                 </div>
             </td>
-            <td class="font-mono text-[11px] whitespace-nowrap">
+            <td class="col-priority-2 font-mono text-[11px] whitespace-nowrap" data-column-priority="secondary">
                 <div>Fee: <strong>&#8377;<?= e($elig['certification_fee']) ?></strong></div>
                 <div class="text-emerald-700">Verified: &#8377;<?= e($elig['verified_paid_amount']) ?></div>
                 <?php if ($waivedMinor > 0 || !empty($elig['is_waived'])): ?>
@@ -195,7 +195,7 @@ if (!function_exists('renderCertRequestDesktopRow')) {
                     <div class="text-sky-700">Pending Verif: &#8377;<?= e($elig['pending_alloc_amount']) ?></div>
                 <?php endif; ?>
             </td>
-            <td>
+            <td class="col-priority-1">
                 <div class="flex flex-col gap-1 items-start">
                     <span class="badge <?= e($stMeta['badge']) ?>"><i class="fas <?= e($stMeta['icon']) ?> mr-1"></i><?= e($stMeta['label']) ?></span>
                     <span class="badge <?= e($payMeta['badge']) ?>"><i class="fas <?= e($payMeta['icon']) ?> mr-1"></i><?= e($payMeta['label']) ?></span>
@@ -215,7 +215,7 @@ if (!function_exists('renderCertRequestDesktopRow')) {
                     </div>
                 <?php endif; ?>
             </td>
-            <td class="text-end">
+            <td class="col-priority-1 table-col-actions text-end">
                 <div class="inline-flex items-center justify-end gap-1.5">
                     <?= $primaryHtml ?>
                     <?= $menuHtml ?>
@@ -239,42 +239,53 @@ if (!function_exists('renderCertRequestMobileCard')) {
         $menuHtml    = renderCertRequestDropdownHtml($r, $elig, $payloadJson);
         $outMinor    = (int)$elig['outstanding_minor'];
 
+        $initial     = strtoupper(mb_substr(trim((string)($r['student_name'] ?? 'S')), 0, 1));
+        $courseTitle = (string)($r['course_title'] ?? $r['course_name'] ?? '');
+
         ob_start();
         ?>
-        <div class="creq-mobile-card border border-slate-200 rounded-2xl p-3.5 bg-white shadow-sm text-xs" data-req-id="<?= $reqId ?>">
-            <div class="flex justify-between items-start gap-2">
-                <div>
-                    <div class="font-mono font-bold text-slate-900"><?= e($r['request_no']) ?></div>
-                    <div class="text-[11px] text-slate-500"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
+        <div class="mv-booking-card-wrapper creq-mobile-card" data-req-id="<?= $reqId ?>">
+            <div class="mv-booking-card">
+                <div class="mv-thumb-wrap is-avatar">
+                    <div class="mv-thumb-avatar"><?= e($initial) ?></div>
                 </div>
-                <div class="flex flex-col items-end gap-1">
-                    <span class="badge <?= e($stMeta['badge']) ?>"><?= e($stMeta['label']) ?></span>
-                    <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
+                <div class="mv-details">
+                    <div class="mv-code"><?= e($r['request_no']) ?> &bull; <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
+                    <div class="mv-tour-title" title="<?= e($r['student_name']) ?>">
+                        <?= e($r['student_name']) ?> <span class="font-mono text-[11px] text-sky-700">(<?= e($r['student_code']) ?>)</span>
+                    </div>
+                    <div class="mv-date-duration">
+                        <i class="fas fa-building"></i>
+                        <span><?= e($r['centre_name']) ?> (<?= e($r['centre_code'] ?? '') ?>)</span>
+                    </div>
+                    <div class="mv-passenger">
+                        <i class="fas fa-book-open"></i>
+                        <span><?= e($courseTitle) ?> &bull; <?= e($r['completion_date']) ?></span>
+                    </div>
+                    <div class="mv-vehicle font-mono">
+                        <i class="fas fa-rupee-sign"></i>
+                        <span>Fee &#8377;<?= e($elig['certification_fee']) ?> &bull; Paid &#8377;<?= e($elig['verified_paid_amount']) ?><?= !empty($elig['is_waived']) ? ' &bull; Waived &#8377;' . e($elig['waived_amount']) : '' ?></span>
+                    </div>
+                    <?php if (!empty($r['official_certificate_id'])): ?>
+                        <div class="mv-vehicle font-mono text-emerald-700 font-bold">
+                            <i class="fas fa-certificate"></i>
+                            <span><?= e($r['official_certificate_id']) ?></span>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="mv-right-col">
+                    <div class="flex flex-col items-end gap-1">
+                        <span class="badge <?= e($stMeta['badge']) ?> text-[10px]"><?= e($stMeta['label']) ?></span>
+                        <span class="badge <?= e($payMeta['badge']) ?> text-[10px]"><?= e($payMeta['label']) ?></span>
+                    </div>
+                    <div class="mv-price <?= $outMinor > 0 ? 'text-rose-700' : 'text-emerald-700' ?>">
+                        <?= $outMinor > 0 ? 'Due &#8377;' . e($elig['outstanding_amount']) : '&#8377;' . e($elig['certification_fee']) ?>
+                    </div>
                 </div>
             </div>
-
-            <div class="mt-2.5 pt-2 border-t border-slate-100">
-                <div class="font-bold text-slate-900 text-sm"><?= e($r['student_name']) ?> <span class="font-mono text-xs text-sky-700">(<?= e($r['student_code']) ?>)</span></div>
-                <div class="text-slate-700 mt-0.5"><?= e($r['course_title'] ?? $r['course_name'] ?? '') ?></div>
-                <div class="text-[11px] text-slate-500 mt-0.5">
-                    <?= e($r['centre_name']) ?> (<span class="font-mono"><?= e($r['centre_code'] ?? '') ?></span>) &bull; Comp: <?= e($r['completion_date']) ?>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 mt-2.5 p-2.5 rounded-xl bg-slate-50 font-mono text-[11px]">
-                <div>Fee: <strong>&#8377;<?= e($elig['certification_fee']) ?></strong></div>
-                <div class="text-emerald-700">Verified: <strong>&#8377;<?= e($elig['verified_paid_amount']) ?></strong></div>
-                <div class="text-purple-700">Waived: <strong>&#8377;<?= e($elig['waived_amount']) ?></strong></div>
-                <div class="<?= $outMinor > 0 ? 'text-rose-700 font-bold' : 'text-slate-500' ?>">Outst: &#8377;<?= e($elig['outstanding_amount']) ?></div>
-            </div>
-
-            <?php if (!empty($r['official_certificate_id'])): ?>
-                <div class="font-mono text-[11px] font-bold text-emerald-700 mt-2"><i class="fas fa-certificate mr-1"></i><?= e($r['official_certificate_id']) ?></div>
-            <?php endif; ?>
-
-            <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                <div class="flex-1"><?= $primaryHtml ?></div>
-                <div><?= $menuHtml ?></div>
+            <div class="mv-card-actions justify-between">
+                <div class="flex-1 min-w-0"><?= $primaryHtml ?></div>
+                <div class="shrink-0"><?= $menuHtml ?></div>
             </div>
         </div>
         <?php

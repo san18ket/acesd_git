@@ -24,108 +24,217 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 }
 
 $page       = max(1, (int)($_GET['page'] ?? 1));
-$limit      = 25;
+$limitRaw   = (int)($_GET['limit'] ?? 25);
+$limit      = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $dataset    = getReportDataset($reportType, $filters, $page, $limit, false);
 $total      = $dataset['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
 $authCourses = getInstituteAuthorizedCourses(INSTITUTE_CENTRE_ID, false);
+
+$ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? '<input type="hidden" name="ctx" value="' . e(INSTITUTE_ACTIVE_CONTEXT) . '" data-preserve="1" />'
+    : '';
+$ctxParam = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? ['ctx' => INSTITUTE_ACTIVE_CONTEXT]
+    : [];
+$activeFilterCount = ($filters['search'] !== '' ? 1 : 0) + ((int)$filters['course_id'] > 0 ? 1 : 0) + (($filters['date_from'] !== '' || $filters['date_to'] !== '') ? 1 : 0);
+$repQueryParams = array_merge($ctxParam, ['type' => $reportType, 'search' => $filters['search'], 'status' => $filters['status'], 'course_id' => $filters['course_id'], 'date_from' => $filters['date_from'], 'date_to' => $filters['date_to'], 'limit' => $limit]);
+
+$repBase = instituteUrl('reports/index.php');
+$sep = str_contains($repBase, '?') ? '&' : '?';
+$csvUrl = $repBase . $sep . http_build_query([
+    'type'      => $reportType,
+    'search'    => $filters['search'],
+    'status'    => $filters['status'],
+    'course_id' => $filters['course_id'],
+    'date_from' => $filters['date_from'],
+    'date_to'   => $filters['date_to'],
+    'export'    => 'csv',
+]);
 ?>
 <!doctype html>
 <html lang="en">
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <title>Reports — <?= e($__instCentre['centre_name'] ?? 'Institute Portal') ?></title>
-    <style>@media print { .no-print, .sidebar, .luxury-navbar, .mv-dash-topbar, .mv-bottom-nav { display: none !important; } .main-content { margin-left: 0 !important; padding: 0 !important; } }</style>
+    <style>@media print { .no-print, .sidebar, .luxury-navbar, .mv-dash-topbar, .mv-bottom-nav, .mv-bookings-header { display: none !important; } .main-content { margin-left: 0 !important; padding: 0 !important; } }</style>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Institute Reports</div>
-            <h1 class="page-title"><?= e($dataset['title']) ?> (<?= (int)$total ?>)</h1>
-        </div>
-        <div class="flex gap-2 no-print">
-            <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print mr-1"></i> Print</button>
-            <?php $repBase = instituteUrl('reports/index.php'); $sep = str_contains($repBase, '?') ? '&' : '?'; ?>
-            <a href="<?= e($repBase . $sep . http_build_query([
-                'type'      => $reportType,
-                'search'    => $filters['search'],
-                'status'    => $filters['status'],
-                'course_id' => $filters['course_id'],
-                'date_from' => $filters['date_from'],
-                'date_to'   => $filters['date_to'],
-                'export'    => 'csv',
-            ])) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
-                <i class="fas fa-file-csv mr-1"></i> Export CSV
-            </a>
-        </div>
-    </div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(appUrl('institute/reports/index.php')) ?>"
+         data-reset-url="<?= e(instituteUrl('reports/index.php?type=' . urlencode($reportType))) ?>"
+         data-default-status="all"
+         data-default-limit="25">
 
-    <div class="glass-card mb-4 no-print">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <?php if (defined('INSTITUTE_ACTIVE_CONTEXT')): ?>
-                <input type="hidden" name="ctx" value="<?= e(INSTITUTE_ACTIVE_CONTEXT) ?>" />
-            <?php endif; ?>
-            <div class="md:col-span-3">
-                <label class="form-label text-xs font-bold">Report Type</label>
-                <select name="type" class="form-select" onchange="this.form.submit()">
-                    <?php foreach ($allowedTypes as $k => $lbl): ?>
-                    <option value="<?= e($k) ?>" <?= $reportType === $k ? 'selected' : '' ?>><?= e($lbl) ?></option>
-                    <?php endforeach; ?>
-                </select>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $repOptsHtml = '';
+    foreach ($allowedTypes as $k => $lbl) {
+        $repOptsHtml .= '<option value="' . e($k) . '"' . ($reportType === $k ? ' selected' : '') . '>' . e($lbl) . '</option>';
+    }
+    $courseOptsHtml = '<option value="0">All Courses</option>';
+    foreach ($authCourses as $ac) {
+        $courseOptsHtml .= '<option value="' . (int)$ac['id'] . '"' . ((int)$filters['course_id'] === (int)$ac['id'] ? ' selected' : '') . '>' . e($ac['title']) . '</option>';
+    }
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Report Type</label>
+                <select onchange="if(this.value) { const f=document.getElementById(\'listingFilterForm\'); if(f) { f.querySelector(\'[name=type]\').value=this.value; f.submit(); } }">' . $repOptsHtml . '</select>
             </div>
-            <div class="md:col-span-3">
-                <label class="form-label text-xs font-bold">Search</label>
-                <input type="text" name="search" class="form-control" value="<?= e($filters['search']) ?>" placeholder="Filter..." />
+            <div class="mv-filter-field">
+                <label>Course</label>
+                <select id="mvFilterCourse">' . $courseOptsHtml . '</select>
             </div>
-            <div class="md:col-span-2">
-                <label class="form-label text-xs font-bold">Course</label>
-                <select name="course_id" class="form-select">
-                    <option value="0">All Courses</option>
-                    <?php foreach ($authCourses as $ac): ?>
-                    <option value="<?= (int)$ac['id'] ?>" <?= (int)$filters['course_id'] === (int)$ac['id'] ? 'selected' : '' ?>><?= e($ac['title']) ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="mv-filter-field">
+                <label>From Date</label>
+                <input type="date" id="mvFilterFrom" value="' . e($filters['date_from']) . '">
             </div>
-            <div class="md:col-span-2">
-                <label class="form-label text-xs font-bold">From / To</label>
-                <div class="flex gap-1">
-                    <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($filters['date_from']) ?>" />
-                    <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($filters['date_to']) ?>" />
+            <div class="mv-filter-field">
+                <label>To Date</label>
+                <input type="date" id="mvFilterTo" value="' . e($filters['date_to']) . '">
+            </div>
+        </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
+
+    echo renderListingMobileHeader([
+        'title'               => e($dataset['title']),
+        'back_url'            => instituteUrl('dashboard.php'),
+        'action_html'         => '<a href="' . e($csvUrl) . '" class="mv-add-btn"><i class="fa-solid fa-file-csv"></i><span>CSV</span></a>',
+        'form_action'         => appUrl('institute/reports/index.php'),
+        'hidden_inputs'       => $ctxHidden,
+        'search'              => $filters['search'],
+        'search_placeholder'  => 'Search report rows…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+    ]);
+    ?>
+
+    <?= renderListingPageHeader([
+        'title'       => e($dataset['title']),
+        'description' => 'Generate institute-scoped student, enrollment, certificate, and payment reports.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Reports'],
+            ['label' => e($dataset['title'])],
+        ],
+        'actions'     => '<button type="button" onclick="window.print()" class="btn btn-outline no-print"><i class="fas fa-print"></i><span>Print</span></button><a href="' . e($csvUrl) . '" class="btn btn-primary no-print"><i class="fas fa-file-csv"></i><span>Export CSV</span></a>',
+    ]) ?>
+
+    <?= renderListingKpiGrid([
+        ['kpi_key' => 'total', 'label' => 'Matching Records', 'value' => (int)$total, 'sub' => e($dataset['title']), 'icon' => 'fa-solid fa-chart-bar', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
+        ['kpi_key' => 'types', 'label' => 'Report Categories', 'value' => count($allowedTypes), 'sub' => 'Available datasets', 'icon' => 'fa-solid fa-folder-open', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+        ['kpi_key' => 'page', 'label' => 'Current Page', 'value' => $page . ' / ' . $totalPages, 'sub' => $limit . ' rows per page', 'icon' => 'fa-solid fa-list', 'icon_class' => 'icon-teal', 'tone' => 'teal'],
+    ], 'listingKpiGrid', 'booking-kpi-grid--3') ?>
+
+    <!-- Compact Filter Bar -->
+    <form method="GET" action="<?= e(appUrl('institute/reports/index.php')) ?>" id="listingFilterForm" class="filter-bar-compact no-print" style="flex-wrap:wrap;">
+        <?= $ctxHidden ?>
+        <select name="type" class="fbc-select" onchange="this.form.submit()" title="Report Type">
+            <?php foreach ($allowedTypes as $k => $lbl): ?>
+            <option value="<?= e($k) ?>" <?= $reportType === $k ? 'selected' : '' ?>><?= e($lbl) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($filters['search']) ?>" placeholder="Filter report rows…" autocomplete="off" />
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $filters['search'] === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+            <option value="0">All Courses</option>
+            <?php foreach ($authCourses as $ac): ?>
+            <option value="<?= (int)$ac['id'] ?>" <?= (int)$filters['course_id'] === (int)$ac['id'] ? 'selected' : '' ?>><?= e($ac['title']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($filters['date_from']) ?>" title="From Date" />
+        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($filters['date_to']) ?>" title="To Date" />
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Report">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader(e($dataset['title']), (int)$total, 'totalRecordsPill') ?>
+
+        <?php if (empty($dataset['rows'])): ?>
+            <?= renderListingEmptyState('No Records Found', 'No report records found for your institute matching the active filters.', $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '', 'fas fa-chart-bar') ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <?php foreach ($dataset['columns'] as $col): ?>
+                            <th><?= e($col) ?></th>
+                            <?php endforeach; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($dataset['rows'] as $row): ?>
+                        <tr>
+                            <?php foreach ($row as $val): ?>
+                            <td class="text-xs"><?= e((string)($val ?? '—')) ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="cards-grid">
+                <?php foreach ($dataset['rows'] as $row):
+                    $vals = array_values($row);
+                    $cols = array_values($dataset['columns']);
+                ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e((string)($vals[0] ?? '—')) ?></div>
+                                <?php if (isset($vals[1])): ?>
+                                    <div class="mv-card-sub truncate"><?= e((string)($cols[1] ?? '')) ?>: <?= e((string)$vals[1]) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="mv-card-meta-grid">
+                            <?php for ($ci = 2; $ci < count($cols); $ci++): ?>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label"><?= e((string)$cols[$ci]) ?></span>
+                                <span class="mv-meta-val truncate"><?= e((string)($vals[$ci] ?? '—')) ?></span>
+                            </div>
+                            <?php endfor; ?>
+                        </div>
+                    </div>
                 </div>
+                <?php endforeach; ?>
             </div>
-            <div class="md:col-span-2 flex gap-1">
-                <button type="submit" class="btn btn-primary flex-1" style="background:#002d54;border-color:#002d54;">Run</button>
-                <a href="<?= e(instituteUrl('reports/index.php')) ?>" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </form>
-    </div>
+        <?php endif; ?>
+    </section>
 
-    <div class="glass-card">
-        <div class="table-responsive">
-            <table class="table align-middle text-xs">
-                <thead>
-                    <tr>
-                        <?php foreach ($dataset['columns'] as $col): ?>
-                        <th><?= e($col) ?></th>
-                        <?php endforeach; ?>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($dataset['rows'])): ?>
-                    <tr><td colspan="<?= count($dataset['columns']) ?>" class="text-center py-8 text-slate-500">No records found for this institute.</td></tr>
-                    <?php else: foreach ($dataset['rows'] as $row): ?>
-                    <tr>
-                        <?php foreach ($row as $val): ?>
-                        <td><?= e((string)($val ?? '—')) ?></td>
-                        <?php endforeach; ?>
-                    </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-        <?= renderInstitutePagination('reports/index.php', ['type' => $reportType, 'search' => $filters['search'], 'status' => $filters['status'], 'course_id' => $filters['course_id'], 'date_from' => $filters['date_from'], 'date_to' => $filters['date_to']], $page, $totalPages) ?>
+    <?= renderListingPagination(appUrl('institute/reports/index.php'), $repQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'record(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

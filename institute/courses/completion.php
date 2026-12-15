@@ -36,39 +36,56 @@ $flashErr   = flashGet('inst_comp_err');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Course Management</div>
-            <h1 class="page-title">Mark Student Course Completion</h1>
-        </div>
-        <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="btn btn-sm btn-outline-primary">Proceed to Certificate Request &rarr;</a>
-    </div>
+    <div class="bookings-page-view">
+    <?= renderListingMobileHeader([
+        'title'       => 'Course Completion',
+        'back_url'    => instituteUrl('courses/index.php'),
+        'action_html' => '<a href="' . e(instituteUrl('certificates/request.php')) . '" class="mv-add-btn"><i class="fa-solid fa-certificate"></i><span>Request</span></a>',
+        'show_search' => false,
+    ]) ?>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+    <?= renderListingPageHeader([
+        'title'       => 'Mark Student Course Completion',
+        'description' => 'Record completion dates and grades for active enrollments before requesting official ACESD certification.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Courses', 'url' => instituteUrl('courses/index.php')],
+            ['label' => 'Course Completion'],
+        ],
+        'actions'     => '<a href="' . e(instituteUrl('certificates/request.php')) . '" class="btn btn-primary"><i class="fas fa-arrow-right"></i><span>Request Certificates</span></a>',
+    ]) ?>
 
-    <div class="glass-card">
-        <p class="text-xs text-slate-600 mb-3">
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
+
+    <?= renderListingKpiGrid([
+        ['kpi_key' => 'active', 'label' => 'Awaiting Completion', 'value' => count($rows), 'sub' => 'Active student enrollments', 'icon' => 'fa-solid fa-user-clock', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+    ], 'listingKpiGrid', 'booking-kpi-grid--3') ?>
+
+    <section class="table-card">
+        <?= renderListingSectionHeader('Active Enrollments Pending Completion', count($rows)) ?>
+        <div class="px-4 py-2.5 bg-sky-50/60 border-b border-slate-100 text-xs text-slate-600">
             Mark an active student enrollment as completed with completion date and assessment grade. Official student certificates can then be requested and are issued solely by ACESD Administration.
-        </p>
+        </div>
+
         <?php if (empty($rows)): ?>
-            <div class="py-10 text-center text-slate-500">No active enrollments pending completion.</div>
+            <?= renderListingEmptyState('No Active Enrollments Pending Completion', 'All current enrollments have already been completed or none are active.', '<a href="' . e(instituteUrl('certificates/request.php')) . '" class="btn btn-primary">Request Certificates</a>', 'fas fa-clipboard-check') ?>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table align-middle text-xs">
-                    <thead><tr><th>Student</th><th>Course &amp; Enrollment No.</th><th>Joined</th><th>Completion Entry</th></tr></thead>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead><tr><th>Student</th><th>Course &amp; Enrollment No.</th><th class="col-priority-3">Joined</th><th>Completion Entry</th></tr></thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                         <tr>
                             <td>
-                                <div class="font-bold"><?= e($r['student_name']) ?></div>
-                                <div class="font-mono text-sky-700"><?= e($r['student_code']) ?></div>
+                                <div class="tbl-primary-text"><?= e($r['student_name']) ?></div>
+                                <div class="font-mono text-xs text-sky-700"><?= e($r['student_code']) ?></div>
                             </td>
                             <td>
-                                <div class="font-semibold"><?= e($r['course_title']) ?></div>
-                                <div class="font-mono text-slate-500"><?= e($r['enrollment_no'] ?? '') ?></div>
+                                <div class="font-semibold text-xs"><?= e($r['course_title']) ?></div>
+                                <div class="font-mono text-xs text-slate-500"><?= e($r['enrollment_no'] ?? '') ?></div>
                             </td>
-                            <td><?= e($r['enrollment_date']) ?></td>
+                            <td class="col-priority-3 text-xs"><?= e($r['enrollment_date']) ?></td>
                             <td>
                                 <form method="POST" class="flex flex-wrap items-center gap-2">
                                     <?= instituteCsrfField() ?>
@@ -84,7 +101,34 @@ $flashErr   = flashGet('inst_comp_err');
                     </tbody>
                 </table>
             </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($rows as $r): ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e($r['student_name']) ?></div>
+                                <div class="mv-card-sub"><?= e($r['student_code']) ?> &bull; <?= e($r['course_title']) ?></div>
+                            </div>
+                        </div>
+                        <form method="POST" class="space-y-2 mt-2">
+                            <?= instituteCsrfField() ?>
+                            <input type="hidden" name="student_course_id" value="<?= (int)$r['student_course_id'] ?>" />
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="date" name="completion_date" value="<?= e(date('Y-m-d')) ?>" required class="form-control form-control-sm" />
+                                <input type="text" name="grade" maxlength="20" placeholder="Grade (A+)" class="form-control form-control-sm" />
+                            </div>
+                            <input type="text" name="remarks" maxlength="200" placeholder="Remarks (optional)" class="form-control form-control-sm" />
+                            <button type="submit" <?= instituteIsReadOnly() ? 'disabled' : '' ?> class="mv-card-btn mv-card-btn--success w-full justify-center">Mark Completed</button>
+                        </form>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
+    </section>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

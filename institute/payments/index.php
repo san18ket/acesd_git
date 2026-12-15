@@ -6,12 +6,38 @@ require_once __DIR__ . '/../includes/auth.php';
 $view   = trim((string)($_GET['view'] ?? 'overview'));
 $status = trim((string)($_GET['status'] ?? ($view === 'receipts' ? 'verified' : 'all')));
 $page   = max(1, (int)($_GET['page'] ?? 1));
-$limit  = 20;
+$limitRaw = (int)($_GET['limit'] ?? 20);
+$limit  = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 20;
 
 $stats       = getInstitutePaymentStats(INSTITUTE_CENTRE_ID);
 $outstanding = getInstituteOutstandingRequests(INSTITUTE_CENTRE_ID);
 $payments    = listInstitutePayments(['centre_id' => INSTITUTE_CENTRE_ID, 'status' => $status], $page, $limit);
 $rows        = $payments['rows'];
+$total       = (int)$payments['total'];
+$totalPages  = max(1, (int)ceil($total / $limit));
+
+$ipKpiCards = [
+    ['kpi_key' => 'all', 'label' => 'Total Submissions', 'value' => (int)$stats['total_count'], 'sub' => 'Payment records', 'icon' => 'fa-solid fa-money-check-dollar', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($view !== 'outstanding' && $status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['kpi_key' => 'pending', 'label' => 'Pending Verification', 'value' => (int)$stats['pending_count'], 'sub' => '₹' . number_format((float)$stats['pending_amount'], 0) . ' under review', 'icon' => 'fa-solid fa-hourglass-half', 'icon_class' => 'icon-amber', 'tone' => 'amber', 'selected' => ($view !== 'outstanding' && $status === 'pending'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'pending'],
+    ['kpi_key' => 'verified', 'label' => 'Verified Payments', 'value' => '₹' . number_format((float)$stats['verified_amount'], 2), 'sub' => 'Confirmed settlements', 'icon' => 'fa-solid fa-circle-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($view !== 'outstanding' && $status === 'verified'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'verified'],
+    ['kpi_key' => 'outstanding', 'label' => 'Outstanding Fees', 'value' => '₹' . number_format((float)$stats['outstanding_amount'], 2), 'sub' => count($outstanding) . ' pending requests →', 'icon' => 'fa-solid fa-file-invoice-dollar', 'icon_class' => 'icon-rose', 'tone' => 'rose', 'selected' => ($view === 'outstanding'), 'clickable' => true, 'href' => instituteUrl('payments/index.php?view=outstanding')],
+];
+
+$ipPills = [
+    ['label' => 'All', 'count' => (int)$stats['total_count'], 'active' => ($view !== 'outstanding' && $status === 'all'), 'href' => instituteUrl('payments/index.php')],
+    ['label' => 'Pending', 'count' => (int)$stats['pending_count'], 'active' => ($view !== 'outstanding' && $status === 'pending'), 'filter_key' => 'status', 'filter_val' => 'pending'],
+    ['label' => 'Verified', 'count' => (int)($stats['verified_count'] ?? 0), 'active' => ($view !== 'outstanding' && $status === 'verified'), 'filter_key' => 'status', 'filter_val' => 'verified'],
+    ['label' => 'Outstanding', 'count' => count($outstanding), 'active' => ($view === 'outstanding'), 'href' => instituteUrl('payments/index.php?view=outstanding')],
+];
+
+$ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? '<input type="hidden" name="ctx" value="' . e(INSTITUTE_ACTIVE_CONTEXT) . '" data-preserve="1" />'
+    : '';
+$ctxParam = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
+    ? ['ctx' => INSTITUTE_ACTIVE_CONTEXT]
+    : [];
+$activeFilterCount = ($view !== 'outstanding' && $status !== 'all') ? 1 : 0;
+$ipQueryParams = array_merge($ctxParam, ['view' => $view, 'status' => $status, 'limit' => $limit]);
 
 $flashOk  = flashGet('inst_pay_ok');
 $flashErr = flashGet('inst_pay_err');
@@ -25,97 +51,199 @@ $flashErr = flashGet('inst_pay_err');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Certification Fees &amp; Finance</div>
-            <h1 class="page-title">Institute Certification Payments</h1>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(appUrl('institute/payments/index.php')) ?>"
+         data-reset-url="<?= e(instituteUrl('payments/index.php')) ?>"
+         data-default-status="all"
+         data-default-limit="20">
+
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?= renderListingMobileHeader([
+        'title'               => $view === 'outstanding' ? 'Outstanding Fees' : ($view === 'receipts' ? 'Payment Receipts' : 'Payments'),
+        'back_url'            => instituteUrl('dashboard.php'),
+        'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="mv-add-btn"><i class="fa-solid fa-plus"></i><span>Submit</span></a>' : '',
+        'form_action'         => appUrl('institute/payments/index.php'),
+        'hidden_inputs'       => $ctxHidden,
+        'show_search'         => false,
+        'pills'               => $ipPills,
+    ]) ?>
+
+    <?php
+    $hdrActions = $view === 'outstanding'
+        ? '<a href="' . e(instituteUrl('payments/index.php')) . '" class="btn btn-outline"><i class="fas fa-history"></i><span>Payment History</span></a>'
+        : '<a href="' . e(instituteUrl('payments/index.php?view=outstanding')) . '" class="btn btn-outline"><i class="fas fa-file-invoice-dollar"></i><span>Outstanding Dues</span></a>';
+    if (!instituteIsReadOnly()) {
+        $hdrActions .= '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="btn btn-primary"><i class="fas fa-plus"></i><span>Submit Payment</span></a>';
+    }
+    echo renderListingPageHeader([
+        'title'       => 'Institute Certification Payments',
+        'description' => 'Review submitted fee payments, download verified receipts, and monitor outstanding certification request fees.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Finance'],
+            ['label' => $view === 'outstanding' ? 'Outstanding Dues' : 'Payments'],
+        ],
+        'actions'     => $hdrActions,
+    ]);
+    ?>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
+
+    <?= renderListingKpiGrid($ipKpiCards, 'listingKpiGrid') ?>
+
+    <?php if ($view !== 'outstanding'): ?>
+    <form method="GET" action="<?= e(appUrl('institute/payments/index.php')) ?>" id="listingFilterForm" class="filter-bar-compact">
+        <?= $ctxHidden ?>
+        <input type="hidden" name="view" value="<?= e($view) ?>" data-preserve="1" />
+        <select name="status" class="fbc-select" title="Payment Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
+            <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending Verification</option>
+            <option value="verified" <?= $status === 'verified' ? 'selected' : '' ?>>Verified</option>
+            <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="20" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
         </div>
-        <?php if (!instituteIsReadOnly()): ?>
-        <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
-            <i class="fas fa-plus mr-1"></i> Submit Payment
-        </a>
-        <?php endif; ?>
-    </div>
+    </form>
+    <?php endif; ?>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
-
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 text-xs">
-        <div class="glass-card p-3"><div class="text-slate-500">Total Submissions</div><div class="text-xl font-bold"><?= (int)$stats['total_count'] ?></div></div>
-        <div class="glass-card p-3"><div class="text-amber-600">Pending Verification</div><div class="text-xl font-bold"><?= (int)$stats['pending_count'] ?> (&#8377;<?= number_format((float)$stats['pending_amount'], 0) ?>)</div></div>
-        <div class="glass-card p-3"><div class="text-emerald-600">Verified Payments</div><div class="text-xl font-bold text-emerald-700">&#8377;<?= number_format((float)$stats['verified_amount'], 2) ?></div></div>
-        <div class="glass-card p-3"><div class="text-rose-600">Outstanding Fees</div><div class="text-xl font-bold text-rose-700">&#8377;<?= number_format((float)$stats['outstanding_amount'], 2) ?></div></div>
-    </div>
-
+    <section id="listingSection" class="table-card">
     <?php if ($view === 'outstanding'): ?>
-    <div class="glass-card">
-        <h5 class="font-bold text-sm mb-3">Outstanding Certificate Request Fees</h5>
+        <?= renderListingSectionHeader('Outstanding Certificate Request Fees', count($outstanding), 'totalRecordsPill') ?>
         <?php if (empty($outstanding)): ?>
-            <p class="text-slate-500 text-xs">All submitted certificate request fees are fully verified or waived.</p>
+            <?= renderListingEmptyState('No Outstanding Certification Fees', 'All submitted certificate request fees are fully verified or waived.', '<a href="' . e(instituteUrl('payments/index.php')) . '" class="btn btn-primary">Payment History</a>', 'fas fa-circle-check') ?>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table align-middle text-xs">
-                    <thead><tr><th>Request</th><th>Student</th><th>Course</th><th>Total Fee</th><th>Verified</th><th>Pending Submitted</th><th>Outstanding Due</th></tr></thead>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead><tr><th>Request</th><th>Student</th><th class="col-priority-2">Course</th><th class="col-priority-2 text-right">Total Fee</th><th class="col-priority-3 text-right">Verified</th><th class="col-priority-3 text-right">Pending Sub.</th><th class="text-right">Outstanding Due</th></tr></thead>
                     <tbody>
                         <?php foreach ($outstanding as $o): ?>
                         <tr>
-                            <td class="font-mono font-bold"><?= e($o['request_no']) ?></td>
-                            <td><?= e($o['student_name']) ?> (<?= e($o['student_code']) ?>)</td>
-                            <td><?= e($o['course_title']) ?></td>
-                            <td>&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></td>
-                            <td class="text-emerald-700">&#8377;<?= number_format((float)$o['verified_paid'], 2) ?></td>
-                            <td class="text-sky-700">&#8377;<?= number_format((float)$o['submitted_pending'], 2) ?></td>
-                            <td class="font-bold text-rose-700">&#8377;<?= number_format((float)$o['outstanding_amount'], 2) ?></td>
+                            <td><code class="tbl-code-pill font-bold"><?= e($o['request_no']) ?></code></td>
+                            <td>
+                                <div class="tbl-primary-text"><?= e($o['student_name']) ?></div>
+                                <div class="tbl-sub-text font-mono"><?= e($o['student_code']) ?></div>
+                            </td>
+                            <td class="col-priority-2 text-xs"><?= e($o['course_title']) ?></td>
+                            <td class="col-priority-2 text-right font-mono text-xs">&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></td>
+                            <td class="col-priority-3 text-right font-mono text-xs text-emerald-700">&#8377;<?= number_format((float)$o['verified_paid'], 2) ?></td>
+                            <td class="col-priority-3 text-right font-mono text-xs text-sky-700">&#8377;<?= number_format((float)$o['submitted_pending'], 2) ?></td>
+                            <td class="text-right font-mono font-bold text-rose-700">&#8377;<?= number_format((float)$o['outstanding_amount'], 2) ?></td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+
+            <div class="cards-grid">
+                <?php foreach ($outstanding as $o): ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e($o['student_name']) ?></div>
+                                <div class="mv-card-sub"><?= e($o['request_no']) ?> &bull; <?= e($o['course_title']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill is-inactive">&#8377;<?= number_format((float)$o['outstanding_amount'], 2) ?> Due</span>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
-    </div>
     <?php else: ?>
-    <div class="glass-card">
-        <h5 class="font-bold text-sm mb-3"><?= $view === 'receipts' ? 'Verified Payment Receipts' : 'Payment History' ?></h5>
+        <?= renderListingSectionHeader($view === 'receipts' ? 'Verified Payment Receipts' : 'Payment History', $total, 'totalRecordsPill') ?>
         <?php if (empty($rows)): ?>
-            <div class="py-10 text-center text-slate-500">No payments submitted yet.</div>
+            <?= renderListingEmptyState('No Payments Submitted Yet', 'Submit certification fee payments after raising certificate requests.', !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="btn btn-primary">+ Submit Payment</a>' : '', 'fas fa-receipt') ?>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table align-middle text-xs">
-                    <thead><tr><th>Payment No.</th><th>Amount</th><th>Method &amp; Ref</th><th>Date</th><th>Status</th><th class="text-end">Receipt / Proof</th></tr></thead>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead><tr><th>Payment No.</th><th>Amount</th><th class="col-priority-2">Method &amp; Ref</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Receipt / Proof</th></tr></thead>
                     <tbody>
                         <?php foreach ($rows as $r):
                             $pid = (int)$r['id'];
                             $st  = (string)$r['status'];
+                            $pillCls = $st === 'verified' ? 'is-active' : ($st === 'pending_verification' ? 'is-warning' : 'is-inactive');
                         ?>
                         <tr>
-                            <td class="font-mono font-bold"><?= e($r['payment_no']) ?></td>
-                            <td class="font-bold">&#8377;<?= number_format((float)$r['amount'], 2) ?></td>
-                            <td><?= e($r['payment_method']) ?> • <span class="font-mono"><?= e($r['transaction_reference'] ?: '—') ?></span></td>
-                            <td><?= e($r['payment_date']) ?></td>
+                            <td><code class="tbl-code-pill font-bold"><?= e($r['payment_no']) ?></code></td>
+                            <td class="font-bold font-mono text-sm">&#8377;<?= number_format((float)$r['amount'], 2) ?></td>
+                            <td class="col-priority-2 text-xs"><?= e($r['payment_method']) ?> &bull; <span class="font-mono"><?= e($r['transaction_reference'] ?: '—') ?></span></td>
+                            <td class="col-priority-3 text-xs"><?= e($r['payment_date']) ?></td>
                             <td>
-                                <span class="badge <?= $st === 'verified' ? 'bg-emerald-100 text-emerald-800' : ($st === 'pending_verification' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') ?>">
+                                <span class="cust-toggle-pill <?= $pillCls ?>">
                                     <?= e(ucwords(str_replace('_', ' ', $st))) ?>
                                 </span>
                                 <?php if (!empty($r['rejection_reason'])): ?>
-                                    <div class="text-rose-700 mt-1"><?= e($r['rejection_reason']) ?></div>
+                                    <div class="text-xs text-rose-700 mt-1"><?= e($r['rejection_reason']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-end">
-                                <?php if ($st === 'verified' && !empty($r['receipt_no'])): ?>
-                                    <a href="<?= e(instituteUrl('payments/receipt.php?id=' . $pid)) ?>" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-receipt mr-1"></i> <?= e($r['receipt_no']) ?></a>
-                                <?php endif; ?>
-                                <?php if (!empty($r['proof_path'])): ?>
-                                    <a href="<?= e(instituteUrl('payments/proof.php?id=' . $pid)) ?>" target="_blank" class="btn btn-sm btn-outline-secondary">Proof</a>
-                                <?php endif; ?>
+                            <td class="table-col-actions text-right">
+                                <div class="inline-flex gap-1 justify-end">
+                                    <?php if ($st === 'verified' && !empty($r['receipt_no'])): ?>
+                                        <a href="<?= e(instituteUrl('payments/receipt.php?id=' . $pid)) ?>" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-receipt mr-1"></i> <?= e($r['receipt_no']) ?></a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($r['proof_path'])): ?>
+                                        <a href="<?= e(instituteUrl('payments/proof.php?id=' . $pid)) ?>" target="_blank" class="btn btn-sm btn-outline-secondary">Proof</a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+
+            <div class="cards-grid">
+                <?php foreach ($rows as $r):
+                    $pid = (int)$r['id'];
+                    $st  = (string)$r['status'];
+                    $pillCls = $st === 'verified' ? 'is-active' : ($st === 'pending_verification' ? 'is-warning' : 'is-inactive');
+                ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title font-mono">&#8377;<?= number_format((float)$r['amount'], 2) ?></div>
+                                <div class="mv-card-sub"><?= e($r['payment_no']) ?> &bull; <?= e($r['payment_date']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
+                        </div>
+                        <div class="mv-card-actions">
+                            <?php if ($st === 'verified' && !empty($r['receipt_no'])): ?>
+                                <a href="<?= e(instituteUrl('payments/receipt.php?id=' . $pid)) ?>" target="_blank" class="mv-card-btn mv-card-btn--success"><i class="fas fa-receipt"></i> <?= e($r['receipt_no']) ?></a>
+                            <?php endif; ?>
+                            <?php if (!empty($r['proof_path'])): ?>
+                                <a href="<?= e(instituteUrl('payments/proof.php?id=' . $pid)) ?>" target="_blank" class="mv-card-btn">Proof</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
-    </div>
     <?php endif; ?>
+    </section>
+
+    <?php if ($view !== 'outstanding'): ?>
+        <?= renderListingPagination(appUrl('institute/payments/index.php'), $ipQueryParams, $page, $totalPages, $total, $limit, 'listingPaginationWrapper', 'payment(s)') ?>
+    <?php endif; ?>
+    </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>

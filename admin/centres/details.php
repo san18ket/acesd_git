@@ -101,34 +101,38 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">
-                <a href="index.php?type=authorised_centre" class="text-sky-700 no-underline">Authorised Centres</a> / <?= e($centre['centre_code'] ?? '') ?>
-            </div>
-            <h1 class="page-title flex items-center gap-2 flex-wrap">
-                <?= e($centre['centre_name']) ?>
-                <span class="badge <?= $aSt === 'active' ? 'bg-emerald-100 text-emerald-800' : ($aSt === 'suspended' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') ?>">
-                    <?= e(ucfirst($aSt)) ?>
-                </span>
-            </h1>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?php if (userCanAccess('institute_portal_view')): ?>
-            <form method="POST" action="open_portal.php" target="_blank" class="inline">
-                <?= csrfField() ?>
-                <input type="hidden" name="centre_id" value="<?= $centreId ?>" />
-                <button type="submit" class="btn btn-primary" style="background:#002d54;border-color:#002d54;">
-                    <i class="fas fa-external-link-alt mr-1"></i> Open Institute Portal
-                </button>
-            </form>
-            <?php endif; ?>
-            <a href="edit.php?id=<?= $centreId ?>" class="btn btn-outline-secondary"><i class="fas fa-pen mr-1"></i> Edit Profile</a>
-        </div>
-    </div>
+    <div class="bookings-page-view">
+    <?= renderListingMobileHeader([
+        'title'       => e($centre['centre_name']),
+        'back_url'    => adminUrl('centres/index.php?type=authorised_centre'),
+        'action_html' => '<a href="edit.php?id=' . $centreId . '" class="mv-add-btn"><i class="fa-solid fa-pen"></i><span>Edit</span></a>',
+        'show_search' => false,
+    ]) ?>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+    <?php
+    $hdrActions = '';
+    if (userCanAccess('institute_portal_view')) {
+        $hdrActions .= '<form method="POST" action="open_portal.php" target="_blank" class="inline">'
+            . csrfField()
+            . '<input type="hidden" name="centre_id" value="' . $centreId . '" />'
+            . '<button type="submit" class="btn btn-primary"><i class="fa-solid fa-arrow-up-right-from-square"></i><span>Open Institute Portal</span></button></form>';
+    }
+    $hdrActions .= '<a href="edit.php?id=' . $centreId . '" class="btn btn-outline"><i class="fa-solid fa-pen"></i><span>Edit Profile</span></a>';
+
+    echo renderListingPageHeader([
+        'title'       => e($centre['centre_name']),
+        'description' => 'Centre Code: ' . e($centre['centre_code'] ?? '') . ' • Status: ' . e(ucfirst($aSt)),
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Authorised Centres', 'url' => adminUrl('centres/index.php?type=authorised_centre')],
+            ['label' => e($centre['centre_code'] ?? 'Details')],
+        ],
+        'actions'     => $hdrActions,
+    ]);
+    ?>
+
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
 
     <!-- Tab Bar -->
     <div class="flex flex-wrap gap-2 mb-4">
@@ -139,15 +143,15 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
         <?php endforeach; ?>
     </div>
 
-    <?php if ($tab === 'overview'): ?>
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-4">
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Unique Students</div><div class="text-xl font-bold"><?= (int)$metrics['unique_students'] ?></div></div>
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Enrollments</div><div class="text-xl font-bold text-sky-700"><?= (int)$metrics['total_enrollments'] ?></div></div>
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Self / Institute</div><div class="text-lg font-bold"><?= (int)$metrics['self_registered'] ?> / <?= (int)$metrics['institute_registered'] ?></div></div>
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Certified</div><div class="text-xl font-bold text-emerald-700"><?= (int)$metrics['certified_students'] ?></div></div>
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Verified Payments</div><div class="text-lg font-bold text-emerald-700">&#8377;<?= number_format((float)$metrics['verified_payments'], 2) ?></div></div>
-            <div class="glass-card p-3"><div class="text-xs text-slate-500">Outstanding Fees</div><div class="text-lg font-bold text-amber-700">&#8377;<?= number_format((float)$metrics['outstanding_fees'], 2) ?></div></div>
-        </div>
+    <?php if ($tab === 'overview'):
+        $detKpiCards = [
+            ['kpi_key' => 'stu', 'label' => 'Unique Students', 'value' => (int)$metrics['unique_students'], 'sub' => (int)$metrics['self_registered'] . ' self / ' . (int)$metrics['institute_registered'] . ' inst', 'icon' => 'fa-solid fa-user-graduate', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
+            ['kpi_key' => 'enr', 'label' => 'Enrollments', 'value' => (int)$metrics['total_enrollments'], 'sub' => 'Total course seats', 'icon' => 'fa-solid fa-book-open', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+            ['kpi_key' => 'cert', 'label' => 'Certified', 'value' => (int)$metrics['certified_students'], 'sub' => 'Credentials issued', 'icon' => 'fa-solid fa-certificate', 'icon_class' => 'icon-emerald', 'tone' => 'emerald'],
+            ['kpi_key' => 'pay', 'label' => 'Verified Payments', 'value' => '₹' . number_format((float)$metrics['verified_payments'], 2), 'sub' => 'Outst: ₹' . number_format((float)$metrics['outstanding_fees'], 2), 'icon' => 'fa-solid fa-indian-rupee-sign', 'icon_class' => 'icon-teal', 'tone' => 'teal'],
+        ];
+    ?>
+        <?= renderListingKpiGrid($detKpiCards, 'listingKpiGrid') ?>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="glass-card">
@@ -198,31 +202,46 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
         </div>
 
     <?php elseif ($tab === 'students'): ?>
-        <div class="glass-card">
-            <h5 class="font-bold mb-3">Institute Course Enrollments</h5>
+        <section class="table-card">
+            <?= renderListingSectionHeader('Institute Course Enrollments', count($students['rows'])) ?>
             <?php if (empty($students['rows'])): ?>
-                <p class="text-slate-500 text-sm">No enrollments recorded under this institute yet.</p>
+                <?= renderListingEmptyState('No Enrollments Recorded', 'No enrollments recorded under this institute yet.', '', 'fas fa-user-graduate') ?>
             <?php else: ?>
-                <div class="table-responsive">
-                    <table class="table align-middle text-xs">
-                        <thead><tr><th>Student ID</th><th>Name</th><th>Course</th><th>Enrollment No.</th><th>Source</th><th>Status</th><th>Certificate</th></tr></thead>
+                <div class="modern-table-container">
+                    <table class="modern-table">
+                        <thead><tr><th>Student ID</th><th>Name</th><th class="col-priority-2">Course</th><th class="col-priority-3">Enrollment No.</th><th class="col-priority-3">Source</th><th>Status</th><th class="col-priority-2">Certificate</th></tr></thead>
                         <tbody>
                             <?php foreach ($students['rows'] as $s): ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($s['student_code']) ?></td>
-                                <td><a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>"><?= e($s['student_name']) ?></a></td>
-                                <td><?= e($s['course_title']) ?></td>
-                                <td class="font-mono"><?= e($s['enrollment_no'] ?? '') ?></td>
-                                <td><span class="badge bg-slate-100 text-slate-800"><?= e(ucfirst((string)($s['registration_source'] ?? 'self'))) ?></span></td>
-                                <td><?= e(ucfirst((string)$s['sc_status'])) ?></td>
-                                <td><?= !empty($s['issued_certificate_id']) ? '<span class="badge bg-emerald-100 text-emerald-800">' . e($s['issued_certificate_id']) . '</span>' : '—' ?></td>
+                                <td><code class="tbl-code-pill"><?= e($s['student_code']) ?></code></td>
+                                <td><a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="tbl-primary-text no-underline text-sky-800 hover:underline"><?= e($s['student_name']) ?></a></td>
+                                <td class="col-priority-2 text-xs font-medium"><?= e($s['course_title']) ?></td>
+                                <td class="col-priority-3 font-mono text-xs"><?= e($s['enrollment_no'] ?? '—') ?></td>
+                                <td class="col-priority-3"><span class="badge bg-slate-100 text-slate-800"><?= e(ucfirst((string)($s['registration_source'] ?? 'self'))) ?></span></td>
+                                <td><span class="cust-toggle-pill <?= ($s['sc_status'] ?? '') === 'certified' ? 'is-active' : 'is-info' ?>"><?= e(ucfirst((string)$s['sc_status'])) ?></span></td>
+                                <td class="col-priority-2"><?= !empty($s['issued_certificate_id']) ? '<span class="cust-toggle-pill is-active">' . e($s['issued_certificate_id']) . '</span>' : '—' ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <div class="cards-grid">
+                    <?php foreach ($students['rows'] as $s): ?>
+                    <div class="mv-booking-card-wrapper">
+                        <div class="mv-booking-card">
+                            <div class="mv-card-header">
+                                <div class="min-w-0">
+                                    <a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="mv-card-title truncate no-underline block"><?= e($s['student_name']) ?></a>
+                                    <div class="mv-card-sub"><?= e($s['student_code']) ?> &bull; <?= e($s['course_title']) ?></div>
+                                </div>
+                                <span class="cust-toggle-pill <?= ($s['sc_status'] ?? '') === 'certified' ? 'is-active' : 'is-info' ?>"><?= e(ucfirst((string)$s['sc_status'])) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
-        </div>
+        </section>
 
     <?php elseif ($tab === 'courses'): ?>
         <div class="glass-card">
@@ -249,56 +268,86 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
         </div>
 
     <?php elseif ($tab === 'certificates'): ?>
-        <div class="glass-card">
-            <h5 class="font-bold mb-3">Certificate Requests</h5>
+        <section class="table-card">
+            <?= renderListingSectionHeader('Certificate Requests', count($certReqs['rows'])) ?>
             <?php if (empty($certReqs['rows'])): ?>
-                <p class="text-slate-500 text-sm">No certificate requests submitted by this institute.</p>
+                <?= renderListingEmptyState('No Certificate Requests', 'No certificate requests submitted by this institute.', '', 'fas fa-certificate') ?>
             <?php else: ?>
-                <div class="table-responsive">
-                    <table class="table align-middle text-xs">
-                        <thead><tr><th>Request No.</th><th>Student</th><th>Course</th><th>Fee / Paid</th><th>Status</th><th>Certificate ID</th></tr></thead>
+                <div class="modern-table-container">
+                    <table class="modern-table">
+                        <thead><tr><th>Request No.</th><th>Student</th><th class="col-priority-2">Course</th><th>Fee / Paid</th><th>Status</th><th class="col-priority-3">Certificate ID</th></tr></thead>
                         <tbody>
                             <?php foreach ($certReqs['rows'] as $cr): ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($cr['request_no']) ?></td>
-                                <td><?= e($cr['student_name']) ?> (<?= e($cr['student_code']) ?>)</td>
-                                <td><?= e($cr['course_title']) ?></td>
-                                <td>&#8377;<?= number_format((float)$cr['certification_fee'], 2) ?> / <span class="text-emerald-700">&#8377;<?= number_format((float)$cr['verified_paid'], 2) ?></span></td>
-                                <td><?= e(ucwords(str_replace('_', ' ', (string)$cr['status']))) ?></td>
-                                <td><?= e($cr['official_certificate_id'] ?: '—') ?></td>
+                                <td><code class="tbl-code-pill font-bold"><?= e($cr['request_no']) ?></code></td>
+                                <td><div class="tbl-primary-text"><?= e($cr['student_name']) ?></div><div class="tbl-sub-text font-mono"><?= e($cr['student_code']) ?></div></td>
+                                <td class="col-priority-2 text-xs font-medium"><?= e($cr['course_title']) ?></td>
+                                <td class="font-mono text-xs">&#8377;<?= number_format((float)$cr['certification_fee'], 2) ?> / <span class="text-emerald-700 font-bold">&#8377;<?= number_format((float)$cr['verified_paid'], 2) ?></span></td>
+                                <td><span class="cust-toggle-pill is-info"><?= e(ucwords(str_replace('_', ' ', (string)$cr['status']))) ?></span></td>
+                                <td class="col-priority-3 font-mono text-xs"><?= e($cr['official_certificate_id'] ?: '—') ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <div class="cards-grid">
+                    <?php foreach ($certReqs['rows'] as $cr): ?>
+                    <div class="mv-booking-card-wrapper">
+                        <div class="mv-booking-card">
+                            <div class="mv-card-header">
+                                <div class="min-w-0">
+                                    <div class="mv-card-title truncate"><?= e($cr['student_name']) ?></div>
+                                    <div class="mv-card-sub"><?= e($cr['request_no']) ?> &bull; <?= e($cr['course_title']) ?></div>
+                                </div>
+                                <span class="cust-toggle-pill is-info"><?= e(ucwords(str_replace('_', ' ', (string)$cr['status']))) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
-        </div>
+        </section>
 
     <?php elseif ($tab === 'payments'): ?>
-        <div class="glass-card">
-            <h5 class="font-bold mb-3">Submitted Certification Payments</h5>
+        <section class="table-card">
+            <?= renderListingSectionHeader('Submitted Certification Payments', count($payments['rows'])) ?>
             <?php if (empty($payments['rows'])): ?>
-                <p class="text-slate-500 text-sm">No certification payments submitted yet.</p>
+                <?= renderListingEmptyState('No Certification Payments', 'No certification payments submitted yet.', '', 'fas fa-money-bill-wave') ?>
             <?php else: ?>
-                <div class="table-responsive">
-                    <table class="table align-middle text-xs">
-                        <thead><tr><th>Payment No.</th><th>Amount</th><th>Method / Ref</th><th>Date</th><th>Status</th><th>Receipt</th></tr></thead>
+                <div class="modern-table-container">
+                    <table class="modern-table">
+                        <thead><tr><th>Payment No.</th><th>Amount</th><th class="col-priority-2">Method / Ref</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Receipt</th></tr></thead>
                         <tbody>
                             <?php foreach ($payments['rows'] as $p): ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($p['payment_no']) ?></td>
-                                <td class="font-bold">&#8377;<?= number_format((float)$p['amount'], 2) ?></td>
-                                <td><?= e($p['payment_method']) ?> • <?= e($p['transaction_reference'] ?: '—') ?></td>
-                                <td><?= e($p['payment_date']) ?></td>
-                                <td><?= e(ucfirst((string)$p['status'])) ?></td>
-                                <td><?= !empty($p['receipt_no']) ? '<a href="../institute-payments/receipt.php?id=' . (int)$p['id'] . '" target="_blank">' . e($p['receipt_no']) . '</a>' : '—' ?></td>
+                                <td><code class="tbl-code-pill font-bold"><?= e($p['payment_no']) ?></code></td>
+                                <td class="font-bold font-mono text-slate-900">&#8377;<?= number_format((float)$p['amount'], 2) ?></td>
+                                <td class="col-priority-2 text-xs"><?= e($p['payment_method']) ?> • <?= e($p['transaction_reference'] ?: '—') ?></td>
+                                <td class="col-priority-3 text-xs"><?= e($p['payment_date']) ?></td>
+                                <td><span class="cust-toggle-pill <?= $p['status'] === 'verified' ? 'is-active' : ($p['status'] === 'rejected' ? 'is-inactive' : 'is-warning') ?>"><?= e(ucfirst((string)$p['status'])) ?></span></td>
+                                <td class="table-col-actions text-right text-xs"><?= !empty($p['receipt_no']) ? '<a href="../institute-payments/receipt.php?id=' . (int)$p['id'] . '" target="_blank" class="text-sky-700 font-semibold">' . e($p['receipt_no']) . '</a>' : '—' ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <div class="cards-grid">
+                    <?php foreach ($payments['rows'] as $p): ?>
+                    <div class="mv-booking-card-wrapper">
+                        <div class="mv-booking-card">
+                            <div class="mv-card-header">
+                                <div class="min-w-0">
+                                    <div class="mv-card-title">&#8377;<?= number_format((float)$p['amount'], 2) ?></div>
+                                    <div class="mv-card-sub"><?= e($p['payment_no']) ?> &bull; <?= e($p['payment_date']) ?></div>
+                                </div>
+                                <span class="cust-toggle-pill <?= $p['status'] === 'verified' ? 'is-active' : 'is-warning' ?>"><?= e(ucfirst((string)$p['status'])) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
-        </div>
+        </section>
 
     <?php elseif ($tab === 'account'): ?>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -347,30 +396,47 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
         </div>
 
     <?php elseif ($tab === 'activity'): ?>
-        <div class="glass-card">
-            <h5 class="font-bold mb-3">Audit &amp; Activity History</h5>
+        <section class="table-card">
+            <?= renderListingSectionHeader('Audit & Activity History', count($activityRows)) ?>
             <?php if (empty($activityRows)): ?>
-                <p class="text-slate-500 text-sm">No recent activity logs recorded.</p>
+                <?= renderListingEmptyState('No Activity Recorded', 'No recent activity logs recorded for this institute.', '', 'fas fa-history') ?>
             <?php else: ?>
-                <div class="table-responsive">
-                    <table class="table text-xs">
-                        <thead><tr><th>Timestamp</th><th>Action</th><th>Description</th><th>Admin ID</th></tr></thead>
+                <div class="modern-table-container">
+                    <table class="modern-table">
+                        <thead><tr><th>Timestamp</th><th>Action</th><th>Description</th><th class="col-priority-3">Admin ID</th></tr></thead>
                         <tbody>
                             <?php foreach ($activityRows as $ar): ?>
                             <tr>
-                                <td class="whitespace-nowrap"><?= e($ar['created_at']) ?></td>
-                                <td class="font-mono font-bold"><?= e($ar['action']) ?></td>
-                                <td><?= e($ar['summary']) ?></td>
-                                <td><?= $ar['admin_id'] ? '#' . (int)$ar['admin_id'] : '—' ?></td>
+                                <td class="whitespace-nowrap text-xs text-slate-600"><?= e($ar['created_at']) ?></td>
+                                <td><code class="tbl-code-pill font-bold"><?= e($ar['action']) ?></code></td>
+                                <td class="text-xs text-slate-800"><?= e($ar['summary']) ?></td>
+                                <td class="col-priority-3 text-xs"><?= $ar['admin_id'] ? '#' . (int)$ar['admin_id'] : '—' ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <div class="cards-grid">
+                    <?php foreach ($activityRows as $ar): ?>
+                    <div class="mv-booking-card-wrapper">
+                        <div class="mv-booking-card">
+                            <div class="mv-card-header">
+                                <div class="min-w-0">
+                                    <div class="mv-card-title font-mono text-xs"><?= e($ar['action']) ?></div>
+                                    <div class="mv-card-sub"><?= e($ar['created_at']) ?></div>
+                                </div>
+                            </div>
+                            <div class="text-xs text-slate-700 mt-1"><?= e($ar['summary']) ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
-        </div>
+        </section>
     <?php endif; ?>
+    </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
+    </div>
 </body>
 </html>

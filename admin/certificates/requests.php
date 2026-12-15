@@ -26,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $page          = max(1, (int)($_GET['page'] ?? 1));
-$limit         = 20;
+$limitRaw      = (int)($_GET['limit'] ?? $_GET['per_page'] ?? 20);
+$limit         = in_array($limitRaw, [5, 10, 15, 20, 25, 50, 100], true) ? $limitRaw : 20;
 $status        = trim((string)($_GET['status'] ?? 'all'));
 $filter        = trim((string)($_GET['filter'] ?? ''));
 $centreId      = (int)($_GET['centre_id'] ?? 0);
@@ -39,11 +40,13 @@ $dateTo        = trim((string)($_GET['date_to'] ?? ''));
 
 if ($filter === 'ready_for_approval' && $status === 'all') {
     $status = 'ready_for_approval';
+} elseif ($filter === 'payment_pending' && $status === 'all') {
+    $status = 'payment_pending';
 }
 
 $filters = [
     'status'          => $status,
-    'payment_pending' => $filter === 'payment_pending',
+    'payment_pending' => ($filter === 'payment_pending' || $status === 'payment_pending'),
     'ready_only'      => ($status === 'ready_for_approval' || $filter === 'ready_for_approval'),
     'centre_id'       => $centreId,
     'centre_code'     => $centreCode,
@@ -76,16 +79,59 @@ if ($filter === 'payment_pending' || $status === 'payment_pending') {
     $activeCard = $status;
 }
 
-$summaryCards = [
-    ['key' => 'total',               'match' => 'all',                 'label' => 'Total Requests',       'href' => 'requests.php',                              'accent' => 'text-slate-700',   'ring' => 'border-slate-400'],
-    ['key' => 'payment_pending',     'match' => 'payment_pending',     'label' => 'Payment Pending',      'href' => 'requests.php?filter=payment_pending',       'accent' => 'text-rose-600',    'ring' => 'border-rose-500'],
-    ['key' => 'ready_for_approval',  'match' => 'ready_for_approval',  'label' => 'Ready for Approval',   'href' => 'requests.php?status=ready_for_approval',    'accent' => 'text-emerald-700', 'ring' => 'border-emerald-500'],
-    ['key' => 'under_review',        'match' => 'under_review',        'label' => 'Under Review',         'href' => 'requests.php?status=under_review',          'accent' => 'text-sky-600',     'ring' => 'border-sky-500'],
-    ['key' => 'approved',            'match' => 'approved',            'label' => 'Approved Requests',    'href' => 'requests.php?status=approved',              'accent' => 'text-indigo-600',  'ring' => 'border-indigo-500'],
-    ['key' => 'issued',              'match' => 'issued',              'label' => 'Issued Certificates',  'href' => 'requests.php?status=issued',                'accent' => 'text-emerald-600', 'ring' => 'border-emerald-600'],
-    ['key' => 'correction_required', 'match' => 'correction_required', 'label' => 'Correction Required',  'href' => 'requests.php?status=correction_required',   'accent' => 'text-orange-600',  'ring' => 'border-orange-500'],
-    ['key' => 'rejected',            'match' => 'rejected',            'label' => 'Rejected Requests',    'href' => 'requests.php?status=rejected',              'accent' => 'text-rose-700',    'ring' => 'border-rose-600'],
+$kpiCards = [
+    [
+        'kpi_key' => 'total', 'label' => 'Total Requests', 'value' => number_format((int)($stats['total'] ?? 0)),
+        'sub' => 'All certificate submissions', 'icon' => 'fas fa-inbox', 'icon_class' => 'icon-navy', 'tone' => 'navy',
+        'selected' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php',
+    ],
+    [
+        'kpi_key' => 'payment_pending', 'label' => 'Payment Pending', 'value' => number_format((int)($stats['payment_pending'] ?? 0)),
+        'sub' => 'Awaiting verified payment', 'icon' => 'fas fa-hourglass-half', 'icon_class' => 'icon-rose', 'tone' => 'rose',
+        'selected' => $activeCard === 'payment_pending', 'filter_key' => 'status', 'filter_val' => 'payment_pending',
+        'secondary_key' => 'filter', 'secondary_val' => 'payment_pending', 'href' => 'requests.php?filter=payment_pending',
+    ],
+    [
+        'kpi_key' => 'ready_for_approval', 'label' => 'Ready for Approval', 'value' => number_format((int)($stats['ready_for_approval'] ?? 0)),
+        'sub' => 'Paid or fee waived', 'icon' => 'fas fa-check-circle', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'pulse' => true,
+        'selected' => $activeCard === 'ready_for_approval', 'filter_key' => 'status', 'filter_val' => 'ready_for_approval',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_for_approval',
+    ],
+    [
+        'kpi_key' => 'under_review', 'label' => 'Under Review', 'value' => number_format((int)($stats['under_review'] ?? 0)),
+        'sub' => 'In verification queue', 'icon' => 'fas fa-search', 'icon_class' => 'icon-sky', 'tone' => 'sky',
+        'selected' => $activeCard === 'under_review', 'filter_key' => 'status', 'filter_val' => 'under_review',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=under_review',
+    ],
+    [
+        'kpi_key' => 'approved', 'label' => 'Approved', 'value' => number_format((int)($stats['approved'] ?? 0)),
+        'sub' => 'Ready to issue cert', 'icon' => 'fas fa-check-double', 'icon_class' => 'icon-indigo', 'tone' => 'indigo',
+        'selected' => $activeCard === 'approved', 'filter_key' => 'status', 'filter_val' => 'approved',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=approved',
+    ],
+    [
+        'kpi_key' => 'issued', 'label' => 'Issued', 'value' => number_format((int)($stats['issued'] ?? 0)),
+        'sub' => 'Official certs generated', 'icon' => 'fas fa-award', 'icon_class' => 'icon-emerald', 'tone' => 'emerald',
+        'selected' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued',
+    ],
+    [
+        'kpi_key' => 'correction_required', 'label' => 'Correction Req.', 'value' => number_format((int)($stats['correction_required'] ?? 0)),
+        'sub' => 'Returned to institute', 'icon' => 'fas fa-edit', 'icon_class' => 'icon-amber', 'tone' => 'amber',
+        'selected' => $activeCard === 'correction_required', 'filter_key' => 'status', 'filter_val' => 'correction_required',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=correction_required',
+    ],
+    [
+        'kpi_key' => 'rejected', 'label' => 'Rejected', 'value' => number_format((int)($stats['rejected'] ?? 0)),
+        'sub' => 'Declined requests', 'icon' => 'fas fa-times-circle', 'icon_class' => 'icon-rose', 'tone' => 'rose',
+        'selected' => $activeCard === 'rejected', 'filter_key' => 'status', 'filter_val' => 'rejected',
+        'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=rejected',
+    ],
 ];
+
+$hasActiveFilters = ($search !== '' || $activeCard !== 'all' || ($status !== 'all' && $status !== '') || $centreId > 0 || $centreCode !== '' || $courseId > 0 || $paymentStatus !== 'all' || $dateFrom !== '' || $dateTo !== '');
+$activeFilterCnt  = ($centreId > 0 ? 1 : 0) + ($centreCode !== '' ? 1 : 0) + ($courseId > 0 ? 1 : 0) + ($paymentStatus !== 'all' ? 1 : 0) + ($dateFrom !== '' ? 1 : 0) + ($dateTo !== '' ? 1 : 0);
 
 $paginationBase = array_filter([
     'status'         => $status !== 'all' ? $status : null,
@@ -97,6 +143,7 @@ $paginationBase = array_filter([
     'search'         => $search !== '' ? $search : null,
     'date_from'      => $dateFrom !== '' ? $dateFrom : null,
     'date_to'        => $dateTo !== '' ? $dateTo : null,
+    'limit'          => $limit !== 20 ? $limit : null,
 ], static fn($v) => $v !== null);
 ?>
 <!doctype html>
@@ -154,162 +201,222 @@ $paginationBase = array_filter([
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">Certificate Management</div>
-            <h1 class="page-title">External Institute Certificate Requests</h1>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="fees.php" class="btn btn-sm btn-outline-primary"><i class="fas fa-rupee-sign mr-1"></i> Certification Fees</a>
-            <a href="../institute-payments/index.php?status=pending" class="btn btn-sm btn-outline-info"><i class="fas fa-receipt mr-1"></i> Verify Payments</a>
-            <a href="index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-certificate mr-1"></i> Issued Certificates</a>
-        </div>
-    </div>
+    <div class="bookings-page-view" data-listing-ajax="true" data-base-url="requests.php" data-reset-url="requests.php" data-default-status="all" data-default-limit="20">
+        <?= renderListingPageHeader([
+            'title'       => 'External Institute Certificate Requests',
+            'description' => 'Review eligibility, verify institute fee payments or waivers, approve requests, and issue official ACESD certificates.',
+            'badge'       => 'Actionable Queue',
+            'icon'        => 'fas fa-award',
+            'breadcrumbs' => [
+                ['label' => 'Dashboard', 'url' => adminUrl('index.php')],
+                ['label' => 'Certificates', 'url' => adminUrl('certificates/index.php')],
+                ['label' => 'Certificate Requests', 'url' => ''],
+            ],
+            'actions' => '<a href="fees.php" class="btn btn-outline"><i class="fas fa-rupee-sign"></i><span>Certification Fees</span></a>'
+                       . '<a href="../institute-payments/index.php?status=pending" class="btn btn-outline"><i class="fas fa-receipt"></i><span>Verify Payments</span></a>'
+                       . '<a href="index.php" class="btn btn-primary"><i class="fas fa-certificate"></i><span>Issued Certificates</span></a>',
+        ]) ?>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><i class="fas fa-check-circle mr-1"></i> <?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><i class="fas fa-exclamation-triangle mr-1"></i> <?= e($flashErr) ?></div><?php endif; ?>
-    <div id="creqAjaxAlert" class="hidden rounded-2xl mb-3" role="alert"></div>
+        <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><i class="fas fa-check-circle mr-1"></i> <?= e($flashOk) ?></div><?php endif; ?>
+        <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><i class="fas fa-exclamation-triangle mr-1"></i> <?= e($flashErr) ?></div><?php endif; ?>
+        <div id="creqAjaxAlert" class="hidden rounded-2xl mb-3" role="alert"></div>
 
-    <!-- 8 Clickable Summary KPI Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 mb-4 text-xs">
-        <?php foreach ($summaryCards as $sc):
-            $isAct = ($activeCard === $sc['match']);
-        ?>
-        <a href="<?= e($sc['href']) ?>"
-           class="glass-card creq-kpi-card p-3 block no-underline <?= $isAct ? ('creq-kpi-active ' . $sc['ring']) : '' ?>">
-            <div class="font-semibold <?= e($sc['accent']) ?> leading-tight"><?= e($sc['label']) ?></div>
-            <div class="text-xl font-extrabold text-slate-900 mt-1" data-kpi="<?= e($sc['key']) ?>"><?= (int)($stats[$sc['key']] ?? 0) ?></div>
-        </a>
-        <?php endforeach; ?>
-    </div>
+        <!-- 8 Interactive Top KPI Summary Cards -->
+        <?= renderListingKpiGrid($kpiCards, 'listingKpiGrid', 'kpi-cols-8') ?>
 
-    <!-- Comprehensive Search & Filters -->
-    <div class="glass-card mb-4">
-        <form method="GET" action="requests.php" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end text-xs">
-            <div class="lg:col-span-3">
-                <label class="font-semibold text-slate-600 mb-1 block">Search</label>
-                <input type="text" name="search" class="form-control form-control-sm" value="<?= e($search) ?>" placeholder="Req No., Student, ID, Course, Cert ID..." />
+        <!-- Compact Desktop Filter Bar -->
+        <form method="GET" action="requests.php" class="filter-bar-compact" id="listingFilterForm">
+            <input type="hidden" name="filter" value="<?= e($filter) ?>" data-clearable="1" />
+            <div class="fbc-search">
+                <i class="fa-solid fa-magnifying-glass fbc-search-icon" id="fbcSearchIcon"></i>
+                <input type="text" name="search" id="searchInput" value="<?= e($search) ?>" placeholder="Search req no., student, ID, course, cert ID..." autocomplete="off" />
+                <button type="button" class="fbc-search-clear" id="searchClearBtn" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search"><i class="fas fa-times"></i></button>
             </div>
-            <div class="lg:col-span-3">
-                <label class="font-semibold text-slate-600 mb-1 block">Institute</label>
-                <select name="centre_id" class="form-select form-select-sm">
-                    <option value="0">All Authorised Institutes</option>
-                    <?php foreach ($centresList as $cl): ?>
-                    <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>>
-                        <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
-                    </option>
-                    <?php endforeach; ?>
-                </select>
+
+            <select name="status" id="statusInput" title="Request Status / Eligibility">
+                <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Request Statuses</option>
+                <option value="ready_for_approval" <?= $status === 'ready_for_approval' ? 'selected' : '' ?>>Ready for Approval</option>
+                <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
+                <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
+                <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
+                <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
+                <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
+                <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
+                <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
+            </select>
+
+            <select name="payment_status" id="paymentStatusInput" title="Payment Status">
+                <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
+                <option value="unpaid" <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
+                <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Payment Submitted</option>
+                <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partially Paid</option>
+                <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Fully Paid &amp; Verified</option>
+                <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Fee Waived</option>
+                <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Payment Rejected</option>
+            </select>
+
+            <select name="centre_id" id="centreIdInput" title="Authorised Institute">
+                <option value="0">All Institutes</option>
+                <?php foreach ($centresList as $cl): ?>
+                <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>>
+                    <?= e($cl['centre_name']) ?> (<?= e($cl['centre_code'] ?? '') ?>)
+                </option>
+                <?php endforeach; ?>
+            </select>
+
+            <input type="text" name="centre_code" class="fbc-text-input font-mono" style="max-width:140px;" value="<?= e($centreCode) ?>" placeholder="Centre Code" title="Centre Code" />
+
+            <select name="course_id" id="courseIdInput" title="Course">
+                <option value="0">All Courses</option>
+                <?php foreach ($coursesList as $co): ?>
+                <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>><?= e($co['title']) ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <input type="date" name="date_from" class="fbc-date-input" value="<?= e($dateFrom) ?>" title="From Date" />
+            <input type="date" name="date_to" class="fbc-date-input" value="<?= e($dateTo) ?>" title="To Date" />
+
+            <select name="limit" id="perPageInput" title="Records per page">
+                <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+            </select>
+
+            <div class="fbc-actions">
+                <button type="button" class="fbc-btn" id="refreshBtn" title="Refresh"><i class="fas fa-rotate-right"></i></button>
             </div>
-            <div class="lg:col-span-2">
-                <label class="font-semibold text-slate-600 mb-1 block">Centre Code</label>
-                <input type="text" name="centre_code" class="form-control form-control-sm font-mono" value="<?= e($centreCode) ?>" placeholder="e.g. ACESD-ATC-0001" />
-            </div>
-            <div class="lg:col-span-2">
-                <label class="font-semibold text-slate-600 mb-1 block">Course</label>
-                <select name="course_id" class="form-select form-select-sm">
-                    <option value="0">All Courses</option>
-                    <?php foreach ($coursesList as $co): ?>
-                    <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>>
-                        <?= e($co['title']) ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="lg:col-span-2">
-                <label class="font-semibold text-slate-600 mb-1 block">Payment Status</label>
-                <select name="payment_status" class="form-select form-select-sm">
-                    <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
-                    <option value="unpaid" <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
-                    <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Payment Submitted</option>
-                    <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partially Paid</option>
-                    <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Fully Paid &amp; Verified</option>
-                    <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Fee Waived</option>
-                    <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Payment Rejected</option>
-                </select>
-            </div>
-            <div class="lg:col-span-3">
-                <label class="font-semibold text-slate-600 mb-1 block">Request Status / Eligibility</label>
-                <select name="status" class="form-select form-select-sm">
-                    <option value="all" <?= $status === 'all' && $filter === '' ? 'selected' : '' ?>>All Request Statuses</option>
-                    <option value="ready_for_approval" <?= $status === 'ready_for_approval' ? 'selected' : '' ?>>Ready for Approval</option>
-                    <option value="payment_pending" <?= $status === 'payment_pending' || $filter === 'payment_pending' ? 'selected' : '' ?>>Payment Pending</option>
-                    <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
-                    <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
-                    <option value="correction_required" <?= $status === 'correction_required' ? 'selected' : '' ?>>Correction Required</option>
-                    <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
-                    <option value="issued" <?= $status === 'issued' ? 'selected' : '' ?>>Issued</option>
-                    <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
-                </select>
-            </div>
-            <div class="lg:col-span-2">
-                <label class="font-semibold text-slate-600 mb-1 block">From Date</label>
-                <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($dateFrom) ?>" />
-            </div>
-            <div class="lg:col-span-2">
-                <label class="font-semibold text-slate-600 mb-1 block">To Date</label>
-                <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($dateTo) ?>" />
-            </div>
-            <div class="lg:col-span-5 flex gap-2 justify-end">
-                <button type="submit" class="btn btn-sm btn-primary px-4" style="background:#002d54;border-color:#002d54;">
-                    <i class="fas fa-filter mr-1"></i> Apply Filters
-                </button>
-                <a href="requests.php" class="btn btn-sm btn-outline-secondary px-3">Reset</a>
+
+            <div class="fbc-actions-end" id="fbcClearWrapper">
+                <?php if ($hasActiveFilters): ?>
+                    <button type="button" class="fbc-btn fbc-btn-clear" id="filterClearBtn" title="Clear Filters">
+                        <i class="fas fa-times"></i> <span>Clear</span>
+                    </button>
+                <?php endif; ?>
             </div>
         </form>
-    </div>
 
-    <!-- Requests Table & Mobile Cards -->
-    <div class="glass-card">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs text-slate-500">
-            <span>Showing <strong><?= count($rows) ?></strong> of <strong><?= (int)$total ?></strong> certificate request(s)</span>
-            <span>Sorted by actionable queue priority</span>
+        <!-- Mobile App Header, Search, Collapsible Filter Drawer & Status Pills -->
+        <?php
+        ob_start();
+        ?>
+        <div class="mv-filter-row">
+            <label for="mvCentreSelect">Institute</label>
+            <select name="centre_id" id="mvCentreSelect">
+                <option value="0">All Institutes</option>
+                <?php foreach ($centresList as $cl): ?>
+                <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>><?= e($cl['centre_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
         </div>
+        <div class="mv-filter-row">
+            <label for="mvCourseSelect">Course</label>
+            <select name="course_id" id="mvCourseSelect">
+                <option value="0">All Courses</option>
+                <?php foreach ($coursesList as $co): ?>
+                <option value="<?= (int)$co['id'] ?>" <?= $courseId === (int)$co['id'] ? 'selected' : '' ?>><?= e($co['title']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="mv-filter-row">
+            <label for="mvPayStatusSelect">Payment Status</label>
+            <select name="payment_status" id="mvPayStatusSelect">
+                <option value="all" <?= $paymentStatus === 'all' ? 'selected' : '' ?>>All Payment Statuses</option>
+                <option value="unpaid" <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
+                <option value="payment_submitted" <?= $paymentStatus === 'payment_submitted' ? 'selected' : '' ?>>Payment Submitted</option>
+                <option value="partially_paid" <?= $paymentStatus === 'partially_paid' ? 'selected' : '' ?>>Partially Paid</option>
+                <option value="verified_paid" <?= $paymentStatus === 'verified_paid' ? 'selected' : '' ?>>Fully Paid &amp; Verified</option>
+                <option value="fee_waived" <?= $paymentStatus === 'fee_waived' ? 'selected' : '' ?>>Fee Waived</option>
+                <option value="rejected_payment" <?= $paymentStatus === 'rejected_payment' ? 'selected' : '' ?>>Payment Rejected</option>
+            </select>
+        </div>
+        <div class="mv-filter-row">
+            <label for="mvPerPageSelect">Records Per Page</label>
+            <select name="limit" id="mvPerPageSelect">
+                <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+            </select>
+        </div>
+        <div class="flex gap-2 justify-end mt-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="mvFilterClearBtn">Reset</button>
+        </div>
+        <?php
+        $mvFilterHtml = (string)ob_get_clean();
 
-        <?php if (empty($rows)): ?>
-            <div class="py-12 text-center text-slate-500">
-                <i class="fas fa-inbox text-3xl text-slate-300 mb-2 block"></i>
-                <div class="font-semibold text-slate-700">No certificate requests match these filters.</div>
-                <div class="text-xs mt-1">Adjust or reset your filters to view requests.</div>
-            </div>
-        <?php else: ?>
-            <!-- Desktop Table -->
-            <div class="table-responsive hidden lg:block">
-                <table class="table no-card-convert align-middle text-xs mb-0">
+        $mvPills = [
+            ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => $activeCard === 'all', 'filter_key' => 'status', 'filter_val' => 'all', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php'],
+            ['label' => 'Ready', 'count' => (int)($stats['ready_for_approval'] ?? 0), 'active' => $activeCard === 'ready_for_approval', 'filter_key' => 'status', 'filter_val' => 'ready_for_approval', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=ready_for_approval'],
+            ['label' => 'Pay Pending', 'count' => (int)($stats['payment_pending'] ?? 0), 'active' => $activeCard === 'payment_pending', 'filter_key' => 'status', 'filter_val' => 'payment_pending', 'secondary_key' => 'filter', 'secondary_val' => 'payment_pending', 'href' => 'requests.php?filter=payment_pending'],
+            ['label' => 'Review', 'count' => (int)($stats['under_review'] ?? 0), 'active' => $activeCard === 'under_review', 'filter_key' => 'status', 'filter_val' => 'under_review', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=under_review'],
+            ['label' => 'Approved', 'count' => (int)($stats['approved'] ?? 0), 'active' => $activeCard === 'approved', 'filter_key' => 'status', 'filter_val' => 'approved', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=approved'],
+            ['label' => 'Issued', 'count' => (int)($stats['issued'] ?? 0), 'active' => $activeCard === 'issued', 'filter_key' => 'status', 'filter_val' => 'issued', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=issued'],
+            ['label' => 'Correction', 'count' => (int)($stats['correction_required'] ?? 0), 'active' => $activeCard === 'correction_required', 'filter_key' => 'status', 'filter_val' => 'correction_required', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=correction_required'],
+            ['label' => 'Rejected', 'count' => (int)($stats['rejected'] ?? 0), 'active' => $activeCard === 'rejected', 'filter_key' => 'status', 'filter_val' => 'rejected', 'secondary_key' => 'filter', 'secondary_val' => '', 'href' => 'requests.php?status=rejected'],
+        ];
+        echo renderListingMobileHeader([
+            'title'               => 'Certificate Requests',
+            'back_url'            => adminUrl('index.php'),
+            'action_html'         => '<a href="../institute-payments/index.php?status=pending" class="mv-add-btn"><i class="fas fa-receipt"></i><span>Verify Pay</span></a>',
+            'form_action'         => 'requests.php',
+            'search'              => $search,
+            'search_placeholder'  => 'Search req no., student, ID, course...',
+            'filter_panel_html'   => $mvFilterHtml,
+            'active_filter_count' => $activeFilterCnt,
+            'pills'               => $mvPills,
+        ]);
+        ?>
+
+        <!-- Requests Section: Modern Desktop Table + Mobile Touch Cards -->
+        <section class="recent-bookings-section" id="listingSection">
+            <?= renderListingSectionHeader('Certificate Request Queue', (int)$total) ?>
+
+            <div class="modern-table-container">
+                <table class="modern-table" id="creqTable">
                     <thead>
                         <tr>
-                            <th>Request Ref &amp; Date</th>
-                            <th>Student &amp; ID</th>
-                            <th>Institute &amp; Code</th>
-                            <th>Course &amp; Completion</th>
-                            <th>Fee Breakdown</th>
-                            <th>Request &amp; Payment Status</th>
-                            <th class="text-end">Actions</th>
+                            <th class="col-priority-1">Request Ref &amp; Date</th>
+                            <th class="col-priority-1">Student &amp; ID</th>
+                            <th class="col-priority-2" data-column-priority="secondary">Institute &amp; Code</th>
+                            <th class="col-priority-3 col-optional" data-column-priority="optional">Course &amp; Completion</th>
+                            <th class="col-priority-2" data-column-priority="secondary">Fee Breakdown</th>
+                            <th class="col-priority-1">Request &amp; Payment Status</th>
+                            <th class="col-priority-1 table-col-actions text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="creqTableBody">
-                        <?php foreach ($rows as $r): ?>
-                            <?= renderCertRequestDesktopRow($r) ?>
-                        <?php endforeach; ?>
+                        <?php if (empty($rows)): ?>
+                            <tr>
+                                <td colspan="7">
+                                    <?= renderListingEmptyState(
+                                        $hasActiveFilters ? 'No certificate requests match these filters' : 'No certificate requests submitted yet',
+                                        $hasActiveFilters ? 'Try clearing or adjusting your active search and filter selections.' : 'Institute certificate requests will appear here once submitted.',
+                                        $hasActiveFilters ? '<a href="requests.php" class="btn btn-sm btn-outline-primary">Clear Filters</a>' : '',
+                                        'fas fa-inbox'
+                                    ) ?>
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($rows as $r): ?>
+                                <?= renderCertRequestDesktopRow($r) ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>
 
-            <!-- Mobile / Tablet Responsive Cards -->
-            <div class="grid gap-3 lg:hidden" id="creqMobileCards">
-                <?php foreach ($rows as $r): ?>
-                    <?= renderCertRequestMobileCard($r) ?>
-                <?php endforeach; ?>
+            <div class="cards-grid" id="creqMobileCards">
+                <?php if (empty($rows)): ?>
+                    <?= renderListingEmptyState(
+                        $hasActiveFilters ? 'No certificate requests match these filters' : 'No certificate requests submitted yet',
+                        $hasActiveFilters ? 'Try clearing or adjusting your active search and filter selections.' : 'Institute certificate requests will appear here once submitted.',
+                        $hasActiveFilters ? '<a href="requests.php" class="btn btn-sm btn-outline-primary">Clear Filters</a>' : '',
+                        'fas fa-inbox'
+                    ) ?>
+                <?php else: ?>
+                    <?php foreach ($rows as $r): ?>
+                        <?= renderCertRequestMobileCard($r) ?>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
+        </section>
 
-            <?php if ($totalPages > 1): ?>
-            <nav class="mt-4 flex flex-wrap justify-center gap-1">
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                <a href="requests.php?<?= e(http_build_query($paginationBase + ['page' => $p])) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary' : 'btn-outline-secondary' ?>"><?= $p ?></a>
-                <?php endfor; ?>
-            </nav>
-            <?php endif; ?>
-        <?php endif; ?>
+        <?= renderListingPagination('requests.php', $paginationBase, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'request(s)') ?>
     </div>
 
     <!-- 1. Approve Certificate Request Confirmation Modal -->

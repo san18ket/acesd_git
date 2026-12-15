@@ -66,60 +66,98 @@ $flashErr = flashGet('inst_creq_err');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Certificate Management</div>
-            <h1 class="page-title">Request Official ACESD Certificates</h1>
-        </div>
-        <a href="<?= e(instituteUrl('certificates/requests.php')) ?>" class="btn btn-sm btn-outline-primary">View Submitted Requests</a>
-    </div>
+    <div class="bookings-page-view">
+    <?= renderListingMobileHeader([
+        'title'       => 'Request Certificates',
+        'back_url'    => instituteUrl('certificates/requests.php'),
+        'action_html' => '<a href="' . e(instituteUrl('certificates/requests.php')) . '" class="mv-add-btn"><i class="fa-solid fa-file-signature"></i><span>Requests</span></a>',
+        'show_search' => false,
+    ]) ?>
 
-    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl"><?= e($flashOk) ?></div><?php endif; ?>
-    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl"><?= e($flashErr) ?></div><?php endif; ?>
+    <?= renderListingPageHeader([
+        'title'       => 'Request Official ACESD Certificates',
+        'description' => 'Select completed institute enrollments below to submit batch certificate issuance requests.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Certificate Requests', 'url' => instituteUrl('certificates/requests.php')],
+            ['label' => 'New Request'],
+        ],
+        'actions'     => '<a href="' . e(instituteUrl('certificates/requests.php')) . '" class="btn btn-outline"><i class="fas fa-list"></i><span>View Submitted Requests</span></a>',
+    ]) ?>
 
-    <div class="glass-card">
+    <?php if ($flashOk): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashOk) ?></div><?php endif; ?>
+    <?php if ($flashErr): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashErr) ?></div><?php endif; ?>
+
+    <?= renderListingKpiGrid([
+        ['kpi_key' => 'eligible', 'label' => 'Eligible Enrollments', 'value' => count($eligible), 'sub' => 'Completed without open request', 'icon' => 'fa-solid fa-user-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald'],
+    ], 'listingKpiGrid', 'booking-kpi-grid--3') ?>
+
+    <section class="table-card">
+        <?= renderListingSectionHeader('Eligible Completed Students', count($eligible)) ?>
         <?php if (empty($eligible)): ?>
-            <div class="py-10 text-center text-slate-500">
-                No completed enrollments are awaiting certificate request submission.
-                <div class="mt-2"><a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="btn btn-sm btn-outline-primary">Mark Course Completion</a></div>
-            </div>
+            <?= renderListingEmptyState('No Eligible Students Awaiting Request', 'No completed enrollments are awaiting certificate request submission.', '<a href="' . e(instituteUrl('courses/completion.php')) . '" class="btn btn-primary">Mark Course Completion</a>', 'fas fa-certificate') ?>
         <?php else: ?>
-            <form method="POST">
+            <form method="POST" id="certRequestBatchForm">
                 <?= instituteCsrfField() ?>
-                <div class="table-responsive mb-3">
-                    <table class="table align-middle text-xs">
+                <div class="modern-table-container">
+                    <table class="modern-table">
                         <thead>
                             <tr>
-                                <th><input type="checkbox" id="chkAll" onchange="document.querySelectorAll('.req-chk').forEach(c => c.checked = this.checked)" /></th>
+                                <th style="width:36px;"><input type="checkbox" id="chkAll" onchange="toggleAllCertReq(this.checked)" aria-label="Select all" /></th>
                                 <th>Student &amp; ID</th>
                                 <th>Course &amp; Enroll No.</th>
-                                <th>Centre Code</th>
-                                <th>Completion Date &amp; Grade</th>
-                                <th class="text-end">Certification Fee</th>
+                                <th class="col-priority-3">Centre Code</th>
+                                <th class="col-priority-2">Completion Date &amp; Grade</th>
+                                <th class="text-right">Certification Fee</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($eligible as $el): ?>
+                            <?php foreach ($eligible as $el):
+                                $scVal = (int)$el['student_course_id'];
+                            ?>
                             <tr>
-                                <td><input type="checkbox" name="student_course_ids[]" value="<?= (int)$el['student_course_id'] ?>" class="req-chk form-check-input" /></td>
+                                <td><input type="checkbox" name="student_course_ids[]" value="<?= $scVal ?>" class="req-chk form-check-input" onchange="syncReqChk(this)" /></td>
                                 <td>
-                                    <div class="font-bold"><?= e($el['student_name']) ?></div>
-                                    <div class="font-mono text-sky-700"><?= e($el['student_code']) ?></div>
+                                    <div class="tbl-primary-text"><?= e($el['student_name']) ?></div>
+                                    <div class="font-mono text-xs text-sky-700"><?= e($el['student_code']) ?></div>
                                 </td>
                                 <td>
-                                    <div class="font-semibold"><?= e($el['course_title']) ?></div>
-                                    <div class="font-mono text-slate-500"><?= e($el['enrollment_no'] ?? '') ?></div>
+                                    <div class="font-semibold text-xs"><?= e($el['course_title']) ?></div>
+                                    <div class="font-mono text-xs text-slate-500"><?= e($el['enrollment_no'] ?? '') ?></div>
                                 </td>
-                                <td class="font-mono"><?= e($__instCentre['centre_code'] ?? '') ?></td>
-                                <td><?= e($el['completion_date']) ?> (<?= e($el['completion_grade'] ?: '—') ?>)</td>
-                                <td class="text-end font-mono font-bold">&#8377;<?= number_format((float)$el['certification_fee'], 2) ?></td>
+                                <td class="col-priority-3 font-mono text-xs"><?= e($__instCentre['centre_code'] ?? '') ?></td>
+                                <td class="col-priority-2 text-xs"><?= e($el['completion_date']) ?> (<?= e($el['completion_grade'] ?: '—') ?>)</td>
+                                <td class="text-right font-mono font-bold">&#8377;<?= number_format((float)$el['certification_fee'], 2) ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <!-- Mobile App-Like Selectable Cards (<= 768px) -->
+                <div class="cards-grid">
+                    <?php foreach ($eligible as $el):
+                        $scVal = (int)$el['student_course_id'];
+                    ?>
+                    <div class="mv-booking-card-wrapper">
+                        <label class="mv-booking-card block cursor-pointer">
+                            <div class="mv-card-header">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <input type="checkbox" value="<?= $scVal ?>" class="req-chk-mob form-check-input" onchange="syncReqChk(this)" />
+                                    <div class="min-w-0">
+                                        <div class="mv-card-title truncate"><?= e($el['student_name']) ?></div>
+                                        <div class="mv-card-sub"><?= e($el['student_code']) ?> &bull; <?= e($el['course_title']) ?></div>
+                                    </div>
+                                </div>
+                                <span class="font-mono font-bold text-xs text-[#002d54]">&#8377;<?= number_format((float)$el['certification_fee'], 0) ?></span>
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1">Completed: <?= e($el['completion_date']) ?> (<?= e($el['completion_grade'] ?: '—') ?>)</div>
+                        </label>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="p-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     <div class="md:col-span-8">
                         <label class="form-label text-xs font-bold">Additional Remarks (Optional)</label>
                         <input type="text" name="remarks" maxlength="500" class="form-control" placeholder="Notes for ACESD certification review team..." />
@@ -131,7 +169,19 @@ $flashErr = flashGet('inst_creq_err');
                     </div>
                 </div>
             </form>
+            <script>
+            function toggleAllCertReq(checked) {
+                document.querySelectorAll('.req-chk, .req-chk-mob').forEach(c => c.checked = checked);
+            }
+            function syncReqChk(el) {
+                const v = el.value;
+                document.querySelectorAll('.req-chk[value="' + v + '"], .req-chk-mob[value="' + v + '"]').forEach(c => {
+                    if (c !== el) c.checked = el.checked;
+                });
+            }
+            </script>
         <?php endif; ?>
+    </section>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -2,8 +2,9 @@
 $requiredPermission = 'content_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-$page   = max(1, (int)($_GET['page'] ?? 1));
-$limit  = 25;
+$page     = max(1, (int)($_GET['page'] ?? 1));
+$limitRaw = (int)($_GET['limit'] ?? 25);
+$limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $search = trim((string)($_GET['search'] ?? ''));
 $status = trim((string)($_GET['status'] ?? 'all'));
 
@@ -56,6 +57,29 @@ $rows       = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
 
+$nlStats = getPdo()->query("
+    SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN `status` = 'subscribed' THEN 1 ELSE 0 END) AS active_cnt,
+        SUM(CASE WHEN `status` = 'unsubscribed' THEN 1 ELSE 0 END) AS unsub_cnt
+    FROM `newsletter_subscribers`
+")->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'active_cnt' => 0, 'unsub_cnt' => 0];
+
+$nlKpiCards = [
+    ['kpi_key' => 'all', 'label' => 'Total Subscribers', 'value' => (int)($nlStats['total'] ?? 0), 'sub' => 'Mailing list records', 'icon' => 'fa-solid fa-envelope-open-text', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['kpi_key' => 'subscribed', 'label' => 'Active Subscribers', 'value' => (int)($nlStats['active_cnt'] ?? 0), 'sub' => 'Subscribed & opted in', 'icon' => 'fa-solid fa-circle-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($status === 'subscribed'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'subscribed'],
+    ['kpi_key' => 'unsubscribed', 'label' => 'Unsubscribed', 'value' => (int)($nlStats['unsub_cnt'] ?? 0), 'sub' => 'Opted out', 'icon' => 'fa-solid fa-user-slash', 'icon_class' => 'icon-rose', 'tone' => 'rose', 'selected' => ($status === 'unsubscribed'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'unsubscribed'],
+];
+
+$nlMvPills = [
+    ['label' => 'All', 'count' => (int)($nlStats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Subscribed', 'count' => (int)($nlStats['active_cnt'] ?? 0), 'active' => ($status === 'subscribed'), 'filter_key' => 'status', 'filter_val' => 'subscribed'],
+    ['label' => 'Unsubscribed', 'count' => (int)($nlStats['unsub_cnt'] ?? 0), 'active' => ($status === 'unsubscribed'), 'filter_key' => 'status', 'filter_val' => 'unsubscribed'],
+];
+
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'all' ? 1 : 0);
+$nlQueryParams = ['search' => $search, 'status' => $status, 'limit' => $limit];
+
 $flashSuccess = flashGet('nl_success');
 $flashError   = flashGet('nl_error');
 ?>
@@ -68,77 +92,126 @@ $flashError   = flashGet('nl_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Website Content</div>
-            <h1 class="page-title">Newsletter Subscribers (<?= number_format($total) ?>)</h1>
-        </div>
-        <a href="?search=<?= urlencode($search) ?>&status=<?= urlencode($status) ?>&export=csv" class="btn-primary-grad">
-            <i class="fas fa-file-csv mr-1"></i> Export Formula-Safe CSV
-        </a>
-    </div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('newsletter/index.php')) ?>"
+         data-reset-url="<?= e(adminUrl('newsletter/index.php')) ?>"
+         data-default-status="all"
+         data-default-limit="25">
+
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $exportUrl = '?search=' . urlencode($search) . '&status=' . urlencode($status) . '&export=csv';
+    echo renderListingMobileHeader([
+        'title'               => 'Newsletter Subscribers',
+        'back_url'            => adminUrl('index.php'),
+        'action_html'         => '<a href="' . e($exportUrl) . '" class="mv-add-btn"><i class="fa-solid fa-file-csv"></i><span>CSV</span></a>',
+        'form_action'         => 'index.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search subscriber email…',
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $nlMvPills,
+    ]);
+    ?>
+
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'Newsletter Subscribers',
+        'description' => 'Manage mailing list consent, subscription statuses, and formula-safe CSV exports.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Website Content'],
+            ['label' => 'Newsletter Subscribers'],
+        ],
+        'actions'     => '<a href="' . e($exportUrl) . '" class="btn btn-primary"><i class="fas fa-file-csv"></i><span>Export Formula-Safe CSV</span></a>',
+    ]) ?>
 
     <?php if ($flashSuccess): ?>
-        <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">
+        <div class="alert alert-success alert-dismissible rounded-2xl mb-3" role="alert">
             <i class="fas fa-check-circle mr-1"></i> <?= e($flashSuccess) ?>
             <button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button>
         </div>
     <?php endif; ?>
     <?php if ($flashError): ?>
-        <div class="alert alert-danger alert-dismissible rounded-2xl" role="alert">
+        <div class="alert alert-danger alert-dismissible rounded-2xl mb-3" role="alert">
             <i class="fas fa-exclamation-circle mr-1"></i> <?= e($flashError) ?>
             <button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
-    <div class="glass-card mb-4">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            <div class="md:col-span-6">
-                <input type="text" name="search" class="form-control" placeholder="Search by email address..." value="<?= e($search) ?>" />
-            </div>
-            <div class="md:col-span-3">
-                <select name="status" class="form-select">
-                    <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-                    <option value="subscribed" <?= $status === 'subscribed' ? 'selected' : '' ?>>Subscribed</option>
-                    <option value="unsubscribed" <?= $status === 'unsubscribed' ? 'selected' : '' ?>>Unsubscribed</option>
-                </select>
-            </div>
-            <div class="md:col-span-3 flex gap-2">
-                <button type="submit" class="btn-primary-grad flex-1">Filter</button>
-                <a href="index.php" class="btn-outline-grad">Reset</a>
-            </div>
-        </form>
-    </div>
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($nlKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3') ?>
 
-    <div class="glass-card">
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Email</th>
-                        <th>Status</th>
-                        <th>Consent</th>
-                        <th>Source</th>
-                        <th>Subscribed At</th>
-                        <th class="text-end">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($rows)): ?>
-                        <tr><td colspan="6" class="text-center py-6 text-slate-500">No newsletter subscribers recorded yet.</td></tr>
-                    <?php else: ?>
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search by email address…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="status" class="fbc-select" title="Subscription Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
+            <option value="subscribed" <?= $status === 'subscribed' ? 'selected' : '' ?>>Subscribed</option>
+            <option value="unsubscribed" <?= $status === 'unsubscribed' ? 'selected' : '' ?>>Unsubscribed</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Subscribers Directory', (int)$total, 'totalRecordsPill') ?>
+
+        <?php if (empty($rows)): ?>
+            <?= renderListingEmptyState(
+                'No Newsletter Subscribers Found',
+                'No subscriber records match your current search or filter criteria.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-envelope-open-text'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th class="col-priority-2">Consent</th>
+                            <th class="col-priority-3">Source</th>
+                            <th class="col-priority-3">Subscribed At</th>
+                            <th class="table-col-actions text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
                         <?php foreach ($rows as $row): ?>
                             <tr>
-                                <td class="font-semibold text-slate-800"><?= e((string)$row['email']) ?></td>
+                                <td class="tbl-primary-text"><?= e((string)$row['email']) ?></td>
                                 <td>
-                                    <span class="badge <?= $row['status'] === 'subscribed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700' ?>">
+                                    <span class="cust-toggle-pill <?= $row['status'] === 'subscribed' ? 'is-active' : 'is-muted' ?>">
                                         <?= ucfirst((string)$row['status']) ?>
                                     </span>
                                 </td>
-                                <td><?= (int)$row['consent_given'] === 1 ? 'Confirmed' : 'No' ?></td>
-                                <td class="text-xs text-slate-500"><?= e((string)$row['consent_source']) ?></td>
-                                <td class="text-xs text-slate-600"><?= e((string)($row['subscribed_at'] ?: $row['created_at'])) ?></td>
-                                <td class="text-end">
+                                <td class="col-priority-2 text-xs font-medium"><?= (int)$row['consent_given'] === 1 ? 'Confirmed' : 'No' ?></td>
+                                <td class="col-priority-3 text-xs text-slate-500"><?= e((string)$row['consent_source']) ?></td>
+                                <td class="col-priority-3 text-xs text-slate-600"><?= e((string)($row['subscribed_at'] ?: $row['created_at'])) ?></td>
+                                <td class="table-col-actions text-right">
                                     <form method="POST" class="inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="subscriber_id" value="<?= (int)$row['id'] ?>" />
@@ -150,21 +223,43 @@ $flashError   = flashGet('nl_error');
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    </tbody>
+                </table>
+            </div>
 
-        <?php if ($totalPages > 1): ?>
-            <div class="flex justify-between items-center px-6 py-3 border-t border-slate-200 flex-wrap gap-2">
-                <div class="text-xs text-slate-500">Page <?= $page ?> of <?= $totalPages ?> (<?= $total ?> subscribers)</div>
-                <div class="flex gap-1">
-                    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                        <a href="index.php?search=<?= urlencode($search) ?>&status=<?= urlencode($status) ?>&page=<?= $p ?>" class="pg-btn <?= $p === $page ? 'active' : '' ?>"><?= $p ?></a>
-                    <?php endfor; ?>
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($rows as $row): ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e((string)$row['email']) ?></div>
+                                <div class="mv-card-sub"><?= e((string)($row['consent_source'] ?: 'Website')) ?> &bull; <?= e((string)($row['subscribed_at'] ?: $row['created_at'])) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= $row['status'] === 'subscribed' ? 'is-active' : 'is-muted' ?>">
+                                <?= ucfirst((string)$row['status']) ?>
+                            </span>
+                        </div>
+                        <div class="mv-card-actions">
+                            <form method="POST" class="w-full">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="subscriber_id" value="<?= (int)$row['id'] ?>" />
+                                <input type="hidden" name="new_status" value="<?= $row['status'] === 'subscribed' ? 'unsubscribed' : 'subscribed' ?>" />
+                                <button type="submit" class="mv-card-btn w-full justify-center <?= $row['status'] === 'subscribed' ? 'mv-card-btn--danger' : 'mv-card-btn--primary' ?>">
+                                    <?= $row['status'] === 'subscribed' ? 'Unsubscribe' : 'Resubscribe' ?>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
+                <?php endforeach; ?>
             </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('index.php', $nlQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'subscriber(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

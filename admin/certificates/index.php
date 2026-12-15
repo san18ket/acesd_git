@@ -4,7 +4,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 
 $page       = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw   = (int)($_GET['limit'] ?? 25);
-$limit      = in_array($limitRaw, [10, 25, 50, 100], true) ? $limitRaw : 25;
+$limit      = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $search     = trim((string)($_GET['search'] ?? ''));
 $courseId   = (int)($_GET['course_id'] ?? 0);
 $certStatus = trim((string)($_GET['cert_status'] ?? 'all'));
@@ -16,6 +16,85 @@ $courses    = getAllCourses();
 $totalPages = $total > 0 ? (int)max(1, ceil($total / $limit)) : 1;
 $csrf       = ensureCsrfToken();
 
+// Real DB KPI statistics from certificates table
+$certKpiRow = getPdo()->query("
+    SELECT
+        COUNT(*) AS total_certs,
+        SUM(CASE WHEN LOWER(`status`) = 'valid' THEN 1 ELSE 0 END) AS valid_certs,
+        SUM(CASE WHEN LOWER(`status`) = 'revoked' THEN 1 ELSE 0 END) AS revoked_certs,
+        SUM(CASE WHEN COALESCE(`issue_date`, DATE(`created_at`)) >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN 1 ELSE 0 END) AS this_month_certs
+    FROM `certificates`
+")->fetch(PDO::FETCH_ASSOC) ?: ['total_certs' => 0, 'valid_certs' => 0, 'revoked_certs' => 0, 'this_month_certs' => 0];
+
+$certKpiCards = [
+    [
+        'kpi_key'    => 'all',
+        'label'      => 'Total Certificates',
+        'value'      => (int)($certKpiRow['total_certs'] ?? 0),
+        'sub'        => 'All issued credentials',
+        'icon'       => 'fa-solid fa-certificate',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => ($certStatus === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'cert_status',
+        'filter_val' => 'all',
+    ],
+    [
+        'kpi_key'    => 'valid',
+        'label'      => 'Valid Certificates',
+        'value'      => (int)($certKpiRow['valid_certs'] ?? 0),
+        'sub'        => 'Active & verifiable',
+        'icon'       => 'fa-solid fa-circle-check',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($certStatus === 'valid'),
+        'clickable'  => true,
+        'filter_key' => 'cert_status',
+        'filter_val' => 'valid',
+    ],
+    [
+        'kpi_key'    => 'revoked',
+        'label'      => 'Revoked Certificates',
+        'value'      => (int)($certKpiRow['revoked_certs'] ?? 0),
+        'sub'        => 'Cancelled / invalid',
+        'icon'       => 'fa-solid fa-ban',
+        'icon_class' => 'icon-rose',
+        'tone'       => 'rose',
+        'selected'   => ($certStatus === 'revoked'),
+        'clickable'  => true,
+        'filter_key' => 'cert_status',
+        'filter_val' => 'revoked',
+    ],
+    [
+        'kpi_key'    => 'month',
+        'label'      => 'Issued This Month',
+        'value'      => (int)($certKpiRow['this_month_certs'] ?? 0),
+        'sub'        => date('F Y'),
+        'icon'       => 'fa-solid fa-calendar-check',
+        'icon_class' => 'icon-sky',
+        'tone'       => 'sky',
+    ],
+];
+
+$certMvPills = [
+    ['label' => 'All', 'count' => (int)($certKpiRow['total_certs'] ?? 0), 'active' => ($certStatus === 'all'), 'filter_key' => 'cert_status', 'filter_val' => 'all'],
+    ['label' => 'Valid', 'count' => (int)($certKpiRow['valid_certs'] ?? 0), 'active' => ($certStatus === 'valid'), 'filter_key' => 'cert_status', 'filter_val' => 'valid'],
+    ['label' => 'Revoked', 'count' => (int)($certKpiRow['revoked_certs'] ?? 0), 'active' => ($certStatus === 'revoked'), 'filter_key' => 'cert_status', 'filter_val' => 'revoked'],
+];
+
+$activeFilterCount = 0;
+if ($search !== '') $activeFilterCount++;
+if ($certStatus !== 'all') $activeFilterCount++;
+if ($courseId > 0) $activeFilterCount++;
+
+$certQueryParams = [
+    'search'      => $search,
+    'cert_status' => $certStatus,
+    'course_id'   => $courseId,
+    'limit'       => $limit,
+];
+
 $flashSuccess = '';
 $flashError   = '';
 if (!empty($_GET['revoked']))  $flashSuccess = 'Certificate revoked successfully.';
@@ -26,28 +105,10 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <style>
-        .cert-table th { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:#002d54; background:#f0f5fa; font-weight:700; }
-        .cert-table tr:last-child td { border-bottom:0; }
-        .course-badge { display:inline-block; background:#f1f5f9; color:#374151; border-radius:999px; padding:3px 9px; font-size:.68rem; font-weight:600; margin:2px 2px 2px 0; }
-        .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
-        .pill-valid   { background:rgba(16,185,129,.12); color:#047857; }
-        .pill-partial { background:rgba(245,158,11,.15); color:#b45309; }
-        .pill-revoked { background:#fee2e2; color:#b91c1c; }
-        .stu-avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.8rem; flex-shrink:0; }
-        .action-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; font-size:.75rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; transition:all .2s; }
-        .ab-view   { background:rgba(2,132,199,.1); color:#005a9c; }
-        .ab-vcert  { background:rgba(6,182,212,.1); color:#0e7490; }
-        .ab-verify { background:rgba(0,45,84,.1); color:#002d54; }
-        .action-btn:hover { filter:brightness(.92); transform:translateY(-1px); }
-        .empty-state { text-align:center; padding:48px 16px; color:#94a3b8; }
-        .empty-state i { font-size:2.5rem; margin-bottom:12px; display:block; }
-        .pg-btn { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; padding:0 10px; border-radius:8px; font-size:.8rem; font-weight:600; text-decoration:none; border:1px solid #e5e7eb; color:#374151; background:#fff; transition:all .2s; }
-        .pg-btn:hover, .pg-btn.active { background:linear-gradient(135deg,#002d54,#0284c7); color:#fff; border-color:transparent; }
-        .pg-btn.disabled { opacity:.4; pointer-events:none; }
-        .filter-form select, .filter-form input[type=text] { border:1px solid #e5e7eb; border-radius:10px; padding:9px 12px; font-size:.85rem; background:#fff; }
-        .filter-form select:focus, .filter-form input:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
+        .course-badge { display:inline-block; background:#f1f5f9; color:#334155; border-radius:999px; padding:3px 9px; font-size:.68rem; font-weight:600; margin:2px 2px 2px 0; }
+        .stu-avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.8rem; flex-shrink:0; border:2px solid #e2e8f0; }
         /* ── Course portal ── */
-        .course-dropdown-btn { border:1px solid #e5e7eb; border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap; }
+        .course-dropdown-btn { border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap; }
         .course-dropdown-btn:hover { border-color:#0284c7; color:#002d54; }
         #coursePortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:min(300px, calc(100vw - 24px)); max-width:min(360px, calc(100vw - 24px)); box-shadow:0 12px 40px rgba(0,0,0,.15),0 2px 8px rgba(0,45,84,.08); display:none; overflow:hidden; }
         #coursePortal.open { display:block; animation:portalIn .15s cubic-bezier(.16,1,.3,1); }
@@ -62,8 +123,8 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
         .cp-status-ok  { font-size:.65rem; font-weight:700; background:rgba(16,185,129,.12); color:#047857; border-radius:999px; padding:2px 8px; white-space:nowrap; }
         .cp-status-rev { font-size:.65rem; font-weight:700; background:#fee2e2; color:#b91c1c; border-radius:999px; padding:2px 8px; white-space:nowrap; }
         .cp-date { font-size:.65rem; color:#94a3b8; white-space:nowrap; }
-        .act-menu-btn { width:30px; height:30px; border-radius:8px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:.9rem; color:#64748b; transition:all .2s; }
-        .act-menu-btn:hover { background:#f3f4f6; border-color:#0284c7; color:#002d54; }
+        .act-menu-btn { width:32px; height:32px; border-radius:8px; border:1px solid #e2e8f0; background:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:.86rem; color:#475569; transition:all .15s; }
+        .act-menu-btn:hover { background:#f1f5f9; border-color:#cbd5e1; color:#0f172a; }
         #actionPortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:190px; box-shadow:0 12px 40px rgba(0,0,0,.15),0 2px 8px rgba(0,45,84,.08); display:none; overflow:hidden; padding:6px; }
         #actionPortal.open { display:block; animation:portalIn .15s cubic-bezier(.16,1,.3,1); }
         .ap-item { display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:9px; font-size:.8rem; font-weight:600; cursor:pointer; text-decoration:none; transition:background .15s; color:#374151; border:none; background:none; width:100%; text-align:left; }
@@ -78,117 +139,6 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
         .ap-icon-revoke { background:#fee2e2; color:#b91c1c; }
         .ap-divider { height:1px; background:#f1f5f9; margin:4px 0; }
         @keyframes portalIn { from{opacity:0;transform:translateY(-6px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
-
-        /* ══════════════════════════════════════════════════════════════
-           Responsive Device Table -> Professional Cards Transformation
-           ══════════════════════════════════════════════════════════════ */
-        .card-field-label { display:none; }
-
-        @media (max-width: 991.98px) {
-            .glass-card-table {
-                background:transparent !important;
-                border:none !important;
-                box-shadow:none !important;
-                padding:0 !important;
-            }
-            .table-responsive-wrapper { overflow:visible !important; }
-            .cert-table thead { display:none !important; }
-            .cert-table { display:block !important; width:100% !important; border:none !important; }
-            .cert-table tbody {
-                display:flex !important;
-                flex-direction:column !important;
-                gap:16px !important;
-                padding:4px 0 !important;
-            }
-            .cert-table tr.cert-row-card {
-                display:grid !important;
-                grid-template-columns:1fr 1fr !important;
-                background:#ffffff !important;
-                border:1px solid #e2e8f0 !important;
-                border-radius:18px !important;
-                padding:16px 18px !important;
-                box-shadow:0 4px 18px rgba(0,45,84,.05) !important;
-                position:relative !important;
-                gap:10px !important;
-                transition:all .2s ease !important;
-            }
-            .cert-table tr.cert-row-card:hover {
-                box-shadow:0 8px 24px rgba(0,45,84,.09) !important;
-                border-color:#cbd5e1 !important;
-                transform:translateY(-2px);
-            }
-            .cert-table tr.cert-row-card > td {
-                padding:0 !important;
-                border:none !important;
-                box-sizing:border-box !important;
-            }
-            .cert-td-profile {
-                grid-column:1 / -1 !important;
-                padding-right:48px !important;
-            }
-            .cert-td-actions {
-                position:absolute !important;
-                top:14px !important;
-                right:14px !important;
-                width:auto !important;
-                z-index:3 !important;
-            }
-            .card-field-label {
-                display:inline-flex !important;
-                align-items:center !important;
-                font-size:.65rem !important;
-                font-weight:800 !important;
-                color:#64748b !important;
-                text-transform:uppercase !important;
-                letter-spacing:.04em !important;
-                margin-right:6px !important;
-                flex-shrink:0 !important;
-            }
-            .cert-td-id, .cert-td-latest, .cert-td-date, .cert-td-status {
-                display:flex !important;
-                align-items:center !important;
-                background:#f8fafc !important;
-                border:1px solid #f1f5f9 !important;
-                border-radius:10px !important;
-                padding:8px 12px !important;
-                min-height:38px !important;
-            }
-            .cert-td-id     { grid-column:1 / 2 !important; }
-            .cert-td-latest { grid-column:2 / 3 !important; }
-            .cert-td-date   { grid-column:1 / 2 !important; }
-            .cert-td-status { grid-column:2 / 3 !important; }
-
-            .cert-td-courses {
-                grid-column:1 / -1 !important;
-                display:flex !important;
-                align-items:center !important;
-                gap:8px !important;
-                background:#f0f7ff !important;
-                border:1px solid #bae6fd !important;
-                border-radius:12px !important;
-                padding:10px 14px !important;
-                flex-wrap:wrap !important;
-            }
-            .cert-table tr.empty-row-card {
-                display:block !important;
-                background:#ffffff !important;
-                border:1px solid #e2e8f0 !important;
-                border-radius:18px !important;
-            }
-            .cert-table tr.empty-row-card > td {
-                display:block !important;
-                width:100% !important;
-            }
-        }
-        @media (max-width: 575.98px) {
-            .cert-table tr.cert-row-card {
-                grid-template-columns:1fr !important;
-                padding:14px !important;
-            }
-            .cert-td-id, .cert-td-latest, .cert-td-date, .cert-td-status {
-                grid-column:1 / -1 !important;
-            }
-        }
     </style>
 </head>
 <body>
@@ -198,221 +148,306 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
 <div class="main-content" id="mainContent">
     <?php include __DIR__ . '/../includes/navbar.php'; ?>
 
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('certificates/index.php')) ?>"
+         data-reset-url="<?= e(adminUrl('certificates/index.php')) ?>"
+         data-default-status="all"
+         data-default-limit="25">
+
     <?php if ($flashSuccess): ?>
-        <div class="alert alert-success flex items-center gap-2 mb-3" style="border-radius:14px; border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; font-weight:600;">
+        <div class="alert alert-success flex items-center gap-2 mb-3" style="border-radius:14px; border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; font-weight:600; padding:12px 16px;">
             <i class="fas fa-check-circle"></i> <?= $flashSuccess ?>
         </div>
     <?php endif; ?>
     <?php if ($flashError): ?>
-        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px; border:1px solid #fecaca; background:#fef2f2; color:#991b1b; font-weight:600;">
+        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px; border:1px solid #fecaca; background:#fef2f2; color:#991b1b; font-weight:600; padding:12px 16px;">
             <i class="fas fa-exclamation-circle"></i> <?= $flashError ?>
         </div>
     <?php endif; ?>
 
-    <!-- Page Header -->
-    <div class="glass-card flex justify-between items-center flex-wrap gap-3 mb-3" style="padding:1.2rem 1.5rem;">
-        <div>
-            <div style="font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:#94a3b8;">Student Management</div>
-            <h4 class="mb-0 mt-1" style="font-weight:800;">Certified Students</h4>
-            <div class="text-xs text-slate-500 mt-1"><?= number_format($total) ?> certificate<?= $total !== 1 ? 's' : '' ?> issued</div>
-        </div>
-        <a href="<?= e(adminUrl('students/index.php')) ?>" style="padding:9px 16px; border-radius:10px; background:#f3f4f6; color:#374151; text-decoration:none; font-weight:600; font-size:.85rem;">
-            <i class="fas fa-users mr-1"></i> All Students
-        </a>
-    </div>
-
-    <!-- Filters -->
-    <div class="glass-card mb-3" style="padding:1.2rem 1.5rem;">
-        <form method="GET" class="filter-form">
-            <div class="grid grid-cols-12 gap-2 items-end">
-                <div class="col-span-12 md:col-span-4">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Search</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Name, Student ID, Certificate ID…" style="width:100%;">
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Cert Status</label>
-                    <select name="cert_status" style="width:100%;">
-                        <option value="all" <?= $certStatus === 'all' ? 'selected' : '' ?>>All</option>
-                        <option value="valid" <?= $certStatus === 'valid' ? 'selected' : '' ?>>Valid</option>
-                        <option value="revoked" <?= $certStatus === 'revoked' ? 'selected' : '' ?>>Revoked</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Course</label>
-                    <select name="course_id" style="width:100%;">
-                        <option value="0">All Courses</option>
-                        <?php foreach ($courses as $c): ?>
-                            <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Per Page</label>
-                    <select name="limit" style="width:100%;">
-                        <?php foreach ([10, 25, 50, 100] as $l): ?>
-                            <option value="<?= $l ?>" <?= $limit === $l ? 'selected' : '' ?>><?= $l ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-12 md:col-span-1 flex gap-2">
-                    <button type="submit" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px; border-radius:10px;" title="Filter">
-                        <i class="fas fa-search"></i> <span class="md:hidden">Filter</span>
-                    </button>
-                    <a href="index.php" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px; border-radius:10px; background:linear-gradient(135deg,#64748b,#94a3b8); text-decoration:none;" title="Reset">
-                        <i class="fas fa-times"></i> <span class="md:hidden">Reset</span>
-                    </a>
-                </div>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $courseOptsHtml = '<option value="0">All Courses</option>';
+    foreach ($courses as $c) {
+        $sel = $courseId === (int)$c['id'] ? ' selected' : '';
+        $courseOptsHtml .= '<option value="' . (int)$c['id'] . '"' . $sel . '>' . htmlspecialchars($c['name']) . '</option>';
+    }
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Certificate Status</label>
+                <select id="mvFilterCertStatus">
+                    <option value="all"' . ($certStatus === 'all' ? ' selected' : '') . '>All Statuses</option>
+                    <option value="valid"' . ($certStatus === 'valid' ? ' selected' : '') . '>Valid</option>
+                    <option value="revoked"' . ($certStatus === 'revoked' ? ' selected' : '') . '>Revoked</option>
+                </select>
             </div>
-        </form>
-    </div>
+            <div class="mv-filter-field">
+                <label>Course</label>
+                <select id="mvFilterCourse">' . $courseOptsHtml . '</select>
+            </div>
+        </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
 
-    <!-- Table -->
-    <div class="glass-card glass-card-table" style="padding:0; overflow:hidden;">
-        <div class="table-responsive-wrapper" style="overflow-x:auto;">
-            <table class="cert-table" style="width:100%; border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="padding:14px 16px;">Student</th>
-                        <th style="padding:14px 16px;">Student ID</th>
-                        <th style="padding:14px 16px;">Certificates / Courses</th>
-                        <th style="padding:14px 16px;">Latest Cert ID</th>
-                        <th style="padding:14px 16px;">Issue Date</th>
-                        <th style="padding:14px 16px;">Status</th>
-                        <th style="padding:14px 16px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($rows)): ?>
-                    <tr class="empty-row-card">
-                        <td colspan="7">
-                            <div class="empty-state">
-                                <i class="fas fa-certificate"></i>
-                                <div class="font-bold mb-1">No certified students found</div>
-                                <div class="text-xs">Try changing your search or filters.</div>
-                            </div>
-                        </td>
-                    </tr>
-                <?php else: foreach ($rows as $row):
+    echo renderListingMobileHeader([
+        'title'               => 'Issued Certificates',
+        'back_url'            => adminUrl('index.php'),
+        'action_html'         => '<a href="' . e(adminUrl('certificates/requests.php')) . '" class="mv-add-btn"><i class="fa-solid fa-file-signature"></i><span>Requests</span></a>',
+        'form_action'         => 'index.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search name, Student ID, Cert ID…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $certMvPills,
+    ]);
+    ?>
+
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'Issued Certificates & Certified Students',
+        'description' => 'Browse all issued credentials, verification status, course coverage, and revoke/view actions.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Certificate Management', 'url' => adminUrl('certificates/requests.php')],
+            ['label' => 'Issued Certificates'],
+        ],
+        'actions'     => '<a href="' . e(adminUrl('students/index.php')) . '" class="btn btn-outline"><i class="fa-solid fa-users"></i><span>All Students</span></a><a href="requests.php" class="btn btn-primary"><i class="fa-solid fa-file-signature"></i><span>Certificate Requests</span></a>',
+    ]) ?>
+
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($certKpiCards, 'listingKpiGrid') ?>
+
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Search name, Student ID, Certificate ID…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="cert_status" class="fbc-select" data-mobile-sync="mvFilterCertStatus" title="Certificate Status">
+            <option value="all" <?= $certStatus === 'all' ? 'selected' : '' ?>>All Status</option>
+            <option value="valid" <?= $certStatus === 'valid' ? 'selected' : '' ?>>Valid</option>
+            <option value="revoked" <?= $certStatus === 'revoked' ? 'selected' : '' ?>>Revoked</option>
+        </select>
+
+        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+            <option value="0">All Courses</option>
+            <?php foreach ($courses as $c): ?>
+                <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Certified Students', (int)$total, 'totalRecordsPill') ?>
+
+        <?php if (empty($rows)): ?>
+            <?= renderListingEmptyState(
+                'No certified students found',
+                'No issued certificates match your search or filter criteria.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-certificate'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th class="col-priority-2">Student ID</th>
+                            <th class="col-priority-2">Certificates / Courses</th>
+                            <th>Latest Cert ID</th>
+                            <th class="col-priority-3">Issue Date</th>
+                            <th>Status</th>
+                            <th class="table-col-actions text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($rows as $row):
+                        $certs    = $row['certs'];
+                        $latest   = $certs[count($certs) - 1];
+                        $allValid = !empty($certs) && count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid')) === count($certs);
+                        $anyValid = !empty(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
+                        $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
+                        $initials = strtoupper(mb_substr($row['full_name'] ?? 'S', 0, 1));
+                        $stuUrl   = adminUrl('students/view.php?id=' . (int)$row['student_db_id']);
+                        $pillCls  = $allValid ? 'is-active' : ($anyValid ? 'is-warning' : 'is-inactive');
+                        $pillHtml = $allValid ? '<i class="fas fa-check-circle"></i> Valid' : ($anyValid ? '<i class="fas fa-adjust"></i> Mixed' : '<i class="fas fa-ban"></i> Revoked');
+                        $certUrl  = 'view.php?certificate_id=' . urlencode($latest['certificate_id'] ?? '');
+                        $actJson  = htmlspecialchars(json_encode([
+                            'stuUrl'  => $stuUrl,
+                            'certUrl' => $certUrl,
+                        ]), ENT_QUOTES);
+                    ?>
+                        <tr>
+                            <td>
+                                <div class="flex items-center gap-2.5">
+                                    <?php if ($photo): ?>
+                                        <img src="<?= $photo ?>" alt="" class="stu-avatar">
+                                    <?php else: ?>
+                                        <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
+                                    <?php endif; ?>
+                                    <div class="min-w-0">
+                                        <div class="tbl-primary-text truncate"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
+                                        <div class="tbl-sub-text truncate"><?= htmlspecialchars($row['email'] ?? '') ?></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="col-priority-2">
+                                <code class="tbl-code-pill"><?= htmlspecialchars($row['student_code'] ?? '') ?></code>
+                            </td>
+                            <td class="col-priority-2">
+                                <?php if (count($certs) === 1): ?>
+                                    <span class="course-badge"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
+                                <?php else:
+                                    $nValid = count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
+                                    $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
+                                        'course'  => $c['course_name'] ?: '—',
+                                        'cert_id' => $c['certificate_id'],
+                                        'date'    => $c['issue_date'],
+                                        'status'  => strtolower($c['status'] ?? ''),
+                                    ], $certs)), ENT_QUOTES);
+                                ?>
+                                    <button type="button" class="course-dropdown-btn"
+                                        data-certs="<?= $certsJson ?>"
+                                        data-label="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>"
+                                        onclick="openCoursePortal(this)">
+                                        <i class="fas fa-certificate"></i>
+                                        <?= count($certs) ?> Certs
+                                        <?php if ($nValid > 0): ?>
+                                            <span style="background:rgba(16,185,129,.15);color:#047857;border-radius:999px;padding:1px 6px;font-size:.65rem;"><?= $nValid ?>&check;</span>
+                                        <?php endif; ?>
+                                        <i class="fas fa-chevron-down" style="font-size:.6rem;"></i>
+                                    </button>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <code style="font-size:.75rem;background:#f0fdf4;color:#166534;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></code>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs text-slate-600"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></div>
+                            </td>
+                            <td>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= $pillHtml ?></span>
+                            </td>
+                            <td class="table-col-actions text-right">
+                                <button type="button" class="act-menu-btn" data-actions="<?= $actJson ?>" onclick="openActionPortal(this)" title="Actions">
+                                    <i class="fas fa-ellipsis-vertical"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($rows as $row):
                     $certs    = $row['certs'];
                     $latest   = $certs[count($certs) - 1];
-                    $isValid  = strtolower((string)($latest['status'] ?? '')) === 'valid';
                     $allValid = !empty($certs) && count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid')) === count($certs);
                     $anyValid = !empty(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
                     $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
                     $initials = strtoupper(mb_substr($row['full_name'] ?? 'S', 0, 1));
                     $stuUrl   = adminUrl('students/view.php?id=' . (int)$row['student_db_id']);
-                    // pill based on all certs
-                    $pillClass = $allValid ? 'pill-valid' : ($anyValid ? 'pill-partial' : 'pill-revoked');
-                    $pillLabel = $allValid ? '<i class="fas fa-check-circle mr-1"></i>Valid' : ($anyValid ? '<i class="fas fa-adjust mr-1"></i>Mixed' : '<i class="fas fa-ban mr-1"></i>Revoked');
+                    $certUrl  = 'view.php?certificate_id=' . urlencode($latest['certificate_id'] ?? '');
+                    $pillCls  = $allValid ? 'is-active' : ($anyValid ? 'is-warning' : 'is-inactive');
+                    $pillHtml = $allValid ? '<i class="fas fa-check-circle"></i> Valid' : ($anyValid ? '<i class="fas fa-adjust"></i> Mixed' : '<i class="fas fa-ban"></i> Revoked');
                 ?>
-                    <tr class="cert-row-card" style="border-bottom:1px solid #f1f5f9;">
-                        <!-- Student -->
-                        <td class="cert-td-profile" style="padding:12px 16px;">
-                            <div class="flex items-center gap-2">
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 <?php if ($photo): ?>
-                                    <img src="<?= $photo ?>" alt="" class="stu-avatar" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">
+                                    <img src="<?= $photo ?>" alt="" class="stu-avatar">
                                 <?php else: ?>
                                     <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
-                                <div>
-                                    <div class="font-bold" style="font-size:.88rem;"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
-                                    <div class="text-xs text-slate-500"><?= htmlspecialchars($row['email'] ?? '') ?></div>
+                                <div class="min-w-0">
+                                    <div class="mv-card-title truncate"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
+                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($row['student_code'] ?? '') ?><?= !empty($row['email']) ? ' · ' . htmlspecialchars($row['email']) : '' ?></div>
                                 </div>
                             </div>
-                        </td>
-                        <!-- Student ID -->
-                        <td class="cert-td-id" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-id-card"></i> ID:</span>
-                            <code style="font-size:.78rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($row['student_code'] ?? '') ?></code>
-                        </td>
-                        <!-- Certificates / Courses -->
-                        <td class="cert-td-courses" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-graduation-cap"></i> Courses:</span>
-                            <?php if (count($certs) === 1): ?>
-                                <span class="course-badge"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
-                            <?php else:
-                                $nValid = count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
-                                $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
-                                    'course'  => $c['course_name'] ?: '—',
-                                    'cert_id' => $c['certificate_id'],
-                                    'date'    => $c['issue_date'],
-                                    'status'  => strtolower($c['status'] ?? ''),
-                                ], $certs)), ENT_QUOTES);
-                            ?>
-                                <button type="button" class="course-dropdown-btn"
-                                    data-certs="<?= $certsJson ?>"
-                                    data-label="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>"
-                                    onclick="openCoursePortal(this)">
-                                    <i class="fas fa-certificate"></i>
-                                    <?= count($certs) ?> Certs
-                                    <?php if ($nValid > 0): ?>
-                                        <span style="background:rgba(16,185,129,.15);color:#047857;border-radius:999px;padding:1px 6px;font-size:.65rem;"><?= $nValid ?>&check;</span>
-                                    <?php endif; ?>
-                                    <i class="fas fa-chevron-down" style="font-size:.6rem;"></i>
-                                </button>
-                            <?php endif; ?>
-                        </td>
-                        <!-- Latest Cert ID -->
-                        <td class="cert-td-latest" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-hashtag"></i> Cert ID:</span>
-                            <code style="font-size:.75rem;background:#f0fdf4;color:#166534;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></code>
-                        </td>
-                        <!-- Issue Date -->
-                        <td class="cert-td-date" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-calendar-alt"></i> Issued:</span>
-                            <div class="text-xs"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></div>
-                        </td>
-                        <!-- Status -->
-                        <td class="cert-td-status" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-shield-alt"></i> Status:</span>
-                            <span class="status-pill <?= $pillClass ?>"><?= $pillLabel ?></span>
-                        </td>
-                        <!-- Actions -->
-                        <td class="cert-td-actions" style="padding:12px 16px;">
-                            <?php
-                                $certUrl = 'view.php?certificate_id=' . urlencode($latest['certificate_id'] ?? '');
-                                $actJson = htmlspecialchars(json_encode([
-                                    'stuUrl'  => $stuUrl,
-                                    'certUrl' => $certUrl,
-                                ]), ENT_QUOTES);
-                            ?>
-                            <button class="act-menu-btn" data-actions="<?= $actJson ?>" onclick="openActionPortal(this)" title="Actions">
-                                <i class="fas fa-ellipsis-vertical"></i>
-                            </button>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
+                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= $pillHtml ?></span>
+                        </div>
 
-        <!-- Pagination -->
-        <?php if ($total > 0): ?>
-        <div class="flex justify-between items-center flex-wrap gap-2 px-4 py-3" style="border-top:1px solid #f1f5f9;">
-            <div class="text-xs text-slate-500">
-                Showing <?= number_format(($page - 1) * $limit + 1) ?>–<?= number_format(min($page * $limit, $total)) ?> of <?= number_format($total) ?> certificates
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Latest Cert ID</span>
+                                <span class="mv-meta-val font-mono text-emerald-700"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Issued Date</span>
+                                <span class="mv-meta-val"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></span>
+                            </div>
+                            <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                <span class="mv-meta-label">Courses / Certificates</span>
+                                <span class="mv-meta-val">
+                                    <?php if (count($certs) === 1): ?>
+                                        <span class="course-badge"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
+                                    <?php else:
+                                        $nValid = count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
+                                        $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
+                                            'course'  => $c['course_name'] ?: '—',
+                                            'cert_id' => $c['certificate_id'],
+                                            'date'    => $c['issue_date'],
+                                            'status'  => strtolower($c['status'] ?? ''),
+                                        ], $certs)), ENT_QUOTES);
+                                    ?>
+                                        <button type="button" class="course-dropdown-btn"
+                                            data-certs="<?= $certsJson ?>"
+                                            data-label="<?= htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) ?>"
+                                            onclick="openCoursePortal(this)">
+                                            <i class="fas fa-certificate"></i> <?= count($certs) ?> Certs (<?= $nValid ?> Valid)
+                                            <i class="fas fa-chevron-down" style="font-size:.6rem;"></i>
+                                        </button>
+                                    <?php endif; ?>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="mv-card-actions">
+                            <a href="<?= e($certUrl) ?>" class="mv-card-btn mv-card-btn--primary">
+                                <i class="fas fa-file-certificate"></i> View Cert
+                            </a>
+                            <a href="<?= e($stuUrl) ?>" class="mv-card-btn">
+                                <i class="fas fa-user"></i> View Student
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             </div>
-            <div class="flex gap-1 flex-wrap">
-                <?php
-                $baseUrl = 'index.php?search=' . urlencode($search) . '&cert_status=' . urlencode($certStatus) . '&course_id=' . $courseId . '&limit=' . $limit;
-                ?>
-                <a href="<?= $baseUrl ?>&page=1" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angles-left"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= max(1, $page - 1) ?>" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angle-left"></i></a>
-                <?php
-                $start = max(1, $page - 2);
-                $end   = min($totalPages, $page + 2);
-                if ($start > 1) echo '<span class="pg-btn disabled">…</span>';
-                for ($i = $start; $i <= $end; $i++):
-                ?>
-                    <a href="<?= $baseUrl ?>&page=<?= $i ?>" class="pg-btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
-                <?php endfor;
-                if ($end < $totalPages) echo '<span class="pg-btn disabled">…</span>';
-                ?>
-                <a href="<?= $baseUrl ?>&page=<?= min($totalPages, $page + 1) ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angle-right"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= $totalPages ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angles-right"></i></a>
-            </div>
-        </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('index.php', $certQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'certificate record(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

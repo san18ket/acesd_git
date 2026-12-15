@@ -5,6 +5,8 @@
  * - Form double-submit loading guard & mobile UX enhancements
  */
 
+import './listing-engine.js';
+
 const BREAKPOINT_LG = 992;
 const tableKeys = new WeakMap();
 let nextTableKey = 1;
@@ -94,8 +96,9 @@ function shouldSkipTable(table) {
   if (!table || !table.querySelector('tbody')) return true;
   if (table.parentElement && table.parentElement.closest('table')) return true;
   if (
-    table.closest('.no-card-convert, .print-view, #printContainer, .modal') ||
+    table.closest('.no-card-convert, .print-view, #printContainer, .modal, .bookings-page-view') ||
     table.classList.contains('no-card-convert') ||
+    table.classList.contains('modern-table') ||
     table.classList.contains('stu-table') ||
     table.classList.contains('inq-table') ||
     table.classList.contains('cert-table') ||

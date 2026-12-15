@@ -177,18 +177,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase">Student Management</div>
-            <h1 class="page-title">Bulk Student Registration (CSV)</h1>
-        </div>
-        <?php $tplBase = instituteUrl('students/bulk-register.php'); ?>
-        <a href="<?= e($tplBase . (str_contains($tplBase, '?') ? '&' : '?') . 'download_template=1') ?>" class="btn btn-sm btn-outline-primary">
-            <i class="fas fa-download mr-1"></i> Download CSV Template
-        </a>
-    </div>
+    <div class="bookings-page-view">
+    <?php $tplBase = instituteUrl('students/bulk-register.php'); $tplUrl = $tplBase . (str_contains($tplBase, '?') ? '&' : '?') . 'download_template=1'; ?>
+    <?= renderListingMobileHeader([
+        'title'       => 'Bulk CSV Import',
+        'back_url'    => instituteUrl('students/index.php'),
+        'action_html' => '<a href="' . e($tplUrl) . '" class="mv-add-btn"><i class="fa-solid fa-download"></i><span>Template</span></a>',
+        'show_search' => false,
+    ]) ?>
 
-    <?php if ($error !== ''): ?><div class="alert alert-danger rounded-2xl"><?= e($error) ?></div><?php endif; ?>
+    <?= renderListingPageHeader([
+        'title'       => 'Bulk Student Registration (CSV)',
+        'description' => 'Validate authorized course codes and enroll multiple students in batch with automatic Institute Registration tracking.',
+        'breadcrumbs' => [
+            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Students', 'url' => instituteUrl('students/index.php')],
+            ['label' => 'Bulk CSV'],
+        ],
+        'actions'     => '<a href="' . e($tplUrl) . '" class="btn btn-outline"><i class="fas fa-download"></i><span>Download CSV Template</span></a>',
+    ]) ?>
+
+    <?php if ($error !== ''): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($error) ?></div><?php endif; ?>
 
     <?php if ($importResult): ?>
     <div class="glass-card border-2 border-emerald-400 bg-emerald-50 mb-4">
@@ -226,12 +235,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php else:
         $validCount = count(array_filter($previewRows, static fn($r) => $r['valid']));
     ?>
-    <div class="glass-card">
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div>
-                <h5 class="font-bold mb-0">Validation Preview (<?= $validCount ?> valid / <?= count($previewRows) ?> total rows)</h5>
-                <div class="text-xs text-slate-500">Only valid rows will be imported. Invalid rows are highlighted and automatically skipped.</div>
-            </div>
+    <section class="table-card">
+        <div class="section-header">
+            <h3>Validation Preview <span class="total-records-box"><?= $validCount ?> valid / <?= count($previewRows) ?> total</span></h3>
             <div class="flex gap-2">
                 <a href="<?= e(instituteUrl('students/bulk-register.php')) ?>" class="btn btn-sm btn-outline-secondary">Upload Different File</a>
                 <?php if ($validCount > 0): ?>
@@ -243,21 +249,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
             </div>
         </div>
-        <div class="table-responsive">
-            <table class="table text-xs align-middle">
-                <thead><tr><th>Row</th><th>Student</th><th>Mobile / Email</th><th>Course Code</th><th>Validation Status</th></tr></thead>
+        <div class="modern-table-container">
+            <table class="modern-table">
+                <thead><tr><th>Row</th><th>Student</th><th>Mobile / Email</th><th class="col-priority-2">Course Code</th><th>Validation Status</th></tr></thead>
                 <tbody>
                     <?php foreach ($previewRows as $pr): ?>
                     <tr class="<?= $pr['valid'] ? 'bg-emerald-50/40' : 'bg-rose-50/60' ?>">
-                        <td class="font-mono">#<?= (int)$pr['row_no'] ?></td>
-                        <td class="font-semibold"><?= e($pr['full_name']) ?></td>
-                        <td><?= e($pr['mobile']) ?> • <?= e($pr['email']) ?></td>
-                        <td class="font-mono"><?= e($pr['course_code']) ?></td>
+                        <td class="font-mono text-xs">#<?= (int)$pr['row_no'] ?></td>
+                        <td class="tbl-primary-text"><?= e($pr['full_name']) ?></td>
+                        <td class="text-xs"><?= e($pr['mobile']) ?> &bull; <?= e($pr['email']) ?></td>
+                        <td class="col-priority-2 font-mono text-xs"><?= e($pr['course_code']) ?></td>
                         <td>
                             <?php if ($pr['valid']): ?>
-                                <span class="badge bg-emerald-100 text-emerald-800">Valid (<?= e($pr['course_title']) ?>)</span>
+                                <span class="cust-toggle-pill is-active">Valid (<?= e($pr['course_title']) ?>)</span>
                             <?php else: ?>
-                                <span class="badge bg-rose-100 text-rose-800"><?= e(implode('; ', $pr['errors'])) ?></span>
+                                <span class="cust-toggle-pill is-inactive"><?= e(implode('; ', $pr['errors'])) ?></span>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -265,8 +271,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </tbody>
             </table>
         </div>
-    </div>
+
+        <!-- Mobile Cards -->
+        <div class="cards-grid">
+            <?php foreach ($previewRows as $pr): ?>
+            <div class="mv-booking-card-wrapper">
+                <div class="mv-booking-card">
+                    <div class="mv-card-header">
+                        <div class="min-w-0">
+                            <div class="mv-card-title truncate"><?= e($pr['full_name']) ?></div>
+                            <div class="mv-card-sub">Row #<?= (int)$pr['row_no'] ?> &bull; <?= e($pr['course_code']) ?></div>
+                        </div>
+                        <span class="cust-toggle-pill <?= $pr['valid'] ? 'is-active' : 'is-inactive' ?>"><?= $pr['valid'] ? 'Valid' : 'Error' ?></span>
+                    </div>
+                    <div class="text-xs text-slate-600 mt-1"><?= e($pr['mobile']) ?> &bull; <?= e($pr['email']) ?></div>
+                    <?php if (!$pr['valid']): ?>
+                        <div class="text-xs text-rose-700 mt-1"><?= e(implode('; ', $pr['errors'])) ?></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
     <?php endif; ?>
+    </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>

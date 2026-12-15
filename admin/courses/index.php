@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
 }
 
 $page   = max(1, (int)($_GET['page'] ?? 1));
-$limit  = 15;
+$limitRaw = (int)($_GET['limit'] ?? 15);
+$limit  = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 15;
 $search = trim((string)($_GET['search'] ?? ''));
 $status = trim((string)($_GET['status'] ?? 'all'));
 
@@ -26,8 +27,67 @@ $courses    = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
 $stats      = $list['stats'] ?? ['total' => $total, 'active' => 0, 'hidden' => 0];
-$rangeFrom  = $total === 0 ? 0 : (($page - 1) * $limit) + 1;
-$rangeTo    = min($total, $page * $limit);
+$totalEnrollmentsCnt = (int)getPdo()->query('SELECT COUNT(*) FROM `student_courses`')->fetchColumn();
+
+$coursesKpiCards = [
+    [
+        'kpi_key'    => 'all',
+        'label'      => 'Total Courses',
+        'value'      => (int)($stats['total'] ?? 0),
+        'sub'        => 'All catalog courses',
+        'icon'       => 'fa-solid fa-graduation-cap',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => ($status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'all',
+    ],
+    [
+        'kpi_key'    => 'active',
+        'label'      => 'Active Courses',
+        'value'      => (int)($stats['active'] ?? 0),
+        'sub'        => 'Visible on public catalog',
+        'icon'       => 'fa-solid fa-circle-check',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($status === '1'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => '1',
+    ],
+    [
+        'kpi_key'    => 'hidden',
+        'label'      => 'Inactive / Hidden',
+        'value'      => (int)($stats['hidden'] ?? 0),
+        'sub'        => 'Archived or draft',
+        'icon'       => 'fa-solid fa-eye-slash',
+        'icon_class' => 'icon-amber',
+        'tone'       => 'amber',
+        'selected'   => ($status === '0'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => '0',
+    ],
+    [
+        'kpi_key'    => 'enrollments',
+        'label'      => 'Total Enrollments',
+        'value'      => $totalEnrollmentsCnt,
+        'sub'        => 'Course seats assigned',
+        'icon'       => 'fa-solid fa-user-check',
+        'icon_class' => 'icon-sky',
+        'tone'       => 'sky',
+    ],
+];
+
+$coursesMvPills = [
+    ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Active', 'count' => (int)($stats['active'] ?? 0), 'active' => ($status === '1'), 'filter_key' => 'status', 'filter_val' => '1'],
+    ['label' => 'Hidden', 'count' => (int)($stats['hidden'] ?? 0), 'active' => ($status === '0'), 'filter_key' => 'status', 'filter_val' => '0'],
+];
+
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'all' ? 1 : 0);
+$courseQueryParams = ['search' => $search, 'status' => $status, 'limit' => $limit];
 
 $flashSuccess = flashGet('courses_success');
 $flashError   = flashGet('courses_error');
@@ -64,169 +124,250 @@ $csrf         = ensureCsrfToken();
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3" style="padding:.85rem 1.25rem;margin-bottom:1rem;border-radius:16px;">
-        <div>
-            <div class="text-[11px] text-slate-500 font-semibold uppercase" style="letter-spacing:.08em;">Courses Management</div>
-            <h1 class="page-title" style="font-size:1.3rem;">All Courses (<?= number_format($total) ?>)</h1>
-            <div class="text-xs text-slate-500 mt-0.5"><?= number_format((int)$stats['total']) ?> total · <span class="font-semibold text-emerald-600"><?= number_format((int)$stats['active']) ?> active</span> · <?= number_format((int)$stats['hidden']) ?> hidden</div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('courses/index.php')) ?>"
+         data-reset-url="<?= e(adminUrl('courses/index.php')) ?>"
+         data-default-status="all"
+         data-default-limit="15">
+
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Visibility Status</label>
+                <select id="mvFilterStatus">
+                    <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All Statuses</option>
+                    <option value="1"' . ($status === '1' ? ' selected' : '') . '>Active (Visible on Home)</option>
+                    <option value="0"' . ($status === '0' ? ' selected' : '') . '>Hidden / Archived</option>
+                </select>
+            </div>
         </div>
-        <div class="flex gap-2 flex-wrap">
-            <?php if (!empty($courses)): ?>
-            <form method="POST" class="inline">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="toggle_all_fees" />
-                <input type="hidden" name="show_fees" value="1" />
-                <button type="submit" class="btn-outline-grad" title="Show fees on all public course cards">
-                    <i class="fas fa-eye"></i> Show All Fees
-                </button>
-            </form>
-            <form method="POST" class="inline">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="toggle_all_fees" />
-                <input type="hidden" name="show_fees" value="0" />
-                <button type="submit" class="btn-outline-grad" title="Hide fees on all public course cards">
-                    <i class="fas fa-eye-slash"></i> Hide All Fees
-                </button>
-            </form>
-            <?php endif; ?>
-            <a href="<?= e(adminUrl('categories/index.php')) ?>" class="btn-outline-grad">
-                <i class="fas fa-tags"></i> Categories
-            </a>
-            <a href="add.php" class="btn-primary-grad">
-                <i class="fas fa-plus"></i> Add Course
-            </a>
-        </div>
-    </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
+
+    echo renderListingMobileHeader([
+        'title'               => 'All Courses',
+        'back_url'            => adminUrl('index.php'),
+        'action_html'         => '<a href="add.php" class="mv-add-btn"><i class="fa-solid fa-plus"></i><span>Add</span></a>',
+        'form_action'         => 'index.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search course title or code…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $coursesMvPills,
+    ]);
+    ?>
+
+    <?php
+    $hdrActions = '';
+    if (!empty($courses)) {
+        $hdrActions .= '<form method="POST" class="inline">' . csrfField() . '<input type="hidden" name="action" value="toggle_all_fees" /><input type="hidden" name="show_fees" value="1" /><button type="submit" class="btn btn-outline" title="Show fees on all public course cards"><i class="fas fa-eye"></i><span>Show Fees</span></button></form>';
+        $hdrActions .= '<form method="POST" class="inline">' . csrfField() . '<input type="hidden" name="action" value="toggle_all_fees" /><input type="hidden" name="show_fees" value="0" /><button type="submit" class="btn btn-outline" title="Hide fees on all public course cards"><i class="fas fa-eye-slash"></i><span>Hide Fees</span></button></form>';
+    }
+    $hdrActions .= '<a href="' . e(adminUrl('categories/index.php')) . '" class="btn btn-outline"><i class="fas fa-tags"></i><span>Categories</span></a>';
+    $hdrActions .= '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i><span>Add Course</span></a>';
+
+    echo renderListingPageHeader([
+        'title'       => 'All Courses',
+        'description' => 'Manage course catalog, syllabus, fee visibility, roadmap flowcharts, and publishing status.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Courses Management'],
+            ['label' => 'All Courses'],
+        ],
+        'actions'     => $hdrActions,
+    ]);
+    ?>
 
     <?php if ($flashSuccess): ?>
-        <div class="alert alert-success alert-dismissible rounded-2xl" role="alert">
+        <div class="alert alert-success alert-dismissible rounded-2xl mb-3" role="alert">
             <i class="fas fa-check-circle mr-1"></i> <?= e($flashSuccess) ?>
             <button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button>
         </div>
     <?php endif; ?>
     <?php if ($flashError): ?>
-        <div class="alert alert-danger alert-dismissible rounded-2xl" role="alert">
+        <div class="alert alert-danger alert-dismissible rounded-2xl mb-3" role="alert">
             <i class="fas fa-exclamation-circle mr-1"></i> <?= e($flashError) ?>
             <button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
-    <!-- Courses Panel: Filter Toolbar + Compact Table -->
-    <div class="glass-card !p-0 overflow-hidden">
-        <form method="GET" class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-200">
-            <input type="text" name="search" class="form-control form-control-sm flex-1" style="min-width:200px;" placeholder="Search by course title or course code..." value="<?= e($search) ?>" />
-            <select name="status" class="form-select form-select-sm" style="width:auto;min-width:170px;">
-                <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-                <option value="1" <?= $status === '1' ? 'selected' : '' ?>>Active (Visible on Home)</option>
-                <option value="0" <?= $status === '0' ? 'selected' : '' ?>>Hidden / Archived</option>
-            </select>
-            <button type="submit" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
-                <i class="fas fa-search mr-1"></i> Filter
-            </button>
-            <a href="index.php" class="btn btn-sm btn-outline-secondary">Reset</a>
-            <span class="text-xs text-slate-500 ms-auto">Showing <?= number_format($rangeFrom) ?>–<?= number_format($rangeTo) ?> of <?= number_format($total) ?> courses</span>
-        </form>
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($coursesKpiCards, 'listingKpiGrid') ?>
 
-        <div class="table-responsive">
-            <table class="table table-hover courses-table mb-0">
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Course Name</th>
-                        <th>Card Fees</th>
-                        <th>Status</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($courses)): ?>
-                    <tr>
-                        <td colspan="5" class="text-center py-8 text-slate-500">
-                            <i class="fas fa-graduation-cap text-2xl mb-2 block opacity-50"></i>
-                            No courses found. <a href="add.php" class="text-[#0284c7] underline">Create a new course</a>.
-                        </td>
-                    </tr>
-                <?php else: foreach ($courses as $c):
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search by course title or course code…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="status" class="fbc-select" data-mobile-sync="mvFilterStatus" title="Visibility Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
+            <option value="1" <?= $status === '1' ? 'selected' : '' ?>>Active (Visible on Home)</option>
+            <option value="0" <?= $status === '0' ? 'selected' : '' ?>>Hidden / Archived</option>
+        </select>
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="15" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Courses Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Course Catalog', (int)$total, 'totalRecordsPill') ?>
+
+        <?php if (empty($courses)): ?>
+            <?= renderListingEmptyState(
+                'No courses found',
+                'No courses match your current search or filter criteria.',
+                '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i> Create New Course</a>',
+                'fas fa-graduation-cap'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table courses-table">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Course Name</th>
+                            <th class="col-priority-2">Card Fees</th>
+                            <th>Status</th>
+                            <th class="table-col-actions text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($courses as $c):
+                        $cid      = (int)$c['id'];
+                        $thumbUrl = !empty($c['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$c['thumbnail_path']) : '';
+                        $isActive = (int)($c['status'] ?? 0) === 1;
+                        $showFees = (int)($c['show_fees'] ?? 1) === 1;
+                        $actPayload = htmlspecialchars(json_encode([
+                            'id'          => $cid,
+                            'viewUrl'     => 'view.php?id=' . $cid,
+                            'roadmapUrl'  => 'roadmap.php?course_id=' . $cid,
+                            'editUrl'     => 'edit.php?id=' . $cid,
+                            'syllabusUrl' => appUrl('syllabus.php?id=' . $cid),
+                        ], JSON_UNESCAPED_SLASHES), ENT_QUOTES);
+                    ?>
+                        <tr>
+                            <td><code class="tbl-code-pill text-sky-700"><?= e($c['course_code']) ?></code></td>
+                            <td>
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <?php if ($thumbUrl): ?>
+                                        <img src="<?= e($thumbUrl) ?>" alt="" class="course-thumb shrink-0" loading="lazy" />
+                                    <?php else: ?>
+                                        <span class="course-thumb-placeholder shrink-0" aria-hidden="true"><i class="fas fa-book-open"></i></span>
+                                    <?php endif; ?>
+                                    <div class="tbl-primary-text truncate"><?= e($c['title']) ?></div>
+                                </div>
+                            </td>
+                            <td class="col-priority-2">
+                                <div class="flex items-center gap-2 whitespace-nowrap">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" <?= $showFees ? 'checked' : '' ?> onchange="toggleCourseFees(<?= $cid ?>, this)">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                    <span class="text-[11px] font-bold <?= $showFees ? 'text-emerald-600' : 'text-slate-500' ?>" id="fees-lbl-<?= $cid ?>">
+                                        <?= $showFees ? 'Shown' : 'Hidden' ?>
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="flex items-center gap-2 whitespace-nowrap">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" <?= $isActive ? 'checked' : '' ?> onchange="toggleCourseStatus(<?= $cid ?>, this)">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                    <span class="text-[11px] font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="status-lbl-<?= $cid ?>">
+                                        <?= $isActive ? 'Active' : 'Hidden' ?>
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="table-col-actions text-right">
+                                <button
+                                    type="button"
+                                    class="act-menu-btn"
+                                    data-actions="<?= $actPayload ?>"
+                                    onclick="openCourseActionPortal(this)"
+                                    aria-label="Course actions"
+                                    aria-expanded="false"
+                                    title="Actions"
+                                >
+                                    <i class="fas fa-ellipsis-vertical"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($courses as $c):
                     $cid      = (int)$c['id'];
                     $thumbUrl = !empty($c['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$c['thumbnail_path']) : '';
                     $isActive = (int)($c['status'] ?? 0) === 1;
                     $showFees = (int)($c['show_fees'] ?? 1) === 1;
+                    $actPayload = htmlspecialchars(json_encode([
+                        'id'          => $cid,
+                        'viewUrl'     => 'view.php?id=' . $cid,
+                        'roadmapUrl'  => 'roadmap.php?course_id=' . $cid,
+                        'editUrl'     => 'edit.php?id=' . $cid,
+                        'syllabusUrl' => appUrl('syllabus.php?id=' . $cid),
+                    ], JSON_UNESCAPED_SLASHES), ENT_QUOTES);
                 ?>
-                    <tr>
-                        <td><span class="font-mono text-xs font-bold text-sky-700 whitespace-nowrap"><?= e($c['course_code']) ?></span></td>
-                        <td>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <?php if ($thumbUrl): ?>
                                     <img src="<?= e($thumbUrl) ?>" alt="" class="course-thumb shrink-0" loading="lazy" />
                                 <?php else: ?>
-                                    <span class="course-thumb-placeholder shrink-0" aria-hidden="true"><i class="fas fa-book-open"></i></span>
+                                    <span class="course-thumb-placeholder shrink-0"><i class="fas fa-book-open"></i></span>
                                 <?php endif; ?>
-                                <div class="font-bold text-slate-900 text-[13px] leading-tight truncate"><?= e($c['title']) ?></div>
+                                <div class="min-w-0">
+                                    <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
+                                    <div class="mv-card-sub"><?= e($c['course_code']) ?> &bull; Fees: <?= $showFees ? 'Shown' : 'Hidden' ?></div>
+                                </div>
                             </div>
-                        </td>
-                        <td>
-                            <div class="flex items-center gap-2 whitespace-nowrap">
-                                <label class="toggle-switch">
-                                    <input type="checkbox" <?= $showFees ? 'checked' : '' ?> onchange="toggleCourseFees(<?= $cid ?>, this)">
-                                    <span class="toggle-slider"></span>
-                                </label>
-                                <span class="text-[11px] font-bold <?= $showFees ? 'text-emerald-600' : 'text-slate-500' ?>" id="fees-lbl-<?= $cid ?>">
-                                    <?= $showFees ? 'Shown' : 'Hidden' ?>
-                                </span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="flex items-center gap-2 whitespace-nowrap">
-                                <label class="toggle-switch">
-                                    <input type="checkbox" <?= $isActive ? 'checked' : '' ?> onchange="toggleCourseStatus(<?= $cid ?>, this)">
-                                    <span class="toggle-slider"></span>
-                                </label>
-                                <span class="text-[11px] font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="status-lbl-<?= $cid ?>">
-                                    <?= $isActive ? 'Active' : 'Hidden' ?>
-                                </span>
-                            </div>
-                        </td>
-                        <td class="text-end">
-                            <?php
-                                $actPayload = htmlspecialchars(json_encode([
-                                    'id'          => $cid,
-                                    'viewUrl'     => 'view.php?id=' . $cid,
-                                    'roadmapUrl'  => 'roadmap.php?course_id=' . $cid,
-                                    'editUrl'     => 'edit.php?id=' . $cid,
-                                    'syllabusUrl' => appUrl('syllabus.php?id=' . $cid),
-                                ], JSON_UNESCAPED_SLASHES), ENT_QUOTES);
-                            ?>
-                            <button
-                                type="button"
-                                class="act-menu-btn"
-                                data-actions="<?= $actPayload ?>"
-                                onclick="openCourseActionPortal(this)"
-                                aria-label="Course actions"
-                                aria-expanded="false"
-                                title="Actions"
-                            >
-                                <i class="fas fa-ellipsis-vertical"></i>
-                            </button>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-
-        <?php if ($totalPages > 1): ?>
-        <div class="flex justify-between items-center px-4 py-2.5 border-t border-slate-200 flex-wrap gap-2">
-            <div class="text-xs text-slate-500">Page <?= $page ?> of <?= $totalPages ?> (<?= $total ?> courses)</div>
-            <div class="flex gap-1">
-                <?php
-                $qs = 'search=' . urlencode($search) . '&status=' . urlencode($status);
-                for ($p = 1; $p <= $totalPages; $p++):
-                ?>
-                    <a href="index.php?<?= $qs ?>&page=<?= $p ?>" class="pg-btn <?= $p === $page ? 'active' : '' ?>"><?= $p ?></a>
-                <?php endfor; ?>
+                            <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-inactive' ?>"><?= $isActive ? 'Active' : 'Hidden' ?></span>
+                        </div>
+                        <div class="mv-card-actions">
+                            <a href="view.php?id=<?= $cid ?>" class="mv-card-btn mv-card-btn--primary"><i class="fas fa-eye"></i> View</a>
+                            <a href="edit.php?id=<?= $cid ?>" class="mv-card-btn"><i class="fas fa-pen"></i> Edit</a>
+                            <a href="roadmap.php?course_id=<?= $cid ?>" class="mv-card-btn"><i class="fas fa-sitemap"></i> Roadmap</a>
+                            <button type="button" class="mv-card-btn act-menu-btn" data-actions="<?= $actPayload ?>" onclick="openCourseActionPortal(this)" title="More Actions"><i class="fas fa-ellipsis-vertical"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             </div>
-        </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('index.php', $courseQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'course(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>

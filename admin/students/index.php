@@ -4,11 +4,14 @@ require_once __DIR__ . '/../includes/auth_check.php';
 
 $page           = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw       = (int)($_GET['limit'] ?? 25);
-$limit          = in_array($limitRaw, [10, 25, 50, 100]) ? $limitRaw : 25;
+$limit          = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
 $search         = trim((string)($_GET['search'] ?? ''));
 $status         = trim((string)($_GET['status'] ?? 'all'));
 $courseId       = (int)($_GET['course_id'] ?? 0);
 $instScope      = trim((string)($_GET['institute_scope'] ?? 'all'));
+if ($instScope === 'external_partner') {
+    $instScope = 'external_partners';
+}
 $centreId       = (int)($_GET['centre_id'] ?? 0);
 $centreCode     = trim((string)($_GET['centre_code'] ?? ''));
 $regSource      = trim((string)($_GET['registration_source'] ?? 'all'));
@@ -34,6 +37,137 @@ $centresList  = getPdo()->query("SELECT `id`, `centre_name`, `centre_code` FROM 
 $csrf         = ensureCsrfToken();
 $totalPages   = $list['total'] > 0 ? (int)ceil($list['total'] / $limit) : 1;
 
+// Real database KPI statistics (distinguishing unique students)
+$stuKpiStmt = getPdo()->query("
+    SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN s.`status` = 'Certified' THEN 1 ELSE 0 END) AS certified_students,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM `student_courses` sc WHERE sc.`student_id` = s.`id` AND sc.`status` = 'active') THEN 1 ELSE 0 END) AS active_students,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM `student_courses` sc WHERE sc.`student_id` = s.`id` AND sc.`status` = 'completed') THEN 1 ELSE 0 END) AS completed_students
+    FROM `students` s
+");
+$stuKpi = $stuKpiStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'active_students' => 0, 'completed_students' => 0, 'certified_students' => 0];
+
+$isDefaultAll = ($trainingStatus === 'all' && $status === 'all');
+$stuKpiCards = [
+    [
+        'kpi_key'    => 'total',
+        'label'      => 'Total Students',
+        'value'      => (int)($stuKpi['total'] ?? 0),
+        'sub'        => 'All registered learners',
+        'icon'       => 'fa-solid fa-users',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => $isDefaultAll,
+        'clickable'  => true,
+        'filter_key' => 'training_status',
+        'filter_val' => 'all',
+        'clear_key'  => 'status',
+    ],
+    [
+        'kpi_key'    => 'active',
+        'label'      => 'Active Students',
+        'value'      => (int)($stuKpi['active_students'] ?? 0),
+        'sub'        => 'Currently in training',
+        'icon'       => 'fa-solid fa-user-clock',
+        'icon_class' => 'icon-sky',
+        'tone'       => 'sky',
+        'selected'   => ($trainingStatus === 'active' && $status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'training_status',
+        'filter_val' => 'active',
+        'clear_key'  => 'status',
+    ],
+    [
+        'kpi_key'    => 'completed',
+        'label'      => 'Completed Students',
+        'value'      => (int)($stuKpi['completed_students'] ?? 0),
+        'sub'        => 'Coursework finished',
+        'icon'       => 'fa-solid fa-clipboard-check',
+        'icon_class' => 'icon-teal',
+        'tone'       => 'teal',
+        'selected'   => ($trainingStatus === 'completed' && $status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'training_status',
+        'filter_val' => 'completed',
+        'clear_key'  => 'status',
+    ],
+    [
+        'kpi_key'    => 'certified',
+        'label'      => 'Certified Students',
+        'value'      => (int)($stuKpi['certified_students'] ?? 0),
+        'sub'        => 'Certificate awarded',
+        'icon'       => 'fa-solid fa-certificate',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($status === 'Certified'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'Certified',
+        'clear_key'  => 'training_status',
+    ],
+];
+
+$stuMvPills = [
+    [
+        'label'      => 'All',
+        'count'      => (int)($stuKpi['total'] ?? 0),
+        'active'     => $isDefaultAll,
+        'filter_key' => 'training_status',
+        'filter_val' => 'all',
+        'clear_key'  => 'status',
+    ],
+    [
+        'label'      => 'Active',
+        'count'      => (int)($stuKpi['active_students'] ?? 0),
+        'active'     => ($trainingStatus === 'active' && $status === 'all'),
+        'filter_key' => 'training_status',
+        'filter_val' => 'active',
+        'clear_key'  => 'status',
+    ],
+    [
+        'label'      => 'Completed',
+        'count'      => (int)($stuKpi['completed_students'] ?? 0),
+        'active'     => ($trainingStatus === 'completed' && $status === 'all'),
+        'filter_key' => 'training_status',
+        'filter_val' => 'completed',
+        'clear_key'  => 'status',
+    ],
+    [
+        'label'      => 'Certified',
+        'count'      => (int)($stuKpi['certified_students'] ?? 0),
+        'active'     => ($status === 'Certified'),
+        'filter_key' => 'status',
+        'filter_val' => 'Certified',
+        'clear_key'  => 'training_status',
+    ],
+];
+
+$activeFilterCount = 0;
+if ($search !== '') $activeFilterCount++;
+if ($instScope !== 'all') $activeFilterCount++;
+if ($centreId > 0) $activeFilterCount++;
+if ($centreCode !== '') $activeFilterCount++;
+if ($regSource !== 'all') $activeFilterCount++;
+if ($trainingStatus !== 'all') $activeFilterCount++;
+if ($status !== 'all') $activeFilterCount++;
+if ($courseId > 0) $activeFilterCount++;
+if ($dateFrom !== '' || $dateTo !== '') $activeFilterCount++;
+
+$stuQueryParams = [
+    'search'              => $search,
+    'status'              => $status,
+    'course_id'           => $courseId,
+    'institute_scope'     => $instScope,
+    'centre_id'           => $centreId,
+    'centre_code'         => $centreCode,
+    'registration_source' => $regSource,
+    'training_status'     => $trainingStatus,
+    'date_from'           => $dateFrom,
+    'date_to'             => $dateTo,
+    'limit'               => $limit,
+];
+
 $flashSuccess = '';
 $flashError   = '';
 if (!empty($_GET['added']))        $flashSuccess = 'Student added successfully.';
@@ -54,30 +188,7 @@ foreach ($list['rows'] as $row) {
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <style>
-        .stu-table th { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; background:#faf7ff; font-weight:700; }
-        .stu-table td { vertical-align:middle; }
-        .stu-table tr:last-child td { border-bottom:0; }
-        .course-badge { display:inline-block; background:#f3f4f6; color:#374151; border-radius:999px; padding:3px 9px; font-size:.68rem; font-weight:600; margin:2px 2px 2px 0; }
-        .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
-        .pill-certified { background:rgba(16,185,129,.12); color:#047857; }
-        .pill-partial   { background:rgba(245,158,11,.12);  color:#b45309; }
-        .pill-pending   { background:rgba(100,116,139,.1);  color:#475569; }
-        .stu-avatar { width:38px; height:38px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.85rem; flex-shrink:0; }
-        .action-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; font-size:.75rem; font-weight:600; text-decoration:none; border:none; cursor:pointer; transition:all .2s; }
-        .ab-view  { background:#e0f2fe; color:#0369a1; }
-        .ab-edit  { background:#f3f4f6; color:#374151; }
-        .ab-cert  { background:rgba(16,185,129,.12); color:#047857; }
-        .ab-del   { background:#fee2e2; color:#b91c1c; }
-        .ab-vcert { background:rgba(6,182,212,.1); color:#0e7490; }
-        .action-btn:hover { filter:brightness(.92); transform:translateY(-1px); }
-        .empty-state { text-align:center; padding:48px 16px; color:#94a3b8; }
-        .empty-state i { font-size:2.5rem; margin-bottom:12px; display:block; }
-        .pg-btn { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; padding:0 10px; border-radius:8px; font-size:.8rem; font-weight:600; text-decoration:none; border:1px solid #e5e7eb; color:#374151; background:#fff; transition:all .2s; }
-        .pg-btn:hover, .pg-btn.active { background:linear-gradient(135deg,#002d54,#0284c7); color:#fff; border-color:transparent; }
-        .pg-btn.disabled { opacity:.4; pointer-events:none; }
-        .filter-form select, .filter-form input[type=text] { border:1px solid #e5e7eb; border-radius:10px; padding:9px 12px; font-size:.85rem; background:#fff; }
-        .filter-form select:focus, .filter-form input:focus { outline:none; border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.15); }
-        /* ── Course dropdown portal ── */
+        .stu-avatar { width:38px; height:38px; border-radius:50%; object-fit:cover; background:linear-gradient(135deg,#002d54,#0284c7); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:.85rem; flex-shrink:0; border:2px solid #e2e8f0; }
         .course-dropdown-btn { border:1px solid #e5e7eb; border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap; }
         .course-dropdown-btn:hover { border-color:#0284c7; color:#0284c7; }
         #coursePortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:240px; box-shadow:0 12px 40px rgba(0,45,84,.15),0 2px 8px rgba(0,90,156,.08); display:none; overflow:hidden; }
@@ -343,211 +454,9 @@ foreach ($list['rows'] as $row) {
         .pal-edit:hover { background:#0284c7; color:#fff; }
         .pal-view { background:rgba(6,182,212,.1); color:#0e7490; }
         .pal-view:hover { background:#06b6d4; color:#fff; }
-
-        /* ══════════════════════════════════════════════════════════════
-           Responsive Device Table -> Professional Cards Transformation
-           ══════════════════════════════════════════════════════════════ */
-        .card-field-label {
-            display:none; /* Hidden on desktop table view */
-        }
-
-        @media (max-width: 991.98px) {
-            .glass-card-table {
-                background:transparent !important;
-                border:none !important;
-                box-shadow:none !important;
-                padding:0 !important;
-            }
-            .table-responsive-wrapper {
-                overflow:visible !important;
-            }
-
-            /* Hide table header */
-            .stu-table thead {
-                display:none !important;
-            }
-
-            /* Convert table to card list */
-            .stu-table {
-                display:block !important;
-                width:100% !important;
-                border:none !important;
-            }
-            .stu-table tbody {
-                display:flex !important;
-                flex-direction:column !important;
-                gap:16px !important;
-                padding:4px 0 !important;
-            }
-
-            /* Each student row becomes a card */
-            .stu-table tr.stu-row-card {
-                display:grid !important;
-                grid-template-columns: 1fr 1fr !important;
-                background:#ffffff !important;
-                border:1px solid #e2e8f0 !important;
-                border-radius:18px !important;
-                padding:16px 18px !important;
-                box-shadow:0 4px 18px rgba(0,45,84,.05) !important;
-                position:relative !important;
-                gap:10px !important;
-                transition:all .2s ease !important;
-            }
-            .stu-table tr.stu-row-card:hover {
-                box-shadow:0 8px 24px rgba(0,45,84,.09) !important;
-                border-color:#cbd5e1 !important;
-                transform:translateY(-2px);
-            }
-
-            /* Cell common properties in card */
-            .stu-table tr.stu-row-card > td {
-                padding:0 !important;
-                border:none !important;
-                box-sizing:border-box !important;
-            }
-
-            /* Profile (Avatar, Name, Email) spans full width at top */
-            .stu-td-profile {
-                grid-column: 1 / -1 !important;
-                padding-right:48px !important; /* Space for the top-right 3-dot action button */
-            }
-            .stu-avatar {
-                width:44px !important;
-                height:44px !important;
-                font-size:.92rem !important;
-                border:2px solid #e2e8f0 !important;
-            }
-            .stu-name {
-                font-size:.95rem !important;
-                color:#002d54 !important;
-            }
-            .stu-email {
-                font-size:.76rem !important;
-            }
-
-            /* Action menu button pinned to top-right corner of card */
-            .stu-td-courses {
-                min-width: 0 !important;
-                width: 100% !important;
-            }
-            .stu-td-actions {
-                position:absolute !important;
-                top:14px !important;
-                right:14px !important;
-                width:auto !important;
-                z-index:3 !important;
-            }
-            .stu-td-actions .act-menu-btn {
-                width:34px !important;
-                height:34px !important;
-                background:#f8fafc !important;
-                border-color:#e2e8f0 !important;
-                border-radius:10px !important;
-                font-size:.95rem !important;
-            }
-            .stu-td-actions .act-menu-btn:hover {
-                background:#002d54 !important;
-                color:#ffffff !important;
-            }
-
-            /* Info mini-cards (Student ID, Contact, Registered, Status) */
-            .card-field-label {
-                display:inline-flex !important;
-                align-items:center !important;
-                font-size:.65rem !important;
-                font-weight:800 !important;
-                color:#64748b !important;
-                text-transform:uppercase !important;
-                letter-spacing:.04em !important;
-                margin-right:6px !important;
-                flex-shrink:0 !important;
-            }
-            .stu-td-id, .stu-td-contact, .stu-td-regdate, .stu-td-status {
-                display:flex !important;
-                align-items:center !important;
-                background:#f8fafc !important;
-                border:1px solid #f1f5f9 !important;
-                border-radius:10px !important;
-                padding:8px 12px !important;
-                min-height:38px !important;
-            }
-            .stu-td-id {
-                grid-column: 1 / 2 !important;
-            }
-            .stu-td-contact {
-                grid-column: 2 / 3 !important;
-            }
-            .stu-td-regdate {
-                grid-column: 1 / 2 !important;
-            }
-            .stu-td-status {
-                grid-column: 2 / 3 !important;
-            }
-            .stu-code-badge {
-                font-size:.82rem !important;
-                font-weight:700 !important;
-            }
-            .stu-td-status .status-pill {
-                font-size:.72rem !important;
-                padding:3px 9px !important;
-            }
-
-            /* Courses Column: Prominent Block */
-            .stu-td-courses {
-                grid-column: 1 / -1 !important;
-                display:block !important;
-                width:100% !important;
-                min-width:0 !important;
-                margin-top:2px !important;
-            }
-            .stu-td-courses .course-display-card {
-                max-width:100% !important;
-                width:100% !important;
-                box-sizing:border-box !important;
-                background:#f0f7ff !important;
-                border:1px solid #bae6fd !important;
-                border-radius:14px !important;
-                padding:11px 13px !important;
-                box-shadow:none !important;
-            }
-            .stu-td-courses .course-option-select {
-                font-size:.82rem !important;
-                padding:5px 24px 5px 26px !important;
-                background-color:#ffffff !important;
-            }
-            .stu-td-courses .course-id-line {
-                padding:4px 9px !important;
-            }
-            .stu-td-courses .course-id-label {
-                font-size:.65rem !important;
-            }
-            .stu-td-courses .course-id-val {
-                font-size:.78rem !important;
-            }
-
-            /* Empty state in card view */
-            .stu-table tr.empty-row-card {
-                display:block !important;
-                background:#ffffff !important;
-                border:1px solid #e2e8f0 !important;
-                border-radius:18px !important;
-            }
-            .stu-table tr.empty-row-card > td {
-                display:block !important;
-                width:100% !important;
-            }
-        }
-
-        /* Phone Portrait view (< 576px) */
-        @media (max-width: 575.98px) {
-            .stu-table tr.stu-row-card {
-                grid-template-columns: 1fr !important;
-                padding:14px !important;
-            }
-            .stu-td-id, .stu-td-contact, .stu-td-regdate, .stu-td-status {
-                grid-column: 1 / -1 !important;
-            }
-        }
+        .act-menu-btn { width:32px; height:32px; border-radius:8px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:.86rem; transition:all .15s; }
+        .act-menu-btn:hover { background:#f1f5f9; border-color:#cbd5e1; color:#0f172a; }
+        .mv-booking-card .course-display-card { max-width: 100%; background: #f8fafc; }
     </style>
 </head>
 <body>
@@ -557,143 +466,392 @@ foreach ($list['rows'] as $row) {
 <div class="main-content" id="mainContent">
     <?php include __DIR__ . '/../includes/navbar.php'; ?>
 
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('students/index.php')) ?>"
+         data-reset-url="<?= e(adminUrl('students/index.php')) ?>"
+         data-default-status="all"
+         data-default-limit="25">
+
     <?php if ($flashSuccess): ?>
-        <div class="alert alert-success flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;">
+        <div class="alert alert-success flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600;padding:12px 16px;">
             <i class="fas fa-check-circle"></i> <?= $flashSuccess ?>
         </div>
     <?php endif; ?>
     <?php if ($flashError): ?>
-        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:600;">
+        <div class="alert flex items-center gap-2 mb-3" style="border-radius:14px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-weight:600;padding:12px 16px;">
             <i class="fas fa-exclamation-circle"></i> <?= $flashError ?>
         </div>
     <?php endif; ?>
 
-    <!-- Page Header -->
-    <div class="glass-card flex justify-between items-center flex-wrap gap-3 mb-3" style="padding:1.2rem 1.5rem;">
-        <div>
-            <div style="font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#94a3b8;">Student Management</div>
-            <h4 class="mb-0 mt-1" style="font-weight:800;">All Students</h4>
-            <div class="text-xs text-slate-500 mt-1"><?= number_format($list['total']) ?> student<?= $list['total'] !== 1 ? 's' : '' ?> found</div>
-        </div>
-        <a href="add.php" class="btn-primary-grad-sm" style="padding:10px 20px;font-size:.85rem;border-radius:12px;text-decoration:none;">
-            <i class="fas fa-user-plus mr-1"></i> Add Student
-        </a>
-    </div>
-
-    <!-- Filters -->
-    <div class="glass-card mb-3" style="padding:1.2rem 1.5rem;">
-        <form method="GET" class="filter-form">
-            <div class="grid grid-cols-12 gap-2 items-end">
-                <div class="col-span-12 md:col-span-3">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Search</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="ID, Reg No., Enroll No., name, email…" style="width:100%;">
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Institute Scope</label>
-                    <select name="institute_scope" style="width:100%;">
-                        <option value="all" <?= $instScope === 'all' ? 'selected' : '' ?>>All Institutes (ACETECH + Partners)</option>
-                        <option value="acetech" <?= $instScope === 'acetech' ? 'selected' : '' ?>>ACETECH Only</option>
-                        <option value="external_partner" <?= $instScope === 'external_partner' ? 'selected' : '' ?>>External Partner Institutes</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Individual Institute</label>
-                    <select name="centre_id" style="width:100%;">
-                        <option value="0">Any Institute</option>
-                        <?php foreach ($centresList as $cl): ?>
-                            <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cl['centre_name'] . ' (' . ($cl['centre_code'] ?? '') . ')') ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Centre Code</label>
-                    <input type="text" name="centre_code" value="<?= htmlspecialchars($centreCode) ?>" placeholder="e.g. ACESD-ATC-0001" style="width:100%;">
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Reg Source</label>
-                    <select name="registration_source" style="width:100%;">
-                        <option value="all" <?= $regSource === 'all' ? 'selected' : '' ?>>All Sources</option>
-                        <option value="self" <?= $regSource === 'self' ? 'selected' : '' ?>>Self Registration</option>
-                        <option value="institute" <?= $regSource === 'institute' ? 'selected' : '' ?>>Institute Registration</option>
-                        <option value="acetech" <?= $regSource === 'acetech' ? 'selected' : '' ?>>ACETECH Transfer</option>
-                        <option value="legacy" <?= $regSource === 'legacy' ? 'selected' : '' ?>>Other / Legacy</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Training Status</label>
-                    <select name="training_status" style="width:100%;">
-                        <option value="all" <?= $trainingStatus === 'all' ? 'selected' : '' ?>>All Training</option>
-                        <option value="active" <?= $trainingStatus === 'active' ? 'selected' : '' ?>>Active</option>
-                        <option value="completed" <?= $trainingStatus === 'completed' ? 'selected' : '' ?>>Completed</option>
-                        <option value="certified" <?= $trainingStatus === 'certified' ? 'selected' : '' ?>>Certified</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Cert Status</label>
-                    <select name="status" style="width:100%;">
-                        <option value="all"              <?= $status === 'all'               ? 'selected' : '' ?>>All Status</option>
-                        <option value="Certified"        <?= $status === 'Certified'         ? 'selected' : '' ?>>Certified</option>
-                        <option value="Partially Certified" <?= $status === 'Partially Certified' ? 'selected' : '' ?>>Partially Certified</option>
-                        <option value="Not Certified"    <?= $status === 'Not Certified'     ? 'selected' : '' ?>>Not Certified</option>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Course</label>
-                    <select name="course_id" style="width:100%;">
-                        <option value="0">All Courses</option>
-                        <?php foreach ($courses as $c): ?>
-                            <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-6 md:col-span-2">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">From / To Date</label>
-                    <div class="flex gap-1">
-                        <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>" style="width:50%;border:1px solid #e5e7eb;border-radius:10px;padding:7px 6px;font-size:.75rem;">
-                        <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>" style="width:50%;border:1px solid #e5e7eb;border-radius:10px;padding:7px 6px;font-size:.75rem;">
-                    </div>
-                </div>
-                <div class="col-span-6 md:col-span-1">
-                    <label class="text-xs font-bold text-slate-500 block mb-1">Rows</label>
-                    <select name="limit" style="width:100%;">
-                        <?php foreach ([10, 25, 50, 100] as $l): ?>
-                            <option value="<?= $l ?>" <?= $limit === $l ? 'selected' : '' ?>><?= $l ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-span-12 md:col-span-1 flex gap-2">
-                    <button type="submit" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;white-space:nowrap;" title="Filter"><i class="fas fa-search"></i> <span class="md:hidden">Filter</span></button>
-                    <a href="index.php" class="btn-primary-grad-sm flex-1 md:flex-none justify-center" style="padding:9px 14px;border-radius:10px;background:linear-gradient(135deg,#64748b,#94a3b8);text-decoration:none;" title="Reset"><i class="fas fa-times"></i> <span class="md:hidden">Reset</span></a>
-                </div>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>Institute Scope</label>
+                <select id="mvFilterScope">
+                    <option value="all"' . ($instScope === 'all' ? ' selected' : '') . '>All Institutes</option>
+                    <option value="acetech"' . ($instScope === 'acetech' ? ' selected' : '') . '>ACETECH Only</option>
+                    <option value="external_partners"' . ($instScope === 'external_partners' ? ' selected' : '') . '>Partner Institutes</option>
+                </select>
             </div>
-        </form>
-    </div>
+            <div class="mv-filter-field">
+                <label>Training Status</label>
+                <select id="mvFilterTraining">
+                    <option value="all"' . ($trainingStatus === 'all' ? ' selected' : '') . '>All Training</option>
+                    <option value="active"' . ($trainingStatus === 'active' ? ' selected' : '') . '>Active</option>
+                    <option value="completed"' . ($trainingStatus === 'completed' ? ' selected' : '') . '>Completed</option>
+                    <option value="certified"' . ($trainingStatus === 'certified' ? ' selected' : '') . '>Certified</option>
+                </select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Cert Status</label>
+                <select id="mvFilterStatus">
+                    <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All Status</option>
+                    <option value="Certified"' . ($status === 'Certified' ? ' selected' : '') . '>Certified</option>
+                    <option value="Partially Certified"' . ($status === 'Partially Certified' ? ' selected' : '') . '>Partially Certified</option>
+                    <option value="Not Certified"' . ($status === 'Not Certified' ? ' selected' : '') . '>Not Certified</option>
+                </select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Reg Source</label>
+                <select id="mvFilterRegSource">
+                    <option value="all"' . ($regSource === 'all' ? ' selected' : '') . '>All Sources</option>
+                    <option value="self"' . ($regSource === 'self' ? ' selected' : '') . '>Self Registration</option>
+                    <option value="institute"' . ($regSource === 'institute' ? ' selected' : '') . '>Institute Registration</option>
+                    <option value="acetech"' . ($regSource === 'acetech' ? ' selected' : '') . '>ACETECH Transfer</option>
+                    <option value="legacy"' . ($regSource === 'legacy' ? ' selected' : '') . '>Other / Legacy</option>
+                </select>
+            </div>
+        </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
 
-    <!-- Table -->
-    <div class="glass-card glass-card-table" style="padding:0;overflow:hidden;">
-        <div class="table-responsive-wrapper" style="overflow-x:auto;">
-            <table class="stu-table" style="width:100%;border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="padding:14px 16px;">Student</th>
-                        <th style="padding:14px 16px;">Student ID</th>
-                        <th style="padding:14px 16px;">Institute &amp; Source</th>
-                        <th style="padding:14px 16px;">Contact</th>
-                        <th style="padding:14px 16px;min-width:270px;">Courses</th>
-                        <th style="padding:14px 16px;">Registered</th>
-                        <th style="padding:14px 16px;">Status</th>
-                        <th style="padding:14px 16px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($list['rows'])): ?>
-                    <tr class="empty-row-card"><td colspan="8">
-                        <div class="empty-state"><i class="fas fa-user-graduate"></i>
-                            <div class="font-bold mb-1">No students found</div>
-                            <div class="text-xs">Try changing your search or filters.</div>
-                        </div>
-                    </td></tr>
-                <?php else: foreach ($list['rows'] as $row):
+    echo renderListingMobileHeader([
+        'title'               => 'All Students',
+        'back_url'            => adminUrl('index.php'),
+        'action_html'         => '<a href="add.php" class="mv-add-btn" title="Add Student"><i class="fa-solid fa-plus"></i><span>Add</span></a>',
+        'form_action'         => 'index.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search ID, Reg No, name, email…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $stuMvPills,
+    ]);
+    ?>
+
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'All Students',
+        'description' => 'Manage registered learners, course identifiers, training status, and certification records.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Student Management'],
+            ['label' => 'All Students'],
+        ],
+        'actions'     => '<a href="add.php" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i><span>Add Student</span></a>',
+    ]) ?>
+
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($stuKpiCards, 'listingKpiGrid') ?>
+
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact" style="flex-wrap:wrap;">
+        <div class="fbc-search" style="min-width:210px;">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Search ID, Reg, Enroll, name, email…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <select name="institute_scope" class="fbc-select" data-mobile-sync="mvFilterScope" title="Institute Scope">
+            <option value="all" <?= $instScope === 'all' ? 'selected' : '' ?>>All Institutes</option>
+            <option value="acetech" <?= $instScope === 'acetech' ? 'selected' : '' ?>>ACETECH Only</option>
+            <option value="external_partners" <?= $instScope === 'external_partners' ? 'selected' : '' ?>>Partner Institutes</option>
+        </select>
+
+        <select name="centre_id" class="fbc-select" title="Individual Institute">
+            <option value="0">Any Institute</option>
+            <?php foreach ($centresList as $cl): ?>
+                <option value="<?= (int)$cl['id'] ?>" <?= $centreId === (int)$cl['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cl['centre_name'] . ' (' . ($cl['centre_code'] ?? '') . ')') ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <input type="text" name="centre_code" value="<?= htmlspecialchars($centreCode) ?>" class="fbc-text-input" placeholder="Centre Code" style="width:130px;">
+
+        <select name="registration_source" class="fbc-select" data-mobile-sync="mvFilterRegSource" title="Registration Source">
+            <option value="all" <?= $regSource === 'all' ? 'selected' : '' ?>>All Sources</option>
+            <option value="self" <?= $regSource === 'self' ? 'selected' : '' ?>>Self Registration</option>
+            <option value="institute" <?= $regSource === 'institute' ? 'selected' : '' ?>>Institute Registration</option>
+            <option value="acetech" <?= $regSource === 'acetech' ? 'selected' : '' ?>>ACETECH Transfer</option>
+            <option value="legacy" <?= $regSource === 'legacy' ? 'selected' : '' ?>>Other / Legacy</option>
+        </select>
+
+        <select name="training_status" class="fbc-select" data-mobile-sync="mvFilterTraining" title="Training Status">
+            <option value="all" <?= $trainingStatus === 'all' ? 'selected' : '' ?>>All Training</option>
+            <option value="active" <?= $trainingStatus === 'active' ? 'selected' : '' ?>>Active</option>
+            <option value="completed" <?= $trainingStatus === 'completed' ? 'selected' : '' ?>>Completed</option>
+            <option value="certified" <?= $trainingStatus === 'certified' ? 'selected' : '' ?>>Certified</option>
+        </select>
+
+        <select name="status" class="fbc-select" data-mobile-sync="mvFilterStatus" title="Certification Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Status</option>
+            <option value="Certified" <?= $status === 'Certified' ? 'selected' : '' ?>>Certified</option>
+            <option value="Partially Certified" <?= $status === 'Partially Certified' ? 'selected' : '' ?>>Partially Certified</option>
+            <option value="Not Certified" <?= $status === 'Not Certified' ? 'selected' : '' ?>>Not Certified</option>
+        </select>
+
+        <select name="course_id" class="fbc-select" title="Course">
+            <option value="0">All Courses</option>
+            <?php foreach ($courses as $c): ?>
+                <option value="<?= (int)$c['id'] ?>" <?= $courseId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>" class="fbc-date" title="From Date">
+        <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>" class="fbc-date" title="To Date">
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="25" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section (Desktop Modern Table + Mobile Record Cards) -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Registered Students', (int)$list['total'], 'totalRecordsPill') ?>
+
+        <?php if (empty($list['rows'])): ?>
+            <?= renderListingEmptyState(
+                'No students found',
+                $activeFilterCount > 0
+                    ? 'No student records match your current search or filter criteria.'
+                    : 'No students have been registered yet.',
+                $activeFilterCount > 0
+                    ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>'
+                    : '<a href="add.php" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Add Student</a>',
+                'fas fa-user-graduate'
+            ) ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th class="col-priority-2">Student ID</th>
+                            <th class="col-priority-2">Institute &amp; Source</th>
+                            <th class="col-priority-3">Contact</th>
+                            <th style="min-width:185px;">Courses</th>
+                            <th class="col-priority-3">Registered</th>
+                            <th>Status</th>
+                            <th class="table-col-actions text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($list['rows'] as $row):
+                        $stu       = $row;
+                        $sid       = (int)$stu['id'];
+                        $stuStatus = $stu['status'] ?? 'Not Certified';
+                        $isCert    = $stuStatus === 'Certified';
+                        $isPartial = $stuStatus === 'Partially Certified';
+                        $photo     = !empty($stu['profile_photo']) ? resolveUploadUrl('students', (string)$stu['profile_photo']) : '';
+                        $initials  = strtoupper(mb_substr($stu['full_name'] ?? 'S', 0, 1));
+                        $certData  = $studentCertData[$sid] ?? [];
+                        $pillCls   = $isCert ? 'is-active' : ($isPartial ? 'is-warning' : 'is-muted');
+                        $statusIcon = $isCert ? 'fas fa-certificate' : ($isPartial ? 'fas fa-adjust' : 'fas fa-clock');
+                        $escapedStuName = htmlspecialchars(addslashes($stu['full_name'] ?? ''), ENT_QUOTES);
+
+                        $canCertify    = userCanAccess('students_certify') && !empty($certData);
+                        $certify1      = $canCertify && count($certData) === 1 && !$certData[0]['is_certified'];
+                        $certifyMulti  = $canCertify && count($certData) > 1;
+                        $certifiedList = array_values(array_filter($certData, fn($c) => !empty($c['is_certified']) && !empty($c['certificate_id'])));
+                        $actionsJson   = htmlspecialchars(json_encode([
+                            'sid'          => $sid,
+                            'viewUrl'      => 'view.php?id=' . $sid,
+                            'editUrl'      => 'edit.php?id=' . $sid,
+                            'name'         => $stu['full_name'] ?? '',
+                            'reg'          => $stu['registration_no'] ?? '',
+                            'enr'          => $stu['enrollment_no'] ?? '',
+                            'courses'      => array_map(fn($c) => [
+                                'course_id'      => (int)$c['course_id'],
+                                'course_name'    => $c['course_name'],
+                                'registration_no'=> $c['registration_no'] ?: ($stu['registration_no'] ?? ''),
+                                'enrollment_no'  => $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? ''),
+                                'is_certified'   => (bool)$c['is_certified'],
+                                'certificate_id' => $c['certificate_id'] ?? '',
+                            ], $certData),
+                            'canDelete'    => !$isCert && !$isPartial,
+                            'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
+                            'certList'     => array_map(fn($c) => [
+                                'course_id'      => (int)$c['course_id'],
+                                'course_name'    => $c['course_name'],
+                                'certificate_id' => $c['certificate_id'],
+                                'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
+                            ], $certifiedList),
+                            'certify1'     => $certify1,
+                            'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
+                            'certify1Name' => $certify1 ? ($certData[0]['course_name'] ?? '') : '',
+                            'certify1Reg'  => $certify1 ? ($certData[0]['registration_no'] ?: ($stu['registration_no'] ?? '')) : '',
+                            'certify1Enr'  => $certify1 ? ($certData[0]['enrollment_no'] ?: ($stu['enrollment_no'] ?? '')) : '',
+                            'certifyMulti' => $certifyMulti,
+                        ]), ENT_QUOTES);
+                    ?>
+                        <tr>
+                            <td>
+                                <div class="flex items-center gap-2.5">
+                                    <?php if ($photo): ?>
+                                        <img src="<?= $photo ?>" alt="" class="stu-avatar">
+                                    <?php else: ?>
+                                        <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
+                                    <?php endif; ?>
+                                    <div class="min-w-0">
+                                        <div class="tbl-primary-text truncate"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
+                                        <div class="tbl-sub-text truncate"><?= htmlspecialchars($stu['email'] ?? '') ?></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="col-priority-2">
+                                <code class="tbl-code-pill"><?= htmlspecialchars($stu['student_id'] ?? '') ?></code>
+                            </td>
+                            <td class="col-priority-2">
+                                <div class="text-xs font-bold text-slate-800"><?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct')) ?></div>
+                                <?php if (!empty($stu['centre_codes'])): ?>
+                                    <div class="font-mono text-[11px] text-sky-700"><?= htmlspecialchars(implode(', ', (array)$stu['centre_codes'])) ?></div>
+                                <?php endif; ?>
+                                <div class="mt-0.5 flex flex-wrap gap-1">
+                                    <?php foreach ((array)($stu['registration_sources'] ?? []) as $srcLbl): ?>
+                                        <span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;"><?= htmlspecialchars(ucfirst((string)$srcLbl)) ?></span>
+                                    <?php endforeach; ?>
+                                </div>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs font-semibold text-slate-700"><?= htmlspecialchars($stu['mobile'] ?? 'N/A') ?></div>
+                            </td>
+                            <td style="min-width:270px;" id="stu-courses-cell-<?= $sid ?>">
+                                <?php if (empty($certData)): ?>
+                                    <span class="text-xs text-slate-500" style="font-style:italic;">No course enrolled</span>
+                                <?php elseif (count($certData) === 1):
+                                    $c = $certData[0];
+                                    $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                    $cEnr = $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                                ?>
+                                    <div class="course-display-card">
+                                        <div class="flex items-center justify-between gap-1 mb-1">
+                                            <span class="course-pill-name truncate" title="<?= htmlspecialchars($c['course_name']) ?>">
+                                                <i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i>
+                                                <?= htmlspecialchars($c['course_name']) ?>
+                                            </span>
+                                            <div class="flex items-center gap-1">
+                                                <span class="badge-cert-mini <?= $c['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $c['is_certified'] ? 'Certified' : 'Pending' ?>">
+                                                    <i class="fas <?= $c['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
+                                                </span>
+                                                <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(<?= $sid ?>, <?= (int)$c['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($c['course_name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cReg), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cEnr), ENT_QUOTES) ?>')" title="Edit Reg & Enroll No">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="course-num-stack">
+                                            <div class="course-id-line" title="Registration No.">
+                                                <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                                <span class="course-id-val <?= empty($cReg) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cReg ?: 'Not set') ?></span>
+                                            </div>
+                                            <div class="course-id-line" title="Enrollment No.">
+                                                <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                                <span class="course-id-val font-mono <?= empty($cEnr) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cEnr ?: 'Not set') ?></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php else:
+                                    $firstCourse = $certData[0];
+                                    $fReg = $firstCourse['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                    $fEnr = $firstCourse['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                                ?>
+                                    <div class="course-display-card">
+                                        <div class="flex items-center justify-between gap-1 mb-1">
+                                            <div class="course-select-wrap flex-1">
+                                                <i class="fas fa-graduation-cap select-icon"></i>
+                                                <select class="course-option-select" id="course-select-<?= $sid ?>" onchange="onCourseSelectChange(this, <?= $sid ?>, '<?= $escapedStuName ?>')">
+                                                    <?php foreach ($certData as $idx => $c):
+                                                        $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
+                                                        $cEnr = $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
+                                                    ?>
+                                                        <option value="<?= (int)$c['course_id'] ?>"
+                                                            data-name="<?= htmlspecialchars($c['course_name']) ?>"
+                                                            data-reg="<?= htmlspecialchars($cReg) ?>"
+                                                            data-enr="<?= htmlspecialchars($cEnr) ?>"
+                                                            data-cert="<?= $c['is_certified'] ? '1' : '0' ?>"
+                                                            data-certid="<?= htmlspecialchars($c['certificate_id'] ?? '') ?>"
+                                                            <?= $idx === 0 ? 'selected' : '' ?>>
+                                                            <?= ($idx + 1) . '. ' . htmlspecialchars($c['course_name']) . ($c['is_certified'] ? ' ✓' : '') ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <span class="multi-count-pill" title="Total Enrolled Courses"><?= count($certData) ?></span>
+                                                <span id="course-cert-badge-<?= $sid ?>" class="badge-cert-mini <?= $firstCourse['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $firstCourse['is_certified'] ? 'Certified' : 'Pending' ?>">
+                                                    <i class="fas <?= $firstCourse['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
+                                                </span>
+                                                <button type="button" class="btn-edit-num" id="btn-edit-selected-<?= $sid ?>"
+                                                    onclick="openEditActiveCourse(<?= $sid ?>, '<?= $escapedStuName ?>')"
+                                                    title="Edit Reg & Enroll No for selected course">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="course-num-stack" id="course-num-stack-<?= $sid ?>">
+                                            <div class="course-id-line" title="Registration No.">
+                                                <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                                <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not set') ?></span>
+                                            </div>
+                                            <div class="course-id-line" title="Enrollment No.">
+                                                <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                                <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-<?= $sid ?>"><?= htmlspecialchars($fEnr ?: 'Not set') ?></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs text-slate-600"><?= htmlspecialchars($stu['registration_date'] ?? 'N/A') ?></div>
+                            </td>
+                            <td>
+                                <span class="cust-toggle-pill <?= $pillCls ?>">
+                                    <i class="<?= $statusIcon ?>"></i> <?= htmlspecialchars($stuStatus) ?>
+                                </span>
+                                <?php if (!empty($stu['training_statuses'])): ?>
+                                    <div class="tbl-sub-text mt-1">Enroll: <?= htmlspecialchars(implode(', ', array_map('ucfirst', (array)$stu['training_statuses']))) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="table-col-actions text-right">
+                                <button type="button" class="act-menu-btn" data-sid="<?= $sid ?>" data-actions="<?= $actionsJson ?>" onclick="openActionPortal(this)" title="Actions" aria-label="Actions for <?= htmlspecialchars($stu['full_name'] ?? 'student') ?>">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
+                <?php foreach ($list['rows'] as $row):
                     $stu       = $row;
                     $sid       = (int)$stu['id'];
                     $stuStatus = $stu['status'] ?? 'Not Certified';
@@ -702,46 +860,86 @@ foreach ($list['rows'] as $row) {
                     $photo     = !empty($stu['profile_photo']) ? resolveUploadUrl('students', (string)$stu['profile_photo']) : '';
                     $initials  = strtoupper(mb_substr($stu['full_name'] ?? 'S', 0, 1));
                     $certData  = $studentCertData[$sid] ?? [];
-                    $statusClass = $isCert ? 'pill-certified' : ($isPartial ? 'pill-partial' : 'pill-pending');
-                    $statusIcon  = $isCert ? 'fas fa-certificate' : ($isPartial ? 'fas fa-adjust' : 'fas fa-clock');
+                    $pillCls   = $isCert ? 'is-active' : ($isPartial ? 'is-warning' : 'is-muted');
+                    $statusIcon = $isCert ? 'fas fa-certificate' : ($isPartial ? 'fas fa-adjust' : 'fas fa-clock');
                     $escapedStuName = htmlspecialchars(addslashes($stu['full_name'] ?? ''), ENT_QUOTES);
+
+                    $canCertify    = userCanAccess('students_certify') && !empty($certData);
+                    $certify1      = $canCertify && count($certData) === 1 && !$certData[0]['is_certified'];
+                    $certifyMulti  = $canCertify && count($certData) > 1;
+                    $certifiedList = array_values(array_filter($certData, fn($c) => !empty($c['is_certified']) && !empty($c['certificate_id'])));
+                    $actionsJson   = htmlspecialchars(json_encode([
+                        'sid'          => $sid,
+                        'viewUrl'      => 'view.php?id=' . $sid,
+                        'editUrl'      => 'edit.php?id=' . $sid,
+                        'name'         => $stu['full_name'] ?? '',
+                        'reg'          => $stu['registration_no'] ?? '',
+                        'enr'          => $stu['enrollment_no'] ?? '',
+                        'courses'      => array_map(fn($c) => [
+                            'course_id'      => (int)$c['course_id'],
+                            'course_name'    => $c['course_name'],
+                            'registration_no'=> $c['registration_no'] ?: ($stu['registration_no'] ?? ''),
+                            'enrollment_no'  => $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? ''),
+                            'is_certified'   => (bool)$c['is_certified'],
+                            'certificate_id' => $c['certificate_id'] ?? '',
+                        ], $certData),
+                        'canDelete'    => !$isCert && !$isPartial,
+                        'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
+                        'certList'     => array_map(fn($c) => [
+                            'course_id'      => (int)$c['course_id'],
+                            'course_name'    => $c['course_name'],
+                            'certificate_id' => $c['certificate_id'],
+                            'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
+                        ], $certifiedList),
+                        'certify1'     => $certify1,
+                        'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
+                        'certify1Name' => $certify1 ? ($certData[0]['course_name'] ?? '') : '',
+                        'certify1Reg'  => $certify1 ? ($certData[0]['registration_no'] ?: ($stu['registration_no'] ?? '')) : '',
+                        'certify1Enr'  => $certify1 ? ($certData[0]['enrollment_no'] ?: ($stu['enrollment_no'] ?? '')) : '',
+                        'certifyMulti' => $certifyMulti,
+                    ]), ENT_QUOTES);
                 ?>
-                    <tr class="stu-row-card" style="border-bottom:1px solid #f1f5f9;">
-                        <td class="stu-td-profile" style="padding:12px 16px;">
-                            <div class="flex items-center gap-2">
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 <?php if ($photo): ?>
-                                    <img src="<?= $photo ?>" alt="" class="stu-avatar" style="width:38px;height:38px;border-radius:50%;object-fit:cover;">
+                                    <img src="<?= $photo ?>" alt="" class="stu-avatar">
                                 <?php else: ?>
                                     <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
-                                <div class="truncate" style="max-width:calc(100% - 46px);">
-                                    <div class="font-bold stu-name" style="font-size:.88rem;"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
-                                    <div class="text-xs text-slate-500 stu-email truncate"><?= htmlspecialchars($stu['email'] ?? '') ?></div>
+                                <div class="min-w-0">
+                                    <div class="mv-card-title truncate"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
+                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($stu['student_id'] ?? '') ?> <?= !empty($stu['email']) ? '· ' . htmlspecialchars($stu['email']) : '' ?></div>
                                 </div>
                             </div>
-                        </td>
-                        <td class="stu-td-id" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-id-card"></i> ID:</span>
-                            <code class="stu-code-badge" style="font-size:.78rem;background:#f3f4f6;padding:3px 7px;border-radius:6px;"><?= htmlspecialchars($stu['student_id'] ?? '') ?></code>
-                        </td>
-                        <td style="padding:12px 16px;">
-                            <div class="text-xs font-bold text-slate-800"><?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct')) ?></div>
-                            <?php if (!empty($stu['centre_codes'])): ?>
-                                <div class="font-mono text-[11px] text-sky-700"><?= htmlspecialchars(implode(', ', (array)$stu['centre_codes'])) ?></div>
-                            <?php endif; ?>
-                            <div class="mt-0.5 flex flex-wrap gap-1">
-                                <?php foreach ((array)($stu['registration_sources'] ?? []) as $srcLbl): ?>
-                                    <span class="badge bg-slate-100 text-slate-700" style="font-size:.62rem;"><?= htmlspecialchars(ucfirst((string)$srcLbl)) ?></span>
-                                <?php endforeach; ?>
+                            <span class="cust-toggle-pill <?= $pillCls ?>">
+                                <i class="<?= $statusIcon ?>"></i> <?= htmlspecialchars($stuStatus) ?>
+                            </span>
+                        </div>
+
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Institute</span>
+                                <span class="mv-meta-val truncate"><?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct')) ?></span>
                             </div>
-                        </td>
-                        <td class="stu-td-contact" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-phone"></i> Phone:</span>
-                            <div class="text-xs font-semibold stu-contact-val"><?= htmlspecialchars($stu['mobile'] ?? 'N/A') ?></div>
-                        </td>
-                        <td class="stu-td-courses" style="padding:12px 16px;min-width:270px;" id="stu-courses-cell-<?= $sid ?>">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Contact</span>
+                                <span class="mv-meta-val"><?= htmlspecialchars($stu['mobile'] ?? 'N/A') ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Registered</span>
+                                <span class="mv-meta-val"><?= htmlspecialchars($stu['registration_date'] ?? 'N/A') ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Source</span>
+                                <span class="mv-meta-val"><?= htmlspecialchars(!empty($stu['registration_sources']) ? implode(', ', array_map('ucfirst', (array)$stu['registration_sources'])) : 'Direct') ?></span>
+                            </div>
+                        </div>
+
+                        <div id="stu-courses-cell-mob-<?= $sid ?>" class="mt-2">
                             <?php if (empty($certData)): ?>
-                                <span class="text-xs text-slate-500" style="font-style:italic;">No course enrolled</span>
+                                <div class="text-xs text-slate-500 italic">No course enrolled</div>
                             <?php elseif (count($certData) === 1):
                                 $c = $certData[0];
                                 $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
@@ -749,26 +947,19 @@ foreach ($list['rows'] as $row) {
                             ?>
                                 <div class="course-display-card">
                                     <div class="flex items-center justify-between gap-1 mb-1">
-                                        <span class="course-pill-name truncate" title="<?= htmlspecialchars($c['course_name']) ?>">
-                                            <i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i>
-                                            <?= htmlspecialchars($c['course_name']) ?>
-                                        </span>
+                                        <span class="course-pill-name truncate"><i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i><?= htmlspecialchars($c['course_name']) ?></span>
                                         <div class="flex items-center gap-1">
-                                            <span class="badge-cert-mini <?= $c['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $c['is_certified'] ? 'Certified' : 'Pending' ?>">
-                                                <i class="fas <?= $c['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
-                                            </span>
-                                            <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(<?= $sid ?>, <?= (int)$c['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($c['course_name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cReg), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cEnr), ENT_QUOTES) ?>')" title="Edit Reg & Enroll No">
-                                                <i class="fas fa-pen"></i>
-                                            </button>
+                                            <span class="badge-cert-mini <?= $c['is_certified'] ? 'ok' : 'pending' ?>"><i class="fas <?= $c['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i></span>
+                                            <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(<?= $sid ?>, <?= (int)$c['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($c['course_name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cReg), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cEnr), ENT_QUOTES) ?>')" title="Edit Reg & Enroll No"><i class="fas fa-pen"></i></button>
                                         </div>
                                     </div>
                                     <div class="course-num-stack">
-                                        <div class="course-id-line" title="Registration No.">
-                                            <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
+                                        <div class="course-id-line">
+                                            <span class="course-id-label">Reg No:</span>
                                             <span class="course-id-val <?= empty($cReg) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cReg ?: 'Not set') ?></span>
                                         </div>
-                                        <div class="course-id-line" title="Enrollment No.">
-                                            <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
+                                        <div class="course-id-line">
+                                            <span class="course-id-label">Enroll No:</span>
                                             <span class="course-id-val font-mono <?= empty($cEnr) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cEnr ?: 'Not set') ?></span>
                                         </div>
                                     </div>
@@ -782,7 +973,7 @@ foreach ($list['rows'] as $row) {
                                     <div class="flex items-center justify-between gap-1 mb-1">
                                         <div class="course-select-wrap flex-1">
                                             <i class="fas fa-graduation-cap select-icon"></i>
-                                            <select class="course-option-select" id="course-select-<?= $sid ?>" onchange="onCourseSelectChange(this, <?= $sid ?>, '<?= $escapedStuName ?>')">
+                                            <select class="course-option-select" id="course-select-mob-<?= $sid ?>" onchange="onCourseSelectChange(this, <?= $sid ?>, '<?= $escapedStuName ?>', 'mob')">
                                                 <?php foreach ($certData as $idx => $c):
                                                     $cReg = $c['registration_no'] ?: ($stu['registration_no'] ?? '');
                                                     $cEnr = $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? '');
@@ -792,131 +983,55 @@ foreach ($list['rows'] as $row) {
                                                         data-reg="<?= htmlspecialchars($cReg) ?>"
                                                         data-enr="<?= htmlspecialchars($cEnr) ?>"
                                                         data-cert="<?= $c['is_certified'] ? '1' : '0' ?>"
-                                                        data-certid="<?= htmlspecialchars($c['certificate_id'] ?? '') ?>"
                                                         <?= $idx === 0 ? 'selected' : '' ?>>
                                                         <?= ($idx + 1) . '. ' . htmlspecialchars($c['course_name']) . ($c['is_certified'] ? ' ✓' : '') ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
                                         </div>
-                                        <div class="flex items-center gap-1">
-                                            <span class="multi-count-pill" title="Total Enrolled Courses"><?= count($certData) ?></span>
-                                            <span id="course-cert-badge-<?= $sid ?>" class="badge-cert-mini <?= $firstCourse['is_certified'] ? 'ok' : 'pending' ?>" title="<?= $firstCourse['is_certified'] ? 'Certified' : 'Pending' ?>">
-                                                <i class="fas <?= $firstCourse['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i>
-                                            </span>
-                                            <button type="button" class="btn-edit-num" id="btn-edit-selected-<?= $sid ?>"
-                                                onclick="openEditActiveCourse(<?= $sid ?>, '<?= $escapedStuName ?>')"
-                                                title="Edit Reg & Enroll No for selected course">
-                                                <i class="fas fa-pen"></i>
-                                            </button>
-                                        </div>
+                                        <span class="multi-count-pill"><?= count($certData) ?></span>
+                                        <button type="button" class="btn-edit-num" onclick="openEditActiveCourse(<?= $sid ?>, '<?= $escapedStuName ?>', 'mob')" title="Edit Reg & Enroll No"><i class="fas fa-pen"></i></button>
                                     </div>
-                                    <div class="course-num-stack" id="course-num-stack-<?= $sid ?>">
-                                        <div class="course-id-line" title="Registration No.">
-                                            <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
-                                            <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not set') ?></span>
+                                    <div class="course-num-stack" id="course-num-stack-mob-<?= $sid ?>">
+                                        <div class="course-id-line">
+                                            <span class="course-id-label">Reg No:</span>
+                                            <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-mob-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not set') ?></span>
                                         </div>
-                                        <div class="course-id-line" title="Enrollment No.">
-                                            <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
-                                            <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-<?= $sid ?>"><?= htmlspecialchars($fEnr ?: 'Not set') ?></span>
+                                        <div class="course-id-line">
+                                            <span class="course-id-label">Enroll No:</span>
+                                            <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-mob-<?= $sid ?>"><?= htmlspecialchars($fEnr ?: 'Not set') ?></span>
                                         </div>
                                     </div>
                                 </div>
                             <?php endif; ?>
-                        </td>
-                        <td class="stu-td-regdate" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-calendar-alt"></i> Reg Date:</span>
-                            <div class="text-xs text-slate-500 stu-reg-val"><?= htmlspecialchars($stu['registration_date'] ?? 'N/A') ?></div>
-                        </td>
-                        <td class="stu-td-status" style="padding:12px 16px;">
-                            <span class="card-field-label"><i class="fas fa-shield-alt"></i> Status:</span>
-                            <span class="status-pill <?= $statusClass ?>">
-                                <i class="<?= $statusIcon ?> mr-1"></i><?= htmlspecialchars($stuStatus) ?>
-                            </span>
-                            <?php if (!empty($stu['training_statuses'])): ?>
-                                <div class="text-[11px] text-slate-500 mt-1">Enroll: <?= htmlspecialchars(implode(', ', array_map('ucfirst', (array)$stu['training_statuses']))) ?></div>
-                            <?php endif; ?>
-                        </td>
-                        <td class="stu-td-actions" style="padding:12px 16px;">
-                            <?php
-                                $canCertify   = userCanAccess('students_certify') && !empty($certData);
-                                $certify1     = $canCertify && count($certData) === 1 && !$certData[0]['is_certified'];
-                                $certifyMulti = $canCertify && count($certData) > 1;
-                                $certifiedList = array_values(array_filter($certData, fn($c) => !empty($c['is_certified']) && !empty($c['certificate_id'])));
-                                $actionsJson  = htmlspecialchars(json_encode([
-                                    'sid'          => $sid,
-                                    'viewUrl'      => 'view.php?id=' . $sid,
-                                    'editUrl'      => 'edit.php?id=' . $sid,
-                                    'name'         => $stu['full_name'] ?? '',
-                                    'reg'          => $stu['registration_no'] ?? '',
-                                    'enr'          => $stu['enrollment_no'] ?? '',
-                                    'courses'      => array_map(fn($c) => [
-                                        'course_id'      => (int)$c['course_id'],
-                                        'course_name'    => $c['course_name'],
-                                        'registration_no'=> $c['registration_no'] ?: ($stu['registration_no'] ?? ''),
-                                        'enrollment_no'  => $c['enrollment_no'] ?: ($stu['enrollment_no'] ?? ''),
-                                        'is_certified'   => (bool)$c['is_certified'],
-                                        'certificate_id' => $c['certificate_id'] ?? '',
-                                    ], $certData),
-                                    'canDelete'    => !$isCert && !$isPartial,
-                                    'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
-                                    'certList'     => array_map(fn($c) => [
-                                        'course_id'      => (int)$c['course_id'],
-                                        'course_name'    => $c['course_name'],
-                                        'certificate_id' => $c['certificate_id'],
-                                        'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
-                                    ], $certifiedList),
-                                    'certify1'     => $certify1,
-                                    'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
-                                    'certify1Name' => $certify1 ? ($certData[0]['course_name'] ?? '') : '',
-                                    'certify1Reg'  => $certify1 ? ($certData[0]['registration_no'] ?: ($stu['registration_no'] ?? '')) : '',
-                                    'certify1Enr'  => $certify1 ? ($certData[0]['enrollment_no'] ?: ($stu['enrollment_no'] ?? '')) : '',
-                                    'certifyMulti' => $certifyMulti,
-                                ]), ENT_QUOTES);
-                            ?>
-                            <button class="act-menu-btn" data-actions="<?= $actionsJson ?>" onclick="openActionPortal(this)" title="Actions">
-                                <i class="fas fa-ellipsis-vertical"></i>
-                            </button>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
+                        </div>
 
-        <!-- Pagination -->
-        <?php if ($list['total'] > 0): ?>
-        <div class="flex justify-between items-center flex-wrap gap-2 px-4 py-3" style="border-top:1px solid #f1f5f9;">
-            <div class="text-xs text-slate-500">
-                Showing <?= number_format(($page - 1) * $limit + 1) ?>&ndash;<?= number_format(min($page * $limit, $list['total'])) ?> of <?= number_format($list['total']) ?> students
+                        <div class="mv-card-actions">
+                            <a href="view.php?id=<?= $sid ?>" class="mv-card-btn mv-card-btn--primary">
+                                <i class="fa-solid fa-eye"></i> View
+                            </a>
+                            <a href="edit.php?id=<?= $sid ?>" class="mv-card-btn">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </a>
+                            <?php if ($certify1): ?>
+                                <button type="button" class="mv-card-btn mv-card-btn--success"
+                                    onclick="openCertifyModal(<?= $sid ?>, <?= (int)$certData[0]['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($certData[0]['course_name'] ?? ''), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($certData[0]['registration_no'] ?: ($stu['registration_no'] ?? '')), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($certData[0]['enrollment_no'] ?: ($stu['enrollment_no'] ?? '')), ENT_QUOTES) ?>')">
+                                    <i class="fa-solid fa-certificate"></i> Certify
+                                </button>
+                            <?php endif; ?>
+                            <button type="button" class="mv-card-btn act-menu-btn" data-sid="<?= $sid ?>" data-actions="<?= $actionsJson ?>" onclick="openActionPortal(this)" title="More Actions">
+                                <i class="fa-solid fa-ellipsis-vertical"></i> More
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             </div>
-            <div class="flex gap-1 flex-wrap">
-                <?php $baseUrl = 'index.php?' . http_build_query([
-                    'search'              => $search,
-                    'status'              => $status,
-                    'course_id'           => $courseId,
-                    'institute_scope'     => $instScope,
-                    'centre_id'           => $centreId,
-                    'centre_code'         => $centreCode,
-                    'registration_source' => $regSource,
-                    'training_status'     => $trainingStatus,
-                    'date_from'           => $dateFrom,
-                    'date_to'             => $dateTo,
-                    'limit'               => $limit,
-                ]); ?>
-                <a href="<?= $baseUrl ?>&page=1" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angles-left"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= max(1, $page - 1) ?>" class="pg-btn <?= $page <= 1 ? 'disabled' : '' ?>"><i class="fas fa-angle-left"></i></a>
-                <?php $start = max(1, $page - 2); $end = min($totalPages, $page + 2);
-                if ($start > 1) echo '<span class="pg-btn disabled">&hellip;</span>';
-                for ($i = $start; $i <= $end; $i++): ?>
-                    <a href="<?= $baseUrl ?>&page=<?= $i ?>" class="pg-btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
-                <?php endfor;
-                if ($end < $totalPages) echo '<span class="pg-btn disabled">&hellip;</span>'; ?>
-                <a href="<?= $baseUrl ?>&page=<?= min($totalPages, $page + 1) ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angle-right"></i></a>
-                <a href="<?= $baseUrl ?>&page=<?= $totalPages ?>" class="pg-btn <?= $page >= $totalPages ? 'disabled' : '' ?>"><i class="fas fa-angles-right"></i></a>
-            </div>
-        </div>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('index.php', $stuQueryParams, $page, $totalPages, (int)$list['total'], $limit, 'listingPaginationWrapper', 'student(s)') ?>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
@@ -1243,8 +1358,8 @@ function renderCourseNumbersList(studentId, studentName, courses) {
                 </div>
                 <div class="flex items-center gap-2">
                     ${ c.is_certified
-                        ? '<span class="status-pill pill-certified" style="font-size:.65rem;padding:2px 8px;"><i class="fas fa-check-circle mr-1"></i>Certified</span>'
-                        : '<span class="status-pill pill-pending" style="font-size:.65rem;padding:2px 8px;"><i class="fas fa-clock mr-1"></i>Pending Cert</span>' }
+                        ? '<span class="cust-toggle-pill is-active"><i class="fas fa-check-circle"></i> Certified</span>'
+                        : '<span class="cust-toggle-pill is-warning"><i class="fas fa-clock"></i> Pending Cert</span>' }
                 </div>
             </div>
             <div class="grid grid-cols-12 gap-2 items-end">
@@ -1350,39 +1465,34 @@ function saveSingleCourseNumbers(studentId, courseId, btnEl) {
 }
 
 // ── Course Selector & Identifiers Display Logic ───────────────
-function onCourseSelectChange(selectEl, studentId, studentName) {
+function onCourseSelectChange(selectEl, studentId, studentName, suffix = '') {
     const opt = selectEl.options[selectEl.selectedIndex];
     if (!opt) return;
-    const courseId = parseInt(opt.value, 10);
-    const courseName = opt.dataset.name || opt.text;
+    const sfx = suffix ? '-' + suffix : '';
     const reg = opt.dataset.reg || '';
     const enr = opt.dataset.enr || '';
     const isCert = opt.dataset.cert === '1';
 
-    // Update Reg badge
-    const regEl = document.getElementById(`active-reg-${studentId}`);
+    const regEl = document.getElementById(`active-reg${sfx}-${studentId}`);
     if (regEl) {
         regEl.textContent = reg || 'Not set';
         regEl.className = 'course-id-val' + (!reg ? ' unassigned' : '');
     }
 
-    // Update Enroll badge
-    const enrEl = document.getElementById(`active-enr-${studentId}`);
+    const enrEl = document.getElementById(`active-enr${sfx}-${studentId}`);
     if (enrEl) {
         enrEl.textContent = enr || 'Not set';
         enrEl.className = 'course-id-val font-mono' + (!enr ? ' unassigned' : '');
     }
 
-    // Update cert status badge
-    const certBadge = document.getElementById(`course-cert-badge-${studentId}`);
+    const certBadge = document.getElementById(`course-cert-badge${sfx}-${studentId}`);
     if (certBadge) {
         certBadge.className = 'badge-cert-mini ' + (isCert ? 'ok' : 'pending');
         certBadge.title = isCert ? 'Certified' : 'Pending';
         certBadge.innerHTML = `<i class="fas ${isCert ? 'fa-check-circle' : 'fa-clock'}"></i>`;
     }
 
-    // Smooth subtle micro-animation
-    const stack = document.getElementById(`course-num-stack-${studentId}`);
+    const stack = document.getElementById(`course-num-stack${sfx}-${studentId}`);
     if (stack) {
         stack.classList.remove('fade-pulse');
         void stack.offsetWidth;
@@ -1390,8 +1500,9 @@ function onCourseSelectChange(selectEl, studentId, studentName) {
     }
 }
 
-function openEditActiveCourse(studentId, studentName) {
-    const selectEl = document.getElementById(`course-select-${studentId}`);
+function openEditActiveCourse(studentId, studentName, suffix = '') {
+    const sfx = suffix ? '-' + suffix : '';
+    const selectEl = document.getElementById(`course-select${sfx}-${studentId}`);
     if (!selectEl) return;
     const opt = selectEl.options[selectEl.selectedIndex];
     if (!opt) return;

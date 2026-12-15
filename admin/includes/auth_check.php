@@ -7,6 +7,7 @@ if (PHP_SAPI !== 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) 
 }
 
 require_once __DIR__ . '/../../config/bootstrap.php';
+require_once __DIR__ . '/../../includes/listing_ui.php';
 
 if (empty($_SESSION['admin_id']) || empty($_SESSION['admin_role'])) {
     redirect(appUrl('login.php'));

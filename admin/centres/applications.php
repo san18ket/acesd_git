@@ -73,7 +73,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $page     = max(1, (int)($_GET['page'] ?? 1));
-$limit    = 15;
+$limitRaw = (int)($_GET['limit'] ?? 15);
+$limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 15;
 $status   = trim((string)($_GET['status'] ?? 'all'));
 $search   = trim((string)($_GET['search'] ?? ''));
 $dateFrom = trim((string)($_GET['date_from'] ?? ''));
@@ -91,6 +92,86 @@ $list       = listInstituteInquiries($filters, $page, $limit);
 $rows       = $list['rows'];
 $total      = $list['total'];
 $totalPages = max(1, (int)ceil($total / $limit));
+
+$appKpiCards = [
+    [
+        'kpi_key'    => 'all',
+        'label'      => 'Total Applications',
+        'value'      => (int)($stats['total'] ?? 0),
+        'sub'        => 'All partner inquiries',
+        'icon'       => 'fa-solid fa-building-circle-check',
+        'icon_class' => 'icon-navy',
+        'tone'       => 'navy',
+        'selected'   => ($status === 'all'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'all',
+    ],
+    [
+        'kpi_key'    => 'pending',
+        'label'      => 'Pending',
+        'value'      => (int)($stats['pending'] ?? 0),
+        'sub'        => 'New submissions',
+        'icon'       => 'fa-solid fa-clock',
+        'icon_class' => 'icon-amber',
+        'tone'       => 'amber',
+        'pulse'      => ((int)($stats['pending'] ?? 0) > 0),
+        'selected'   => ($status === 'pending'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'pending',
+    ],
+    [
+        'kpi_key'    => 'under_review',
+        'label'      => 'Under Review',
+        'value'      => (int)($stats['under_review'] ?? 0),
+        'sub'        => 'In evaluation',
+        'icon'       => 'fa-solid fa-magnifying-glass',
+        'icon_class' => 'icon-sky',
+        'tone'       => 'sky',
+        'selected'   => ($status === 'under_review'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'under_review',
+    ],
+    [
+        'kpi_key'    => 'approved',
+        'label'      => 'Approved',
+        'value'      => (int)($stats['approved'] ?? 0),
+        'sub'        => 'Authorized centres',
+        'icon'       => 'fa-solid fa-circle-check',
+        'icon_class' => 'icon-emerald',
+        'tone'       => 'emerald',
+        'selected'   => ($status === 'approved'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'approved',
+    ],
+    [
+        'kpi_key'    => 'rejected',
+        'label'      => 'Rejected',
+        'value'      => (int)($stats['rejected'] ?? 0),
+        'sub'        => 'Declined applications',
+        'icon'       => 'fa-solid fa-circle-xmark',
+        'icon_class' => 'icon-rose',
+        'tone'       => 'rose',
+        'selected'   => ($status === 'rejected'),
+        'clickable'  => true,
+        'filter_key' => 'status',
+        'filter_val' => 'rejected',
+    ],
+];
+
+$appMvPills = [
+    ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Pending', 'count' => (int)($stats['pending'] ?? 0), 'active' => ($status === 'pending'), 'filter_key' => 'status', 'filter_val' => 'pending'],
+    ['label' => 'Review', 'count' => (int)($stats['under_review'] ?? 0), 'active' => ($status === 'under_review'), 'filter_key' => 'status', 'filter_val' => 'under_review'],
+    ['label' => 'Approved', 'count' => (int)($stats['approved'] ?? 0), 'active' => ($status === 'approved'), 'filter_key' => 'status', 'filter_val' => 'approved'],
+    ['label' => 'Rejected', 'count' => (int)($stats['rejected'] ?? 0), 'active' => ($status === 'rejected'), 'filter_key' => 'status', 'filter_val' => 'rejected'],
+];
+
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'all' ? 1 : 0) + (($dateFrom !== '' || $dateTo !== '') ? 1 : 0);
+$appQueryParams = array_merge($filters, ['limit' => $limit]);
 
 $suggestedCode = generateAuthorisedCentreCode($pdo);
 $suggestedPwd  = generateSecureTempPassword(12);
@@ -116,19 +197,58 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase" style="letter-spacing:.08em;">Centres Management</div>
-            <h1 class="page-title">Authorized Training Institute Applications</h1>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="index.php?type=authorised_centre" class="btn btn-outline-primary"><i class="fas fa-building mr-1"></i> Authorised Centres</a>
-            <a href="accounts.php" class="btn btn-outline-secondary"><i class="fas fa-user-lock mr-1"></i> Institute Accounts</a>
-        </div>
-    </div>
+    <div class="bookings-page-view"
+         data-listing-ajax="true"
+         data-base-url="<?= e(adminUrl('centres/applications.php')) ?>"
+         data-reset-url="<?= e(adminUrl('centres/applications.php')) ?>"
+         data-default-status="all"
+         data-default-limit="15">
 
-    <?php if ($flashSuccess): ?><div class="alert alert-success rounded-2xl"><?= e($flashSuccess) ?></div><?php endif; ?>
-    <?php if ($flashError): ?><div class="alert alert-danger rounded-2xl"><?= e($flashError) ?></div><?php endif; ?>
+    <!-- Mobile App Bar Header (<= 768px) -->
+    <?php
+    $mobFilterHtml = '
+        <div class="mv-filter-grid">
+            <div class="mv-filter-field">
+                <label>From Date</label>
+                <input type="date" id="mvFilterFrom" value="' . e($dateFrom) . '">
+            </div>
+            <div class="mv-filter-field">
+                <label>To Date</label>
+                <input type="date" id="mvFilterTo" value="' . e($dateTo) . '">
+            </div>
+        </div>
+        <div class="mv-filter-actions">
+            <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
+            <button type="button" class="mv-btn-apply" onclick="toggleMobileFilter()">Apply</button>
+        </div>';
+
+    echo renderListingMobileHeader([
+        'title'               => 'Institute Applications',
+        'back_url'            => adminUrl('centres/index.php?type=authorised_centre'),
+        'action_html'         => '<a href="index.php?type=authorised_centre" class="mv-add-btn"><i class="fa-solid fa-building"></i><span>Centres</span></a>',
+        'form_action'         => 'applications.php',
+        'search'              => $search,
+        'search_placeholder'  => 'Search inquiry no, institute, city…',
+        'filter_panel_html'   => $mobFilterHtml,
+        'active_filter_count' => $activeFilterCount,
+        'pills'               => $appMvPills,
+    ]);
+    ?>
+
+    <!-- Desktop Page Header -->
+    <?= renderListingPageHeader([
+        'title'       => 'Authorized Training Institute Applications',
+        'description' => 'Review partner institute applications, verify registration details, approve centres, and issue login credentials.',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Centres Management', 'url' => adminUrl('centres/index.php?type=authorised_centre')],
+            ['label' => 'Institute Applications'],
+        ],
+        'actions'     => '<a href="index.php?type=authorised_centre" class="btn btn-outline"><i class="fa-solid fa-building"></i><span>Authorised Centres</span></a><a href="accounts.php" class="btn btn-outline"><i class="fa-solid fa-user-lock"></i><span>Institute Accounts</span></a>',
+    ]) ?>
+
+    <?php if ($flashSuccess): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashSuccess) ?></div><?php endif; ?>
+    <?php if ($flashError): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashError) ?></div><?php endif; ?>
 
     <?php if ($credBannerData): ?>
     <div class="glass-card mb-4 border-2 border-emerald-400 bg-emerald-50">
@@ -160,118 +280,110 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
     </div>
     <?php endif; ?>
 
-    <!-- KPI Row -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-        <a href="applications.php" class="glass-card p-3 block no-underline">
-            <div class="text-xs text-slate-500 font-semibold">Total Applications</div>
-            <div class="text-2xl font-bold text-slate-900 mt-1"><?= (int)$stats['total'] ?></div>
-        </a>
-        <a href="applications.php?status=pending" class="glass-card p-3 block no-underline">
-            <div class="text-xs text-amber-600 font-semibold">Pending</div>
-            <div class="text-2xl font-bold text-amber-700 mt-1"><?= (int)$stats['pending'] ?></div>
-        </a>
-        <a href="applications.php?status=under_review" class="glass-card p-3 block no-underline">
-            <div class="text-xs text-sky-600 font-semibold">Under Review</div>
-            <div class="text-2xl font-bold text-sky-700 mt-1"><?= (int)$stats['under_review'] ?></div>
-        </a>
-        <a href="applications.php?status=approved" class="glass-card p-3 block no-underline">
-            <div class="text-xs text-emerald-600 font-semibold">Approved</div>
-            <div class="text-2xl font-bold text-emerald-700 mt-1"><?= (int)$stats['approved'] ?></div>
-        </a>
-        <a href="applications.php?status=rejected" class="glass-card p-3 block no-underline">
-            <div class="text-xs text-rose-600 font-semibold">Rejected</div>
-            <div class="text-2xl font-bold text-rose-700 mt-1"><?= (int)$stats['rejected'] ?></div>
-        </a>
-    </div>
+    <!-- KPI Summary Cards -->
+    <?= renderListingKpiGrid($appKpiCards, 'listingKpiGrid', 'booking-kpi-grid--5') ?>
 
-    <!-- Filters -->
-    <div class="glass-card mb-4">
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-4">
-                <label class="form-label text-xs font-semibold">Search</label>
-                <input type="text" name="search" class="form-control" value="<?= e($search) ?>" placeholder="Inquiry No., institute, contact, email, city..." />
-            </div>
-            <div class="md:col-span-2">
-                <label class="form-label text-xs font-semibold">Status</label>
-                <select name="status" class="form-select">
-                    <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-                    <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
-                    <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
-                    <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
-                    <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
-                </select>
-            </div>
-            <div class="md:col-span-2">
-                <label class="form-label text-xs font-semibold">From Date</label>
-                <input type="date" name="date_from" class="form-control" value="<?= e($dateFrom) ?>" />
-            </div>
-            <div class="md:col-span-2">
-                <label class="form-label text-xs font-semibold">To Date</label>
-                <input type="date" name="date_to" class="form-control" value="<?= e($dateTo) ?>" />
-            </div>
-            <div class="md:col-span-2 flex gap-2">
-                <button type="submit" class="btn btn-primary flex-1" style="background:#002d54;border-color:#002d54;">Filter</button>
-                <a href="applications.php" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </form>
-    </div>
+    <!-- Desktop Compact Filter Bar -->
+    <form method="GET" action="applications.php" id="listingFilterForm" class="filter-bar-compact">
+        <div class="fbc-search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Inquiry No, institute, contact, email, city…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
 
-    <!-- Table + Mobile Cards -->
-    <div class="glass-card">
+        <select name="status" class="fbc-select" title="Application Status">
+            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
+            <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
+            <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
+            <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
+            <option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option>
+        </select>
+
+        <input type="date" name="date_from" class="fbc-date" data-mobile-sync="mvFilterFrom" value="<?= e($dateFrom) ?>" title="From Date" />
+        <input type="date" name="date_to" class="fbc-date" data-mobile-sync="mvFilterTo" value="<?= e($dateTo) ?>" title="To Date" />
+
+        <select name="limit" class="fbc-select fbc-select--limit" data-default="15" title="Records per page">
+            <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
+        </select>
+
+        <div class="fbc-actions">
+            <button type="button" id="refreshBtn" class="fbc-btn" title="Refresh Listing">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <div id="fbcClearWrapper" style="<?= $activeFilterCount > 0 ? '' : 'display:none;' ?>">
+                <button type="button" id="filterClearBtn" class="fbc-btn fbc-btn--clear" title="Clear All Filters">
+                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                    <span>Clear (<?= $activeFilterCount ?>)</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Listing Section -->
+    <section id="listingSection" class="table-card">
+        <?= renderListingSectionHeader('Partner Applications', (int)$total, 'totalRecordsPill') ?>
+
         <?php if (empty($rows)): ?>
-            <div class="py-10 text-center text-slate-500">No partner applications found for the selected filters.</div>
+            <?= renderListingEmptyState(
+                'No Partner Applications Found',
+                'No institute authorization inquiries match your selected filters.',
+                $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '',
+                'fas fa-building-circle-check'
+            ) ?>
         <?php else: ?>
-            <div class="table-responsive hidden md:block">
-                <table class="table align-middle">
+            <div class="modern-table-container">
+                <table class="modern-table">
                     <thead>
                         <tr>
                             <th>Application</th>
                             <th>Institute</th>
-                            <th>Contact</th>
-                            <th>Location</th>
+                            <th class="col-priority-2">Contact</th>
+                            <th class="col-priority-3">Location</th>
                             <th>Status</th>
-                            <th>Submitted</th>
-                            <th class="text-end">Actions</th>
+                            <th class="col-priority-3">Submitted</th>
+                            <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $r):
                             $st = (string)$r['status'];
-                            $badgeCls = match ($st) {
-                                'approved'     => 'bg-emerald-100 text-emerald-800',
-                                'rejected'     => 'bg-rose-100 text-rose-800',
-                                'under_review' => 'bg-sky-100 text-sky-800',
-                                default        => 'bg-amber-100 text-amber-800',
+                            $pillCls = match ($st) {
+                                'approved'     => 'is-active',
+                                'rejected'     => 'is-inactive',
+                                'under_review' => 'is-info',
+                                default        => 'is-warning',
                             };
                             $sugUser = generateSuggestedInstituteUsername((string)$r['institute_name'], $suggestedCode);
                         ?>
                         <tr>
                             <td>
-                                <span class="font-mono font-bold text-slate-800 text-xs"><?= e($r['inquiry_no']) ?></span>
+                                <span class="tbl-code-pill font-bold"><?= e($r['inquiry_no']) ?></span>
                                 <?php if (!empty($r['approved_centre_code'])): ?>
                                     <div class="font-mono text-xs text-sky-700 mt-1"><?= e($r['approved_centre_code']) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div class="font-semibold text-slate-900"><?= e($r['institute_name']) ?></div>
-                                <div class="text-xs text-slate-500"><?= e($r['institute_type']) ?><?= !empty($r['registration_no']) ? ' • Reg: ' . e($r['registration_no']) : '' ?></div>
+                                <div class="tbl-primary-text"><?= e($r['institute_name']) ?></div>
+                                <div class="tbl-sub-text"><?= e($r['institute_type']) ?><?= !empty($r['registration_no']) ? ' • Reg: ' . e($r['registration_no']) : '' ?></div>
+                            </td>
+                            <td class="col-priority-2">
+                                <div class="text-xs font-semibold text-slate-800"><?= e($r['contact_person']) ?></div>
+                                <div class="tbl-sub-text"><?= e($r['mobile']) ?> • <?= e($r['email']) ?></div>
+                            </td>
+                            <td class="col-priority-3">
+                                <div class="text-xs font-medium"><?= e($r['city']) ?>, <?= e($r['state']) ?></div>
+                                <div class="tbl-sub-text">PIN: <?= e($r['pincode']) ?></div>
                             </td>
                             <td>
-                                <div class="text-sm font-medium"><?= e($r['contact_person']) ?></div>
-                                <div class="text-xs text-slate-500"><?= e($r['mobile']) ?> • <?= e($r['email']) ?></div>
-                            </td>
-                            <td>
-                                <div class="text-sm"><?= e($r['city']) ?>, <?= e($r['state']) ?></div>
-                                <div class="text-xs text-slate-500">PIN: <?= e($r['pincode']) ?></div>
-                            </td>
-                            <td>
-                                <span class="badge <?= $badgeCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
                                 <?php if ($st === 'rejected' && !empty($r['rejection_reason'])): ?>
                                     <div class="text-xs text-rose-700 mt-1"><?= e(mb_strimwidth((string)$r['rejection_reason'], 0, 50, '...')) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
-                            <td class="text-end">
+                            <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
+                            <td class="table-col-actions text-right">
                                 <div class="inline-flex flex-wrap gap-1 justify-end">
                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                         data-bs-toggle="modal" data-bs-target="#viewAppModal"
@@ -308,47 +420,59 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                 </table>
             </div>
 
-            <!-- Mobile Cards -->
-            <div class="grid gap-3 md:hidden">
+            <!-- Mobile App-Like Cards (<= 768px) -->
+            <div class="cards-grid">
                 <?php foreach ($rows as $r):
                     $st = (string)$r['status'];
+                    $pillCls = match ($st) {
+                        'approved'     => 'is-active',
+                        'rejected'     => 'is-inactive',
+                        'under_review' => 'is-info',
+                        default        => 'is-warning',
+                    };
                     $sugUser = generateSuggestedInstituteUsername((string)$r['institute_name'], $suggestedCode);
                 ?>
-                <div class="border border-slate-200 rounded-2xl p-4 bg-white">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="font-mono text-xs text-slate-500"><?= e($r['inquiry_no']) ?></div>
-                            <div class="font-bold text-slate-900"><?= e($r['institute_name']) ?></div>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e($r['institute_name']) ?></div>
+                                <div class="mv-card-sub truncate"><?= e($r['inquiry_no']) ?> &bull; <?= e($r['city']) ?>, <?= e($r['state']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
                         </div>
-                        <span class="badge bg-slate-100 text-slate-800"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
-                    </div>
-                    <div class="text-xs text-slate-600 mt-2">
-                        <div><?= e($r['contact_person']) ?> • <?= e($r['mobile']) ?></div>
-                        <div><?= e($r['city']) ?>, <?= e($r['state']) ?></div>
-                    </div>
-                    <div class="flex flex-wrap gap-2 mt-3">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'>Details</button>
-                        <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
-                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#approveAppModal"
-                            data-id="<?= (int)$r['id'] ?>" data-inquiry-no="<?= e($r['inquiry_no']) ?>"
-                            data-name="<?= e($r['institute_name']) ?>" data-email="<?= e($r['email']) ?>"
-                            data-city="<?= e($r['city'] . ', ' . $r['state']) ?>" data-sug-user="<?= e($sugUser) ?>">Approve</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectAppModal"
-                            data-id="<?= (int)$r['id'] ?>" data-name="<?= e($r['institute_name']) ?>">Reject</button>
-                        <?php endif; ?>
+                        <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Contact</span>
+                                <span class="mv-meta-val truncate"><?= e($r['contact_person']) ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Mobile</span>
+                                <span class="mv-meta-val"><?= e($r['mobile']) ?></span>
+                            </div>
+                        </div>
+                        <div class="mv-card-actions">
+                            <button type="button" class="mv-card-btn" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'>Details</button>
+                            <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
+                            <button type="button" class="mv-card-btn mv-card-btn--success" data-bs-toggle="modal" data-bs-target="#approveAppModal"
+                                data-id="<?= (int)$r['id'] ?>" data-inquiry-no="<?= e($r['inquiry_no']) ?>"
+                                data-name="<?= e($r['institute_name']) ?>" data-email="<?= e($r['email']) ?>"
+                                data-city="<?= e($r['city'] . ', ' . $r['state']) ?>" data-sug-user="<?= e($sugUser) ?>">Approve</button>
+                            <button type="button" class="mv-card-btn mv-card-btn--danger" data-bs-toggle="modal" data-bs-target="#rejectAppModal"
+                                data-id="<?= (int)$r['id'] ?>" data-name="<?= e($r['institute_name']) ?>">Reject</button>
+                            <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
+                            <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="mv-card-btn mv-card-btn--primary">Open Institute</a>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
                 <?php endforeach; ?>
             </div>
-
-            <?php if ($totalPages > 1): ?>
-            <nav class="mt-4 flex justify-center gap-1">
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                <a href="applications.php?<?= e(http_build_query(array_merge($filters, ['page' => $p]))) ?>" class="btn btn-sm <?= $p === $page ? 'btn-primary' : 'btn-outline-secondary' ?>"><?= $p ?></a>
-                <?php endfor; ?>
-            </nav>
-            <?php endif; ?>
         <?php endif; ?>
+    </section>
+
+    <!-- Pagination -->
+    <?= renderListingPagination('applications.php', $appQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'application(s)') ?>
     </div>
 
     <!-- View Details Modal -->

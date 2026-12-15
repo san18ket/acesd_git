@@ -183,7 +183,7 @@ function listStudents(array $filters = [], int $page = 1, int $limit = 10): arra
         $scope = (string)$filters['institute_scope'];
         if ($scope === 'acetech') {
             $where[] = "UPPER(COALESCE(s.`source_system`, '')) = 'ACETECH'";
-        } elseif ($scope === 'external_partners') {
+        } elseif ($scope === 'external_partners' || $scope === 'external_partner') {
             $where[] = 'EXISTS (SELECT 1 FROM `student_courses` scI WHERE scI.`student_id` = s.`id` AND scI.`centre_id` IS NOT NULL)';
         }
     }

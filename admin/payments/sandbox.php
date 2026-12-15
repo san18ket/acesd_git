@@ -75,20 +75,25 @@ $flashError   = flashGet('sbx_error');
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
-    <div class="page-header flex justify-between items-center flex-wrap gap-3">
-        <div>
-            <div class="text-xs font-bold uppercase text-amber-700" style="letter-spacing:.08em;">
-                <i class="fas fa-flask mr-1"></i> Internal Sandbox Simulator &bull; TEST MODE ONLY
-            </div>
-            <h1 class="page-title">Sandbox Payment Workflow Tester</h1>
-        </div>
-        <div class="flex gap-2">
-            <span class="badge <?= $sandboxEnabled ? 'bg-amber-100 text-amber-800 border border-amber-300 px-3 py-2' : 'bg-red-100 text-red-700 px-3 py-2' ?>">
-                TEST MODE: <?= $sandboxEnabled ? 'ENABLED (NO REAL MONEY)' : 'DISABLED IN ENV' ?>
-            </span>
-            <a href="index.php" class="btn-outline-grad">Transactions Log</a>
-        </div>
-    </div>
+    <div class="bookings-page-view">
+    <?= renderListingMobileHeader([
+        'title'       => 'Sandbox Tester',
+        'back_url'    => adminUrl('payments/index.php'),
+        'action_html' => '<a href="index.php" class="mv-add-btn"><i class="fa-solid fa-credit-card"></i><span>Transactions</span></a>',
+        'show_search' => false,
+    ]) ?>
+
+    <?= renderListingPageHeader([
+        'title'       => 'Sandbox Payment Workflow Tester',
+        'description' => 'Internal simulation tool for test orders and payment outcomes — isolated from live production revenue.',
+        'badge'       => $sandboxEnabled ? 'TEST MODE: ENABLED' : 'TEST MODE: DISABLED',
+        'breadcrumbs' => [
+            ['label' => 'Admin', 'url' => adminUrl('index.php')],
+            ['label' => 'Payments', 'url' => adminUrl('payments/index.php')],
+            ['label' => 'Sandbox Tester'],
+        ],
+        'actions'     => '<a href="index.php" class="btn btn-outline"><i class="fa-solid fa-credit-card"></i><span>Transactions Log</span></a>',
+    ]) ?>
 
     <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs mb-5">
         <strong>Strict Sandbox Isolation:</strong> Transactions executed here use fictional sandbox references (<code>SBX-</code> / <code>TXN-SBX-</code>), never collect real card/UPI/banking credentials, and are strictly excluded from verified production revenue. Sandbox execution is automatically blocked when <code>APP_ENV=production</code>.
@@ -199,34 +204,35 @@ $flashError   = flashGet('sbx_error');
         </div>
     </div>
 
-    <div class="glass-card">
-        <h6 class="font-bold text-sm text-[#082038] mb-3">Recent Sandbox Orders (TEST MODE)</h6>
-        <div class="overflow-x-auto">
-            <table class="table w-full text-sm">
-                <thead>
-                    <tr>
-                        <th>Order Ref</th>
-                        <th>Student Account</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                        <th>Fulfilled At</th>
-                        <th class="text-right">Inspect</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($sandboxOrders)): ?>
+    <section class="table-card">
+        <?= renderListingSectionHeader('Recent Sandbox Orders (TEST MODE)', count($sandboxOrders)) ?>
+        <?php if (empty($sandboxOrders)): ?>
+            <?= renderListingEmptyState('No Sandbox Orders Yet', 'Create a synthetic sandbox order above to simulate payment attempts.', '', 'fas fa-flask') ?>
+        <?php else: ?>
+            <div class="modern-table-container">
+                <table class="modern-table">
+                    <thead>
                         <tr>
-                            <td colspan="6" class="text-center py-8 text-slate-400">No sandbox orders created yet.</td>
+                            <th>Order Ref</th>
+                            <th>Student Account</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th class="col-priority-3">Fulfilled At</th>
+                            <th class="table-col-actions text-right">Inspect</th>
                         </tr>
-                    <?php else: ?>
-                        <?php foreach ($sandboxOrders as $ord): ?>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($sandboxOrders as $ord):
+                            $st = (string)$ord['status'];
+                            $pillCls = $st === 'paid' ? 'is-active' : (in_array($st, ['failed', 'cancelled', 'expired'], true) ? 'is-inactive' : 'is-warning');
+                        ?>
                             <tr>
-                                <td class="font-mono font-bold"><?= e($ord['order_ref']) ?></td>
-                                <td><?= e($ord['account_name']) ?> (<?= e($ord['account_code']) ?>)</td>
-                                <td><?= e($ord['currency']) ?> <?= e($ord['total_amount']) ?></td>
-                                <td class="uppercase font-bold text-xs"><?= e($ord['status']) ?></td>
-                                <td class="text-xs text-slate-500"><?= e($ord['fulfilled_at'] ?: '-') ?></td>
-                                <td class="text-right">
+                                <td><code class="tbl-code-pill font-bold"><?= e($ord['order_ref']) ?></code></td>
+                                <td><span class="tbl-primary-text"><?= e($ord['account_name']) ?></span> <span class="tbl-sub-text">(<?= e($ord['account_code']) ?>)</span></td>
+                                <td class="font-mono font-bold text-xs"><?= e($ord['currency']) ?> <?= e($ord['total_amount']) ?></td>
+                                <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span></td>
+                                <td class="col-priority-3 text-xs text-slate-500"><?= e($ord['fulfilled_at'] ?: '-') ?></td>
+                                <td class="table-col-actions text-right">
                                     <div class="inline-flex gap-1">
                                         <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="btn btn-sm btn-outline-secondary">Details</a>
                                         <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
@@ -241,10 +247,42 @@ $flashError   = flashGet('sbx_error');
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile App-Like Cards -->
+            <div class="cards-grid">
+                <?php foreach ($sandboxOrders as $ord):
+                    $st = (string)$ord['status'];
+                    $pillCls = $st === 'paid' ? 'is-active' : (in_array($st, ['failed', 'cancelled', 'expired'], true) ? 'is-inactive' : 'is-warning');
+                ?>
+                <div class="mv-booking-card-wrapper">
+                    <div class="mv-booking-card">
+                        <div class="mv-card-header">
+                            <div class="min-w-0">
+                                <div class="mv-card-title truncate"><?= e($ord['order_ref']) ?></div>
+                                <div class="mv-card-sub truncate"><?= e($ord['account_name']) ?> &bull; <?= e($ord['currency']) ?> <?= e($ord['total_amount']) ?></div>
+                            </div>
+                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span>
+                        </div>
+                        <div class="mv-card-actions">
+                            <a href="<?= e(adminUrl('orders/view.php?id=' . (int)$ord['id'])) ?>" class="mv-card-btn mv-card-btn--primary">Details</a>
+                            <?php if ($ord['status'] === 'pending' && $sandboxEnabled): ?>
+                                <form method="POST" class="inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="cancel_order" />
+                                    <input type="hidden" name="order_id" value="<?= (int)$ord['id'] ?>" />
+                                    <button type="submit" class="mv-card-btn mv-card-btn--danger">Cancel</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
     </div>
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
