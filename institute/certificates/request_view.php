@@ -74,19 +74,18 @@ $payBadge = match ($effPay) {
     default             => renderListingStatusPill('Unpaid', 'danger'),
 };
 
-$certViewUrl = ($st === 'issued' && !empty($row['certificate_id']))
-    ? instituteUrl('certificates/view.php?id=' . (int)$row['certificate_id'])
+$certVerifyUrl = ($st === 'issued' && !empty($row['official_cert_code']))
+    ? appUrl('verify-certificate.php?id=' . urlencode((string)$row['official_cert_code']))
     : '';
-$certDlUrl   = $certViewUrl !== '' ? $certViewUrl . '&download=1' : '';
+$payPageUrl    = instituteUrl('payments/pay.php?request_id=' . $reqId);
 
 $canMakePayment = ($outstMinor > 0 && $st !== 'rejected' && $st !== 'issued' && empty($elig['is_payment_settled']) && ($elig['primary_action_key'] ?? '') !== 'verify_payment' && !instituteIsReadOnly());
 
 $hdrActions = '<a href="' . e(instituteUrl('certificates/requests.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Requests</span></a>';
-if ($certViewUrl !== '') {
-    $hdrActions .= '<a href="' . e($certViewUrl) . '" target="_blank" class="btn btn-outline"><i class="fas fa-award text-emerald-600"></i><span>View Certificate</span></a>'
-                 . '<a href="' . e($certDlUrl) . '" target="_blank" class="btn btn-primary"><i class="fas fa-download"></i><span>Download Certificate</span></a>';
-} elseif ($canMakePayment) {
-    $hdrActions .= '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="btn btn-primary"><i class="fas fa-indian-rupee-sign"></i><span>Make Payment</span></a>';
+if ($certVerifyUrl !== '') {
+    $hdrActions .= '<a href="' . e($certVerifyUrl) . '" target="_blank" class="btn btn-primary"><i class="fas fa-shield-check"></i><span>Public Verification</span></a>';
+} elseif ($st !== 'rejected') {
+    $hdrActions .= '<a href="' . e($payPageUrl) . '" class="btn btn-primary"><i class="fas fa-indian-rupee-sign"></i><span>Payment Details</span></a>';
 }
 
 $flashOk  = flashGet('inst_creq_view_ok');
@@ -105,9 +104,9 @@ $flashErr = flashGet('inst_creq_view_err');
         'title'       => (string)$row['request_no'],
         'back_url'    => instituteUrl('certificates/requests.php'),
         'show_search' => false,
-        'action_html' => $certDlUrl !== ''
-            ? '<a href="' . e($certDlUrl) . '" target="_blank" class="mv-add-btn"><i class="fas fa-download"></i><span>Certificate</span></a>'
-            : ($canMakePayment ? '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="mv-add-btn"><i class="fas fa-rupee-sign"></i><span>Pay Fee</span></a>' : ''),
+        'action_html' => $certVerifyUrl !== ''
+            ? '<a href="' . e($certVerifyUrl) . '" target="_blank" class="mv-add-btn"><i class="fas fa-shield-check"></i><span>Verify</span></a>'
+            : ($st !== 'rejected' ? '<a href="' . e($payPageUrl) . '" class="mv-add-btn"><i class="fas fa-rupee-sign"></i><span>Payment</span></a>' : ''),
     ]) ?>
 
     <?= renderListingPageHeader([
@@ -188,12 +187,12 @@ $flashErr = flashGet('inst_creq_view_err');
             <div class="vd-kv"><span class="vd-k">Rejection Reason</span><span class="vd-v text-rose-700 font-medium"><?= e($row['rejection_reason']) ?></span></div>
             <?php endif; ?>
             <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-2">
-                <?php if ($certViewUrl !== ''): ?>
-                    <a href="<?= e($certViewUrl) ?>" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-award mr-1"></i> View Certificate</a>
-                    <a href="<?= e($certDlUrl) ?>" target="_blank" class="btn btn-sm btn-success"><i class="fas fa-download mr-1"></i> Download Certificate</a>
-                <?php elseif ($canMakePayment): ?>
-                    <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-primary"><i class="fas fa-indian-rupee-sign mr-1"></i> Make Payment</a>
-                <?php elseif ($st === 'correction_required' && !instituteIsReadOnly()): ?>
+                <?php if ($certVerifyUrl !== ''): ?>
+                    <a href="<?= e($certVerifyUrl) ?>" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-shield-check mr-1"></i> Public Verification</a>
+                <?php elseif ($st !== 'rejected' && $canMakePayment): ?>
+                    <a href="<?= e($payPageUrl) ?>" class="btn btn-sm btn-primary"><i class="fas fa-indian-rupee-sign mr-1"></i> Payment Details</a>
+                <?php endif; ?>
+                <?php if ($st === 'correction_required' && !instituteIsReadOnly()): ?>
                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#resubmitModal"><i class="fas fa-edit mr-1"></i> Fix &amp; Resubmit</button>
                 <?php endif; ?>
                 <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$row['student_id'])) ?>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user mr-1"></i> Student Profile</a>
@@ -208,7 +207,7 @@ $flashErr = flashGet('inst_creq_view_err');
                 <i class="fas fa-receipt text-sky-600 mr-1.5"></i>Payment Submissions &amp; Allocations
             </h5>
             <?php if ($canMakePayment): ?>
-                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus mr-1"></i> Submit Payment</a>
+                <a href="<?= e($payPageUrl) ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus mr-1"></i> Submit Payment</a>
             <?php endif; ?>
         </div>
 
@@ -223,6 +222,7 @@ $flashErr = flashGet('inst_creq_view_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Payment No.</th>
                             <th>Method &amp; Ref</th>
                             <th>Payment Date</th>
@@ -232,7 +232,8 @@ $flashErr = flashGet('inst_creq_view_err');
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($payments as $p):
+                        <?php foreach ($payments as $idx => $p):
+                            $srNo = $idx + 1;
                             $pst = (string)($p['status'] ?? '');
                             $pstPill = match ($pst) {
                                 'verified'             => renderListingStatusPill('Verified', 'success'),
@@ -243,6 +244,7 @@ $flashErr = flashGet('inst_creq_view_err');
                             };
                         ?>
                         <tr>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td class="font-mono font-bold text-xs text-slate-900"><?= e($p['payment_no']) ?></td>
                             <td class="text-xs text-slate-700" title="Ref: <?= e($p['transaction_reference'] ?: 'N/A') ?>">
                                 <?= e(strtoupper(str_replace('_', ' ', (string)$p['payment_method']))) ?> &bull; <span class="font-mono"><?= e($p['transaction_reference'] ?: 'N/A') ?></span>

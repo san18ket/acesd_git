@@ -95,7 +95,7 @@ $flashErr = flashGet('inst_creq_err');
     <section class="table-card">
         <?= renderListingSectionHeader('Eligible Completed Students', count($eligible)) ?>
         <?php if (empty($eligible)): ?>
-            <?= renderListingEmptyState('No Eligible Students Awaiting Request', 'No completed enrollments are awaiting certificate request submission.', '<a href="' . e(instituteUrl('courses/completion.php')) . '" class="btn btn-primary">Mark Course Completion</a>', 'fas fa-certificate') ?>
+            <?= renderListingEmptyState('No Eligible Students Awaiting Request', 'No completed enrollments are awaiting certificate request submission.', '<a href="' . e(instituteUrl('students/index.php?status=active')) . '" class="btn btn-primary">Mark Course Completion</a>', 'fas fa-certificate') ?>
         <?php else: ?>
             <form method="POST" id="certRequestBatchForm">
                 <?= instituteCsrfField() ?>
@@ -104,7 +104,8 @@ $flashErr = flashGet('inst_creq_err');
                         <thead>
                             <tr>
                                 <th style="width:36px;"><input type="checkbox" id="chkAll" onchange="toggleAllCertReq(this.checked)" aria-label="Select all" /></th>
-                                <th>Student &amp; ID</th>
+                                <th class="col-priority-1" style="width:68px;">Sr. No.</th>
+                                <th>Student</th>
                                 <th>Course &amp; Enroll No.</th>
                                 <th class="col-priority-3">Centre Code</th>
                                 <th class="col-priority-2">Completion Date &amp; Grade</th>
@@ -112,14 +113,15 @@ $flashErr = flashGet('inst_creq_err');
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($eligible as $el):
+                            <?php foreach ($eligible as $idx => $el):
+                                $srNo  = $idx + 1;
                                 $scVal = (int)$el['student_course_id'];
                             ?>
                             <tr>
                                 <td><input type="checkbox" name="student_course_ids[]" value="<?= $scVal ?>" class="req-chk form-check-input" onchange="syncReqChk(this)" /></td>
-                                <td>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
+                                <td title="<?= e($el['student_name'] . ' (' . $el['student_code'] . ')') ?>">
                                     <div class="tbl-primary-text"><?= e($el['student_name']) ?></div>
-                                    <div class="font-mono text-xs text-sky-700"><?= e($el['student_code']) ?></div>
                                 </td>
                                 <td>
                                     <div class="font-semibold text-xs"><?= e($el['course_title']) ?></div>
@@ -136,7 +138,8 @@ $flashErr = flashGet('inst_creq_err');
 
                 <!-- Mobile App-Like Selectable Cards (<= 768px) -->
                 <div class="cards-grid">
-                    <?php foreach ($eligible as $el):
+                    <?php foreach ($eligible as $idx => $el):
+                        $srNo  = $idx + 1;
                         $scVal = (int)$el['student_course_id'];
                     ?>
                     <div class="mv-booking-card-wrapper">
@@ -145,8 +148,11 @@ $flashErr = flashGet('inst_creq_err');
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <input type="checkbox" value="<?= $scVal ?>" class="req-chk-mob form-check-input" onchange="syncReqChk(this)" />
                                     <div class="min-w-0">
-                                        <div class="mv-card-title truncate"><?= e($el['student_name']) ?></div>
-                                        <div class="mv-card-sub"><?= e($el['student_code']) ?> &bull; <?= e($el['course_title']) ?></div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                            <div class="mv-card-title truncate"><?= e($el['student_name']) ?></div>
+                                        </div>
+                                        <div class="mv-card-sub"><?= e($el['course_title']) ?></div>
                                     </div>
                                 </div>
                                 <span class="font-mono font-bold text-xs text-[#002d54]">&#8377;<?= number_format((float)$el['certification_fee'], 0) ?></span>

@@ -62,7 +62,7 @@ $flashErr = flashGet('inst_pay_err');
     <?= renderListingMobileHeader([
         'title'               => $view === 'outstanding' ? 'Outstanding Fees' : ($view === 'receipts' ? 'Payment Receipts' : 'Payments'),
         'back_url'            => instituteUrl('dashboard.php'),
-        'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="mv-add-btn"><i class="fa-solid fa-plus"></i><span>Submit</span></a>' : '',
+        'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('certificates/requests.php?filter=payment_pending')) . '" class="mv-add-btn"><i class="fa-solid fa-indian-rupee-sign"></i><span>Pay</span></a>' : '',
         'form_action'         => appUrl('institute/payments/index.php'),
         'hidden_inputs'       => $ctxHidden,
         'show_search'         => false,
@@ -74,7 +74,7 @@ $flashErr = flashGet('inst_pay_err');
         ? '<a href="' . e(instituteUrl('payments/index.php')) . '" class="btn btn-outline"><i class="fas fa-history"></i><span>Payment History</span></a>'
         : '<a href="' . e(instituteUrl('payments/index.php?view=outstanding')) . '" class="btn btn-outline"><i class="fas fa-file-invoice-dollar"></i><span>Outstanding Dues</span></a>';
     if (!instituteIsReadOnly()) {
-        $hdrActions .= '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="btn btn-primary"><i class="fas fa-plus"></i><span>Submit Payment</span></a>';
+        $hdrActions .= '<a href="' . e(instituteUrl('certificates/requests.php?filter=payment_pending')) . '" class="btn btn-primary"><i class="fas fa-indian-rupee-sign"></i><span>Pay Request Fee</span></a>';
     }
     echo renderListingPageHeader([
         'title'       => 'Institute Certification Payments',
@@ -130,11 +130,13 @@ $flashErr = flashGet('inst_pay_err');
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th>Request ID</th><th>Student</th><th class="col-priority-2">Course</th><th class="col-priority-2 text-right">Fee</th><th class="col-priority-3 text-right">Verified</th><th class="col-priority-3 text-right">Pending</th><th class="text-right">Outstanding</th></tr></thead>
+                    <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Student</th><th class="col-priority-2">Course</th><th class="col-priority-2 text-right">Fee</th><th class="col-priority-3 text-right">Verified</th><th class="col-priority-3 text-right">Pending</th><th class="text-right">Outstanding</th></tr></thead>
                     <tbody>
-                        <?php foreach ($outstanding as $o): ?>
+                        <?php foreach ($outstanding as $idx => $o):
+                            $srNo = $idx + 1;
+                        ?>
                         <tr>
-                            <td class="font-mono font-bold text-xs text-[#082038]"><?= e($o['request_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="<?= e($o['request_no']) ?>"><?= $srNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($o['student_name'] . ' (' . $o['student_code'] . ')') ?>"><?= e($o['student_name']) ?></td>
                             <td class="col-priority-2 text-xs text-slate-700" title="<?= e($o['course_title']) ?>"><?= e($o['course_title']) ?></td>
                             <td class="col-priority-2 text-right font-mono text-xs">&#8377;<?= number_format((float)$o['certification_fee'], 2) ?></td>
@@ -148,13 +150,18 @@ $flashErr = flashGet('inst_pay_err');
             </div>
 
             <div class="cards-grid">
-                <?php foreach ($outstanding as $o): ?>
+                <?php foreach ($outstanding as $idx => $o):
+                    $srNo = $idx + 1;
+                ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e($o['student_name']) ?></div>
-                                <div class="mv-card-sub"><?= e($o['request_no']) ?> &bull; <?= e($o['course_title']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e($o['student_name']) ?></div>
+                                </div>
+                                <div class="mv-card-sub"><?= e($o['course_title']) ?></div>
                             </div>
                             <span class="cust-toggle-pill is-inactive">&#8377;<?= number_format((float)$o['outstanding_amount'], 2) ?> Due</span>
                         </div>
@@ -166,20 +173,21 @@ $flashErr = flashGet('inst_pay_err');
     <?php else: ?>
         <?= renderListingSectionHeader($view === 'receipts' ? 'Verified Payment Receipts' : 'Payment History', $total, 'totalRecordsPill') ?>
         <?php if (empty($rows)): ?>
-            <?= renderListingEmptyState('No Payments Submitted Yet', 'Submit certification fee payments after raising certificate requests.', !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('payments/submit.php')) . '" class="btn btn-primary">+ Submit Payment</a>' : '', 'fas fa-receipt') ?>
+            <?= renderListingEmptyState('No Payments Submitted Yet', 'Submit certification fee payments from Certificate Requests.', !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('certificates/requests.php?filter=payment_pending')) . '" class="btn btn-primary">View Payable Requests</a>' : '', 'fas fa-receipt') ?>
         <?php else: ?>
             <div class="modern-table-container">
                 <table class="modern-table">
-                    <thead><tr><th>Payment ID</th><th>Amount</th><th class="col-priority-2">Method</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Actions</th></tr></thead>
+                    <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Amount</th><th class="col-priority-2">Method</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Actions</th></tr></thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php foreach ($rows as $idx => $r):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
                             $pid = (int)$r['id'];
                             $st  = (string)$r['status'];
                             $pillCls = $st === 'verified' ? 'is-active' : ($st === 'pending_verification' ? 'is-warning' : 'is-inactive');
                             $shortSt = $st === 'pending_verification' ? 'Unverified' : ucfirst($st);
                         ?>
                         <tr>
-                            <td class="font-mono font-bold text-xs text-[#082038]" title="<?= !empty($r['receipt_no']) ? 'Receipt: ' . e($r['receipt_no']) : '' ?>"><?= e($r['payment_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="<?= e($r['payment_no'] . (!empty($r['receipt_no']) ? ' | Receipt: ' . $r['receipt_no'] : '')) ?>"><?= $srNo ?></td>
                             <td class="font-bold font-mono text-xs">&#8377;<?= number_format((float)$r['amount'], 2) ?></td>
                             <td class="col-priority-2 text-xs text-slate-600" title="Ref: <?= e($r['transaction_reference'] ?: '—') ?>"><?= e(ucwords(str_replace('_', ' ', (string)$r['payment_method']))) ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['payment_date']))) ?></td>
@@ -203,7 +211,8 @@ $flashErr = flashGet('inst_pay_err');
             </div>
 
             <div class="cards-grid">
-                <?php foreach ($rows as $r):
+                <?php foreach ($rows as $idx => $r):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
                     $pid = (int)$r['id'];
                     $st  = (string)$r['status'];
                     $pillCls = $st === 'verified' ? 'is-active' : ($st === 'pending_verification' ? 'is-warning' : 'is-inactive');
@@ -212,8 +221,11 @@ $flashErr = flashGet('inst_pay_err');
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title font-mono">&#8377;<?= number_format((float)$r['amount'], 2) ?></div>
-                                <div class="mv-card-sub"><?= e($r['payment_no']) ?> &bull; <?= e($r['payment_date']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title font-mono">&#8377;<?= number_format((float)$r['amount'], 2) ?></div>
+                                </div>
+                                <div class="mv-card-sub"><?= e($r['payment_date']) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span>
                         </div>

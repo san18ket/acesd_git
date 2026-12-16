@@ -3,10 +3,50 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    instituteAssertWritable(instituteUrl('students/index.php'));
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        flashSet('inst_stu_err', 'Security token invalid or expired.');
+    } else {
+        $act  = (string)($_POST['action'] ?? '');
+        $scId = (int)($_POST['student_course_id'] ?? 0);
+        if ($scId <= 0) {
+            flashSet('inst_stu_err', 'Invalid enrollment selection.');
+        } elseif ($act === 'mark_complete') {
+            $res = markInstituteCourseCompleted(
+                INSTITUTE_CENTRE_ID,
+                $scId,
+                $_POST,
+                INSTITUTE_ACCOUNT_ID > 0 ? INSTITUTE_ACCOUNT_ID : null,
+                INSTITUTE_IS_DELEGATED ? INSTITUTE_ADMIN_ID : null
+            );
+            flashSet(!empty($res['success']) ? 'inst_stu_ok' : 'inst_stu_err', (string)($res['message'] ?? 'Updated.'));
+        } elseif ($act === 'request_certificate') {
+            $res = submitCertificateRequests(
+                INSTITUTE_CENTRE_ID,
+                [$scId],
+                ['remarks' => trim((string)($_POST['remarks'] ?? ''))],
+                INSTITUTE_ACCOUNT_ID > 0 ? INSTITUTE_ACCOUNT_ID : null,
+                INSTITUTE_IS_DELEGATED ? INSTITUTE_ADMIN_ID : null
+            );
+            if (!empty($res['success'])) {
+                $rno = (string)($res['created'][0]['request_no'] ?? '');
+                flashSet('inst_stu_ok', 'Certificate request submitted' . ($rno !== '' ? " ({$rno})" : '') . '. Open Certificate Requests to submit certification payment.');
+            } else {
+                flashSet('inst_stu_err', (string)($res['message'] ?? 'Unable to submit certificate request.'));
+            }
+        } else {
+            flashSet('inst_stu_err', 'Unsupported action.');
+        }
+    }
+    header('Location: ' . instituteUrl('students/index.php'));
+    exit;
+}
+
 $page     = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw = (int)($_GET['limit'] ?? 20);
 $limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 20;
-$status   = trim((string)($_GET['status'] ?? 'all'));
+$status   = 'active'; // Only active enrollments on this page
 $source   = trim((string)($_GET['source'] ?? 'all'));
 $courseId = (int)($_GET['course_id'] ?? 0);
 $search   = trim((string)($_GET['search'] ?? ''));
@@ -37,25 +77,18 @@ $stStmt = getPdo()->prepare("
 $stStmt->execute([':cid' => INSTITUTE_CENTRE_ID]);
 $instStuStats = $stStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'active_cnt' => 0, 'completed_cnt' => 0, 'certified_cnt' => 0];
 
-$titleLabel = match ($status) {
-    'active'    => 'Active Students',
-    'completed' => 'Completed Students',
-    'certified' => 'Certified Students',
-    default     => 'All Students',
-};
+$titleLabel = 'Active Students';
 
 $instStuKpiCards = [
-    ['kpi_key' => 'all', 'label' => 'All Enrollments', 'value' => (int)($instStuStats['total'] ?? 0), 'sub' => 'Institute student records', 'icon' => 'fa-solid fa-users', 'icon_class' => 'icon-navy', 'tone' => 'navy', 'selected' => ($status === 'all'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'all'],
-    ['kpi_key' => 'active', 'label' => 'Active Training', 'value' => (int)($instStuStats['active_cnt'] ?? 0), 'sub' => 'Ongoing students', 'icon' => 'fa-solid fa-user-clock', 'icon_class' => 'icon-sky', 'tone' => 'sky', 'selected' => ($status === 'active'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'active'],
-    ['kpi_key' => 'completed', 'label' => 'Completed Course', 'value' => (int)($instStuStats['completed_cnt'] ?? 0), 'sub' => 'Ready for certification', 'icon' => 'fa-solid fa-clipboard-check', 'icon_class' => 'icon-teal', 'tone' => 'teal', 'selected' => ($status === 'completed'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'completed'],
-    ['kpi_key' => 'certified', 'label' => 'Certified Students', 'value' => (int)($instStuStats['certified_cnt'] ?? 0), 'sub' => 'Issued ACESD certificates', 'icon' => 'fa-solid fa-certificate', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => ($status === 'certified'), 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'certified'],
+    ['kpi_key' => 'active', 'label' => 'Active Students', 'value' => (int)($instStuStats['active_cnt'] ?? 0), 'sub' => 'Ongoing training', 'icon' => 'fa-solid fa-user-clock', 'icon_class' => 'icon-sky', 'tone' => 'sky', 'selected' => true, 'clickable' => false],
+    ['kpi_key' => 'completed', 'label' => 'Completed Students', 'value' => (int)($instStuStats['completed_cnt'] ?? 0), 'sub' => 'Ready for certification', 'icon' => 'fa-solid fa-clipboard-check', 'icon_class' => 'icon-teal', 'tone' => 'teal', 'selected' => false, 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'completed', 'href' => instituteUrl('students/completed.php')],
+    ['kpi_key' => 'certified', 'label' => 'Certified Students', 'value' => (int)($instStuStats['certified_cnt'] ?? 0), 'sub' => 'Issued ACESD certificates', 'icon' => 'fa-solid fa-certificate', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'selected' => false, 'clickable' => true, 'filter_key' => 'status', 'filter_val' => 'certified', 'href' => instituteUrl('students/completed.php?status=certified')],
 ];
 
 $instStuPills = [
-    ['label' => 'All', 'count' => (int)($instStuStats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
-    ['label' => 'Active', 'count' => (int)($instStuStats['active_cnt'] ?? 0), 'active' => ($status === 'active'), 'filter_key' => 'status', 'filter_val' => 'active'],
-    ['label' => 'Completed', 'count' => (int)($instStuStats['completed_cnt'] ?? 0), 'active' => ($status === 'completed'), 'filter_key' => 'status', 'filter_val' => 'completed'],
-    ['label' => 'Certified', 'count' => (int)($instStuStats['certified_cnt'] ?? 0), 'active' => ($status === 'certified'), 'filter_key' => 'status', 'filter_val' => 'certified'],
+    ['label' => 'Active', 'count' => (int)($instStuStats['active_cnt'] ?? 0), 'active' => true, 'filter_key' => 'status', 'filter_val' => 'active'],
+    ['label' => 'Completed', 'count' => (int)($instStuStats['completed_cnt'] ?? 0), 'active' => false, 'filter_key' => 'status', 'filter_val' => 'completed', 'href' => instituteUrl('students/completed.php')],
+    ['label' => 'Certified', 'count' => (int)($instStuStats['certified_cnt'] ?? 0), 'active' => false, 'filter_key' => 'status', 'filter_val' => 'certified', 'href' => instituteUrl('students/completed.php?status=certified')],
 ];
 
 $ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
@@ -64,7 +97,7 @@ $ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !=
 $ctxParam = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
     ? ['ctx' => INSTITUTE_ACTIVE_CONTEXT]
     : [];
-$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'all' ? 1 : 0) + ($source !== 'all' ? 1 : 0) + ($courseId > 0 ? 1 : 0);
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($source !== 'all' ? 1 : 0) + ($courseId > 0 ? 1 : 0);
 $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $source, 'course_id' => $courseId, 'search' => $search, 'limit' => $limit]);
 ?>
 <!doctype html>
@@ -80,7 +113,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
          data-listing-ajax="true"
          data-base-url="<?= e(appUrl('institute/students/index.php')) ?>"
          data-reset-url="<?= e(instituteUrl('students/index.php')) ?>"
-         data-default-status="all"
+         data-default-status="active"
          data-default-limit="20">
 
     <!-- Mobile App Bar Header (<= 768px) -->
@@ -162,12 +195,9 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
             </button>
         </div>
 
-        <select name="status" class="fbc-select" title="Training Status">
-            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
-            <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>Active Training</option>
-            <option value="completed" <?= $status === 'completed' ? 'selected' : '' ?>>Completed</option>
-            <option value="certified" <?= $status === 'certified' ? 'selected' : '' ?>>Certified</option>
-        </select>
+        <span class="fbc-badge fbc-badge--active" title="Showing active enrollments only">
+            <i class="fas fa-user-clock mr-1"></i> Active Only
+        </span>
 
         <select name="source" class="fbc-select" data-mobile-sync="mvFilterSource" title="Registration Source">
             <option value="all" <?= $source === 'all' ? 'selected' : '' ?>>All Sources</option>
@@ -217,7 +247,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Student ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Student</th>
                             <th>Course</th>
                             <th class="col-priority-3">Source</th>
@@ -227,13 +257,14 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php foreach ($rows as $idx => $r):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
                             $st = (string)$r['sc_status'];
                             $pillCls = $st === 'certified' ? 'is-active' : ($st === 'completed' ? 'is-info' : 'is-warning');
                         ?>
                         <tr>
-                            <td class="font-mono text-xs text-sky-700 font-bold"><?= e($r['student_code']) ?></td>
-                            <td title="<?= e($r['student_name'] . ' | ' . $r['mobile']) ?>">
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
+                            <td title="<?= e($r['student_name'] . ' (' . $r['student_code'] . ') | ' . $r['mobile']) ?>">
                                 <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="font-semibold text-[#082038] no-underline hover:text-sky-700"><?= e($r['student_name']) ?></a>
                             </td>
                             <td title="<?= e($r['course_title'] . (!empty($r['enrollment_no']) ? ' | ' . $r['enrollment_no'] : '')) ?>"><?= e($r['course_title']) ?></td>
@@ -255,10 +286,22 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                 <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
                                 <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Mark Complete</span></a>
-                                <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && !instituteIsReadOnly()): ?>
+                                    <button type="button" class="action-dropdown-item success js-open-mark-complete"
+                                        data-bs-toggle="modal" data-bs-target="#markCompleteModal"
+                                        data-sc-id="<?= (int)$r['student_course_id'] ?>"
+                                        data-student="<?= e($r['student_name']) ?>"
+                                        data-course="<?= e($r['course_title']) ?>"
+                                        data-enrolled="<?= e(!empty($r['enrolled_at']) ? substr((string)$r['enrolled_at'], 0, 10) : '') ?>">
+                                        <i class="fas fa-check-circle"></i> <span>Mark Complete</span>
+                                    </button>
+                                <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></a>
+                                    <form method="POST" class="m-0">
+                                        <?= instituteCsrfField() ?>
+                                        <input type="hidden" name="action" value="request_certificate" />
+                                        <input type="hidden" name="student_course_id" value="<?= (int)$r['student_course_id'] ?>" />
+                                        <button type="submit" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></button>
+                                    </form>
                                 <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
@@ -270,7 +313,8 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $r):
+                <?php foreach ($rows as $idx => $r):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
                     $st = (string)$r['sc_status'];
                     $pillCls = $st === 'certified' ? 'is-active' : ($st === 'completed' ? 'is-info' : 'is-warning');
                 ?>
@@ -278,8 +322,11 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="mv-card-title truncate no-underline block"><?= e($r['student_name']) ?></a>
-                                <div class="mv-card-sub"><?= e($r['student_code']) ?> &bull; <?= e($r['mobile']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="mv-card-title truncate no-underline block"><?= e($r['student_name']) ?></a>
+                                </div>
+                                <div class="mv-card-sub"><?= e($r['mobile']) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span>
                         </div>
@@ -302,10 +349,22 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
                             <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <a href="<?= e(instituteUrl('courses/completion.php')) ?>" class="action-dropdown-item success"><i class="fas fa-check-circle"></i> <span>Mark Complete</span></a>
-                            <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && !instituteIsReadOnly()): ?>
+                                <button type="button" class="action-dropdown-item success js-open-mark-complete"
+                                    data-bs-toggle="modal" data-bs-target="#markCompleteModal"
+                                    data-sc-id="<?= (int)$r['student_course_id'] ?>"
+                                    data-student="<?= e($r['student_name']) ?>"
+                                    data-course="<?= e($r['course_title']) ?>"
+                                    data-enrolled="<?= e(!empty($r['enrolled_at']) ? substr((string)$r['enrolled_at'], 0, 10) : '') ?>">
+                                    <i class="fas fa-check-circle"></i> <span>Mark Complete</span>
+                                </button>
+                            <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></a>
+                                <form method="POST" class="m-0">
+                                    <?= instituteCsrfField() ?>
+                                    <input type="hidden" name="action" value="request_certificate" />
+                                    <input type="hidden" name="student_course_id" value="<?= (int)$r['student_course_id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></button>
+                                </form>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
@@ -320,6 +379,120 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
     <?= renderListingPagination(appUrl('institute/students/index.php'), $stuQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'student(s)') ?>
     </div>
 
+    <!-- Mark Complete Modal -->
+    <div class="modal fade" id="markCompleteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" class="modal-content rounded-4 border-0 shadow-lg">
+                <?= instituteCsrfField() ?>
+                <input type="hidden" name="action" value="mark_complete" />
+                <input type="hidden" name="student_course_id" id="mcScId" />
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-bold text-slate-900"><i class="fas fa-check-circle text-emerald-600 mr-1.5"></i>Mark Course Completed</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body space-y-3 text-xs">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div>Student: <strong id="mcStudent"></strong></div>
+                        <div class="mt-0.5">Course: <strong id="mcCourse"></strong></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="form-label font-bold">Completion Date <span class="text-rose-600">*</span></label>
+                            <input type="date" name="completed_at" id="mcDate" value="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d')) ?>" required class="form-control form-control-sm" />
+                        </div>
+                        <div>
+                            <label class="form-label font-bold">Grade (Optional)</label>
+                            <select name="grade" class="form-select form-select-sm">
+                                <option value="">-- Select Grade --</option>
+                                <?php foreach (VALID_COMPLETION_GRADES as $gr): ?>
+                                    <option value="<?= e($gr) ?>"><?= e($gr) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label font-bold">Remarks (Optional)</label>
+                        <input type="text" name="remarks" maxlength="500" class="form-control form-control-sm" placeholder="Assessment or practical notes..." />
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-success font-semibold">Confirm Completion</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <?php include __DIR__ . '/../includes/footer.php'; ?>
+    <script>
+    document.getElementById('markCompleteModal')?.addEventListener('show.bs.modal', ev => {
+        window.closeAllActionMenus?.();
+        const b = ev.detail?.relatedTarget ?? ev.relatedTarget;
+        if (!b) return;
+        
+        const scId = b.getAttribute('data-sc-id') || '';
+        const scIdInt = parseInt(scId, 10);
+        
+        // Validate enrollment ID is a positive integer
+        if (!scId || scIdInt <= 0 || isNaN(scIdInt)) {
+            alert('Invalid enrollment selection. Please try again.');
+            // Prevent modal from showing by dismissing it
+            const modal = document.getElementById('markCompleteModal');
+            if (modal) {
+                const bsModal = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
+                bsModal.hide();
+            }
+            return;
+        }
+        
+        // Clear previous modal data
+        document.getElementById('mcScId').value = '';
+        document.getElementById('mcStudent').textContent = '';
+        document.getElementById('mcCourse').textContent = '';
+        document.getElementById('mcDate').value = '<?= e(date('Y-m-d')) ?>';
+        document.getElementById('mcDate').min = '';
+        document.querySelector('select[name="grade"]').value = '';
+        document.querySelector('input[name="remarks"]').value = '';
+        
+        // Populate new data
+        document.getElementById('mcScId').value = scId;
+        document.getElementById('mcStudent').textContent = b.getAttribute('data-student') || '';
+        document.getElementById('mcCourse').textContent = b.getAttribute('data-course') || '';
+        
+        const enr = b.getAttribute('data-enrolled') || '';
+        const dateInp = document.getElementById('mcDate');
+        if (dateInp && enr) {
+            dateInp.min = enr;
+        } else if (dateInp) {
+            dateInp.min = '';
+        }
+    });
+    
+    // Validate form before submission
+    document.getElementById('markCompleteModal')?.querySelector('form')?.addEventListener('submit', function(e) {
+        const scId = document.getElementById('mcScId').value;
+        const scIdInt = parseInt(scId, 10);
+        const completionDate = document.getElementById('mcDate').value;
+        
+        if (!scId || scIdInt <= 0 || isNaN(scIdInt)) {
+            e.preventDefault();
+            alert('Invalid enrollment ID. Please close the modal and try again.');
+            return false;
+        }
+        
+        if (!completionDate) {
+            e.preventDefault();
+            alert('Completion date is required.');
+            return false;
+        }
+        
+        // Disable submit button to prevent double submission
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+        }
+    });
+    </script>
 </body>
 </html>

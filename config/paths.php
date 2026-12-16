@@ -127,6 +127,7 @@ function uploadDiskDir(string $category): string
         'courses_thumbnails' => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'courses' . DIRECTORY_SEPARATOR . 'thumbnails',
         'courses_syllabus'   => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'courses' . DIRECTORY_SEPARATOR . 'syllabus',
         'students'           => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'students',
+        'institute_owners'   => UPLOADS_PATH . DIRECTORY_SEPARATOR . 'institute_owners',
         'payment_proofs'     => STORAGE_PATH . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'payment_proofs',
     ];
     return $map[$category] ?? UPLOADS_PATH;
@@ -155,6 +156,11 @@ function resolveUploadUrl(string $category, ?string $stored): string
         $disk = uploadDiskDir('students') . DIRECTORY_SEPARATOR . $safeFile;
         return ($safeFile !== '' && is_file($disk)) ? adminUrl('students/photo.php?file=' . rawurlencode($safeFile)) : '';
     }
+    if (str_starts_with($norm, 'uploads/institute_owners/')) {
+        $safeFile = basename($norm);
+        $disk = uploadDiskDir('institute_owners') . DIRECTORY_SEPARATOR . $safeFile;
+        return ($safeFile !== '' && is_file($disk)) ? adminUrl('centres/photo.php?file=' . rawurlencode($safeFile)) : '';
+    }
 
     if (str_starts_with($norm, 'uploads/')) {
         $disk = BASE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $norm);
@@ -165,6 +171,10 @@ function resolveUploadUrl(string $category, ?string $stored): string
     if ($category === 'students') {
         $disk = uploadDiskDir('students') . DIRECTORY_SEPARATOR . $safeFile;
         return ($safeFile !== '' && is_file($disk)) ? adminUrl('students/photo.php?file=' . rawurlencode($safeFile)) : '';
+    }
+    if ($category === 'institute_owners') {
+        $disk = uploadDiskDir('institute_owners') . DIRECTORY_SEPARATOR . $safeFile;
+        return ($safeFile !== '' && is_file($disk)) ? adminUrl('centres/photo.php?file=' . rawurlencode($safeFile)) : '';
     }
 
     $relMap = [

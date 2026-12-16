@@ -7,7 +7,7 @@ Options -Indexes
     RewriteEngine On
     RewriteRule ^\.env - [F,L]
     RewriteRule ^(config|database|docs|functions|includes|scripts|storage|scratch)/ - [F,L]
-    RewriteRule ^uploads/students/ - [F,L]
+    RewriteRule ^uploads/(students|institute_owners|payment_proofs)/ - [F,L]
     RewriteRule \.sql$ - [F,L]
 </IfModule>
 

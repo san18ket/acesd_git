@@ -187,20 +187,37 @@ $csvUrl = $repBase . $sep . http_build_query([
 
         <?php if (empty($dataset['rows'])): ?>
             <?= renderListingEmptyState('No Records Found', 'No report records found for your institute matching the active filters.', $activeFilterCount > 0 ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>' : '', 'fas fa-chart-bar') ?>
-        <?php else: ?>
+        <?php else:
+            $visibleColIndices = [];
+            $visibleColumns    = [];
+            foreach (array_values($dataset['columns']) as $ci => $colHead) {
+                if (preg_match('/(^|\s)ID$/i', trim((string)$colHead))) {
+                    continue;
+                }
+                $visibleColIndices[] = $ci;
+                $visibleColumns[]    = $colHead;
+            }
+        ?>
             <div class="modern-table-container">
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <?php foreach ($dataset['columns'] as $col): ?>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
+                            <?php foreach ($visibleColumns as $col): ?>
                             <th><?= e($col) ?></th>
                             <?php endforeach; ?>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($dataset['rows'] as $row): ?>
+                        <?php foreach ($dataset['rows'] as $idx => $row):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
+                            $vals = array_values($row);
+                        ?>
                         <tr>
-                            <?php foreach ($row as $val): ?>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
+                            <?php foreach ($visibleColIndices as $ci):
+                                $val = $vals[$ci] ?? '—';
+                            ?>
                             <td class="text-xs" title="<?= e((string)($val ?? '—')) ?>"><?= e((string)($val ?? '—')) ?></td>
                             <?php endforeach; ?>
                         </tr>
@@ -210,15 +227,20 @@ $csvUrl = $repBase . $sep . http_build_query([
             </div>
 
             <div class="cards-grid">
-                <?php foreach ($dataset['rows'] as $row):
-                    $vals = array_values($row);
-                    $cols = array_values($dataset['columns']);
+                <?php foreach ($dataset['rows'] as $idx => $row):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
+                    $rawVals = array_values($row);
+                    $vals = array_map(static fn($ci) => $rawVals[$ci] ?? '—', $visibleColIndices);
+                    $cols = $visibleColumns;
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e((string)($vals[0] ?? '—')) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e((string)($vals[0] ?? '—')) ?></div>
+                                </div>
                                 <?php if (isset($vals[1])): ?>
                                     <div class="mv-card-sub truncate"><?= e((string)($cols[1] ?? '')) ?>: <?= e((string)$vals[1]) ?></div>
                                 <?php endif; ?>

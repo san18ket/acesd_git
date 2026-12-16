@@ -18,8 +18,8 @@ $jsonErr = static function (string $message, int $statusCode = 400): never {
     jsonResponse(false, $message, [], $statusCode);
 };
 
-$allowedGetActions  = ['csrf', 'checkout_status', 'company', 'policies', 'centres', 'categories', 'courses', 'course_detail', 'student_me', 'student_course_content'];
-$allowedPostActions = ['student_register', 'student_verify_email', 'student_login', 'student_logout', 'student_request_reset', 'student_complete_reset', 'student_update_profile', 'student_change_password', 'student_link_verified', 'student_inquiry', 'newsletter_subscribe', 'order_create', 'order_cancel', 'sandbox_payment_attempt', 'progress_record'];
+$allowedGetActions  = ['csrf', 'company', 'policies', 'centres', 'categories', 'courses', 'course_detail', 'student_me'];
+$allowedPostActions = ['student_register', 'student_verify_email', 'student_login', 'student_logout', 'student_request_reset', 'student_complete_reset', 'student_update_profile', 'student_change_password', 'student_link_verified', 'student_inquiry', 'newsletter_subscribe'];
 
 if (!in_array($method, ['GET', 'POST'], true)) {
     header('Allow: GET, POST');
@@ -109,7 +109,6 @@ $sanitizeOutline = static function (array $outline): array {
                         'mime_type'         => $res['mime_type'] ?: null,
                         'file_size'         => $res['file_size'] !== null ? (int)$res['file_size'] : null,
                         'external_url'      => $res['resource_type'] === 'external_link' ? (string)$res['external_url'] : null,
-                        'download_url'      => appUrl('student_resource.php?id=' . (int)$res['id']),
                     ];
                 }
                 $les['resources'] = $cleanRes;
@@ -141,7 +140,7 @@ if ($method === 'GET') {
             break;
 
         case 'checkout_status':
-            $jsonOk(['checkout' => getCheckoutAvailability()]);
+            $jsonErr('Online checkout is disabled. ACESD operates through authorized training institutes.', 410);
             break;
 
         case 'company':
@@ -250,21 +249,6 @@ if ($method === 'GET') {
             if (!$course) {
                 $jsonErr('Published course not found.', 404);
             }
-            $rawOutline = getCourseOutlineTree((int)$course['id'], true);
-            $outlineSummary = array_map(static function ($mod) {
-                return [
-                    'id'          => (int)$mod['id'],
-                    'title'       => (string)$mod['title'],
-                    'description' => (string)($mod['description'] ?? ''),
-                    'lessons'     => array_map(static fn($l) => [
-                        'id'               => (int)$l['id'],
-                        'title'            => (string)$l['title'],
-                        'content_type'     => (string)$l['content_type'],
-                        'duration_minutes' => $l['duration_minutes'] !== null ? (int)$l['duration_minutes'] : null,
-                        'is_required'      => (int)$l['is_required'] === 1,
-                    ], (array)$mod['lessons']),
-                ];
-            }, $rawOutline);
 
             $related = array_map(
                 static fn($r) => $formatPublicCourse($r, false),
@@ -273,7 +257,6 @@ if ($method === 'GET') {
 
             $jsonOk([
                 'course'          => $formatPublicCourse($course, true),
-                'curriculum'      => $outlineSummary,
                 'related_courses' => $related,
             ]);
             break;
@@ -285,16 +268,6 @@ if ($method === 'GET') {
             }
             $aid = (int)$acc['id'];
             $enrollments = getStudentEnrolledCoursesByAccount($aid);
-            foreach ($enrollments as &$enr) {
-                $enr['progress'] = getCourseProgressSummary($aid, (int)$enr['course_id']);
-            }
-            unset($enr);
-
-            $pdo = getPdo();
-            $oStmt = $pdo->prepare('SELECT `id`, `order_ref`, `currency`, `total_amount`, `status`, `is_sandbox`, `fulfilled_at`, `created_at` FROM `orders` WHERE `account_id` = :aid ORDER BY `id` DESC LIMIT 25');
-            $oStmt->execute([':aid' => $aid]);
-            $orders = $oStmt->fetchAll();
-
             $certs = !empty($acc['student_id']) ? getStudentAllValidCertificates((int)$acc['student_id']) : [];
 
             $jsonOk([
@@ -309,27 +282,12 @@ if ($method === 'GET') {
                     'email_verified_at' => $acc['email_verified_at'],
                 ],
                 'enrollments'  => $enrollments,
-                'orders'       => $orders,
                 'certificates' => $certs,
             ]);
             break;
 
         case 'student_course_content':
-            $acc = getCurrentStudentAccount();
-            if (!$acc) {
-                $jsonErr('Authentication required.', 401);
-            }
-            $courseId = (int)($_GET['course_id'] ?? 0);
-            if ($courseId <= 0 || !studentHasCourseAccess($acc, $courseId)) {
-                $jsonErr('Active course enrollment is required to view learning materials.', 403);
-            }
-            $outline  = $sanitizeOutline(getCourseOutlineTree($courseId, true));
-            $progress = getCourseProgressSummary((int)$acc['id'], $courseId);
-            $jsonOk([
-                'course_id' => $courseId,
-                'outline'   => $outline,
-                'progress'  => $progress,
-            ]);
+            $jsonErr('Online LMS learning content has been retired.', 410);
             break;
 
         default:
@@ -510,70 +468,10 @@ if ($method === 'POST') {
             break;
 
         case 'order_create':
-            $acc = getCurrentStudentAccount();
-            if (!$acc) {
-                $jsonErr('Authentication required.', 401);
-            }
-            $checkout = getCheckoutAvailability();
-            if (empty($checkout['available']) || ($checkout['mode'] ?? '') !== 'sandbox') {
-                $jsonErr((string)($checkout['reason'] ?? 'Online checkout is currently unavailable.'), 403);
-            }
-            $courseIds = (array)($body['course_ids'] ?? []);
-            $notes     = (string)($body['notes'] ?? '');
-            $res = createCourseOrder((int)$acc['id'], $courseIds, true, $notes);
-            if (empty($res['success'])) {
-                $jsonErr((string)($res['message'] ?? 'Unable to create order.'), (int)($res['code'] ?? 422));
-            }
-            $jsonOk($res, (string)($res['message'] ?? 'Order created.'));
-            break;
-
         case 'order_cancel':
-            $acc = getCurrentStudentAccount();
-            if (!$acc) {
-                $jsonErr('Authentication required.', 401);
-            }
-            $orderId = (int)($body['order_id'] ?? 0);
-            $res = cancelPendingOrder($orderId, (int)$acc['id']);
-            if (empty($res['success'])) {
-                $jsonErr((string)($res['message'] ?? 'Unable to cancel order.'), (int)($res['code'] ?? 422));
-            }
-            $jsonOk(['order_ref' => $res['order_ref']], (string)$res['message']);
-            break;
-
         case 'sandbox_payment_attempt':
-            $acc = getCurrentStudentAccount();
-            if (!$acc) {
-                $jsonErr('Authentication required.', 401);
-            }
-            $checkout = getCheckoutAvailability();
-            if (empty($checkout['available']) || ($checkout['mode'] ?? '') !== 'sandbox') {
-                $jsonErr((string)($checkout['reason'] ?? 'Sandbox payments are disabled in this environment.'), 403);
-            }
-            $orderId   = (int)($body['order_id'] ?? 0);
-            $outcome   = trim((string)($body['outcome'] ?? 'succeeded'));
-            $idemKey   = isset($body['idempotency_key']) ? trim((string)$body['idempotency_key']) : null;
-            $reason    = trim((string)($body['failure_reason'] ?? ''));
-            $submitted = isset($body['submitted_amount_minor']) ? (int)$body['submitted_amount_minor'] : null;
-
-            $res = processSandboxPaymentAttempt($orderId, (int)$acc['id'], $outcome, $idemKey, $reason, $submitted, null);
-            if (empty($res['success'])) {
-                $jsonErr((string)($res['message'] ?? 'Sandbox attempt rejected.'), (int)($res['code'] ?? 422));
-            }
-            $jsonOk($res, (string)($res['message'] ?? 'Sandbox payment processed.'));
-            break;
-
         case 'progress_record':
-            $acc = getCurrentStudentAccount();
-            if (!$acc) {
-                $jsonErr('Authentication required.', 401);
-            }
-            $lessonId   = (int)($body['lesson_id'] ?? 0);
-            $progAction = trim((string)($body['progress_action'] ?? 'started'));
-            $res = recordStudentLessonActivity((int)$acc['id'], $lessonId, $progAction);
-            if (empty($res['success'])) {
-                $jsonErr((string)($res['message'] ?? 'Unable to record progress.'), (int)($res['code'] ?? 422));
-            }
-            $jsonOk(['progress' => $res['progress']], (string)$res['message']);
+            $jsonErr('This feature has been retired in the simplified Certification Management System.', 410);
             break;
 
         default:

@@ -324,7 +324,8 @@ function addCentre(array $data): array
 
 function updateCentre(int $id, array $data): array
 {
-    if (!getCentreById($id)) {
+    $existing = getCentreById($id);
+    if (!$existing) {
         return ['success' => false, 'message' => 'Centre or office not found.'];
     }
     $validated = validateCentrePayload($data, $id);
@@ -332,8 +333,15 @@ function updateCentre(int $id, array $data): array
         return ['success' => false, 'message' => implode(' ', $validated['errors'])];
     }
     $clean = $validated['data'];
+    $ownerPhotoSql = '';
+    $extraParams   = [];
+    if (array_key_exists('owner_photo', $data)) {
+        $ownerPhotoSql = ', `owner_photo` = :owner_photo';
+        $extraParams[':owner_photo'] = $data['owner_photo'] !== '' ? (string)$data['owner_photo'] : null;
+    }
+
     $pdo   = getPdo();
-    $stmt  = $pdo->prepare('
+    $stmt  = $pdo->prepare("
         UPDATE `centres`
         SET `centre_type` = :centre_type,
             `centre_code` = :centre_code,
@@ -347,10 +355,10 @@ function updateCentre(int $id, array $data): array
             `email` = :email,
             `google_map_url` = :google_map_url,
             `display_order` = :display_order,
-            `status` = :status
+            `status` = :status{$ownerPhotoSql}
         WHERE `id` = :id
-    ');
-    $ok = $stmt->execute([
+    ");
+    $ok = $stmt->execute(array_merge([
         ':centre_type'    => $clean['centre_type'],
         ':centre_code'    => $clean['centre_code'],
         ':centre_name'    => $clean['centre_name'],
@@ -365,7 +373,7 @@ function updateCentre(int $id, array $data): array
         ':display_order'  => $clean['display_order'],
         ':status'         => $clean['status'],
         ':id'             => $id,
-    ]);
+    ], $extraParams));
     return ['success' => $ok];
 }
 
@@ -430,6 +438,29 @@ function handleCentreFormRequest(int $centreId, array $initialForm): array
     }
 
     $form = extractCentreFormInput($_POST);
+    if ($centreId > 0) {
+        $existing = getCentreById($centreId);
+        $currentPhoto = (string)($existing['owner_photo'] ?? '');
+        $removeFlag   = ((string)($_POST['remove_owner_photo'] ?? '0')) === '1';
+        if (!empty($_FILES['owner_photo']) && (int)($_FILES['owner_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $up = uploadProtectedPhoto('owner_photo', 'institute_owners', 2097152);
+            if (empty($up['success'])) {
+                return ['form' => $form, 'error' => (string)($up['error'] ?? 'Invalid owner photograph.')];
+            }
+            if (!empty($up['filename'])) {
+                $form['owner_photo'] = $up['filename'];
+                if ($currentPhoto !== '' && $currentPhoto !== $up['filename']) {
+                    safeUnlinkUpload('institute_owners', $currentPhoto);
+                }
+            }
+        } elseif ($removeFlag) {
+            $form['owner_photo'] = '';
+            if ($currentPhoto !== '') {
+                safeUnlinkUpload('institute_owners', $currentPhoto);
+            }
+        }
+    }
+
     $res  = $centreId > 0 ? updateCentre($centreId, $form) : addCentre($form);
     if (!empty($res['success'])) {
         flashSet('centres_success', $centreId > 0 ? 'Location updated successfully.' : 'Office / Centre added successfully.');

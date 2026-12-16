@@ -39,7 +39,7 @@ function createInquiry(array $data, ?string $photoFile = null): array
     $pincode   = normalizeText($data['pincode'] ?? '', 20);
     $centreId  = (int)($data['centre_id'] ?? 0);
     $subInstId = (int)($data['submitted_by_institute_id'] ?? 0);
-    $regSource = ($subInstId > 0 && ($data['registration_source'] ?? '') === 'institute') ? 'institute' : 'self';
+    $regSource = (($centreId > 0 || $subInstId > 0) && ($data['registration_source'] ?? '') === 'institute') ? 'institute' : 'self';
     $idemRaw   = trim((string)($data['idempotency_key'] ?? ''));
     $idemKey   = ($idemRaw !== '' && preg_match('/^[A-Za-z0-9_\-]{16,64}$/', $idemRaw)) ? $idemRaw : null;
     $regDate   = date('Y-m-d');
@@ -457,12 +457,14 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = [], ?int
             ? (string)$inquiry['registration_source']
             : ($inqCentreId > 0 ? 'self' : null);
 
+        $assignedCharge = function_exists('getGlobalCertificationCharge') ? getGlobalCertificationCharge($pdo) : '500.00';
+
         $chkEnr = $pdo->prepare('SELECT `id` FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1');
         $ins    = $pdo->prepare('
             INSERT INTO `student_courses`
-            (`student_id`, `course_id`, `centre_id`, `registration_no`, `enrollment_no`, `batch_code`, `status`, `enrollment_source`, `registration_source`, `registered_by_institute_id`)
+            (`student_id`, `course_id`, `centre_id`, `registration_no`, `enrollment_no`, `batch_code`, `status`, `enrollment_source`, `registration_source`, `registered_by_institute_id`, `certification_charge`)
             VALUES
-            (:sid, :cid, :centre_id, :reg_no, :enr_no, :batch_code, "active", "inquiry", :reg_source, :reg_by_inst)
+            (:sid, :cid, :centre_id, :reg_no, :enr_no, :batch_code, "active", "inquiry", :reg_source, :reg_by_inst, :cert_charge)
         ');
         foreach ($courses as $course) {
             $cid = (int)$course['id'];
@@ -480,6 +482,7 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = [], ?int
                 ':batch_code'  => $batchCode !== '' ? $batchCode : null,
                 ':reg_source'  => $origSource,
                 ':reg_by_inst' => !empty($inquiry['submitted_by_institute_id']) ? (int)$inquiry['submitted_by_institute_id'] : $instituteAccountId,
+                ':cert_charge' => $assignedCharge,
             ]);
         }
 

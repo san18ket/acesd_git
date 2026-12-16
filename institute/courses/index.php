@@ -25,7 +25,7 @@ $icKpiCards = [
     <?= renderListingMobileHeader([
         'title'       => 'Authorized Courses',
         'back_url'    => instituteUrl('dashboard.php'),
-        'action_html' => '<a href="' . e(instituteUrl('courses/enrollments.php')) . '" class="mv-add-btn"><i class="fa-solid fa-users"></i><span>Enrollments</span></a>',
+        'action_html' => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="mv-add-btn"><i class="fa-solid fa-user-plus"></i><span>Register</span></a>' : '',
         'show_search' => false,
     ]) ?>
 
@@ -37,7 +37,7 @@ $icKpiCards = [
             ['label' => 'Course Management'],
             ['label' => 'Authorized Courses'],
         ],
-        'actions'     => '<a href="' . e(instituteUrl('courses/enrollments.php')) . '" class="btn btn-outline"><i class="fas fa-layer-group"></i><span>Enrollments</span></a><a href="' . e(instituteUrl('courses/completion.php')) . '" class="btn btn-primary"><i class="fas fa-clipboard-check"></i><span>Course Completion</span></a>',
+        'actions'     => '<a href="' . e(instituteUrl('students/index.php')) . '" class="btn btn-outline"><i class="fas fa-users"></i><span>All Students</span></a>' . (!instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="btn btn-primary"><i class="fas fa-user-plus"></i><span>Register Student</span></a>' : ''),
     ]) ?>
 
     <?= renderListingKpiGrid($icKpiCards, 'listingKpiGrid', 'booking-kpi-grid--3') ?>
@@ -51,6 +51,7 @@ $icKpiCards = [
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Code</th>
                             <th>Course Title</th>
                             <th class="col-priority-2">Duration</th>
@@ -59,10 +60,12 @@ $icKpiCards = [
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($courses as $c):
+                        <?php foreach ($courses as $idx => $c):
+                            $srNo = $idx + 1;
                             $isActive = (int)$c['auth_active'] === 1;
                         ?>
                         <tr>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td><code class="tbl-code-pill text-sky-700 font-bold"><?= e($c['course_code']) ?></code></td>
                             <td class="tbl-primary-text"><?= e($c['title']) ?></td>
                             <td class="col-priority-2 text-xs font-medium text-slate-700"><?= e($c['duration']) ?></td>
@@ -80,14 +83,18 @@ $icKpiCards = [
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($courses as $c):
+                <?php foreach ($courses as $idx => $c):
+                    $srNo = $idx + 1;
                     $isActive = (int)$c['auth_active'] === 1;
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
+                                </div>
                                 <div class="mv-card-sub"><?= e($c['course_code']) ?> &bull; <?= e($c['duration']) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-muted' ?>">

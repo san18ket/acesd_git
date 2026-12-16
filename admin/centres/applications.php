@@ -63,6 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'temp_password'     => (string)$res['temp_password'],
                 'centre_id'         => (int)$res['centre_id'],
             ]));
+            // Redirect to authorised centres list on successful approval
+            header('Location: index.php?type=authorised_centre');
+            exit;
         } else {
             flashSet('inst_app_error', (string)($res['message'] ?? 'Unable to approve application.'));
         }
@@ -81,10 +84,11 @@ $dateFrom = trim((string)($_GET['date_from'] ?? ''));
 $dateTo   = trim((string)($_GET['date_to'] ?? ''));
 
 $filters = [
-    'status'    => $status,
-    'search'    => $search,
-    'date_from' => $dateFrom,
-    'date_to'   => $dateTo,
+    'status'         => $status,
+    'search'         => $search,
+    'date_from'      => $dateFrom,
+    'date_to'        => $dateTo,
+    'include_approved' => $status === 'approved', // Only include approved when explicitly filtering for it
 ];
 
 $stats      = getInstituteInquiryStats();
@@ -95,14 +99,14 @@ $totalPages = max(1, (int)ceil($total / $limit));
 
 $appKpiCards = [
     [
-        'kpi_key'    => 'all',
-        'label'      => 'Total Applications',
-        'value'      => (int)($stats['total'] ?? 0),
-        'sub'        => 'All partner inquiries',
+        'kpi_key'    => 'active',
+        'label'      => 'Active Applications',
+        'value'      => (int)(($stats['pending'] ?? 0) + ($stats['under_review'] ?? 0) + ($stats['rejected'] ?? 0)),
+        'sub'        => 'Excludes approved',
         'icon'       => 'fa-solid fa-building-circle-check',
         'icon_class' => 'icon-navy',
         'tone'       => 'navy',
-        'selected'   => ($status === 'all'),
+        'selected'   => ($status === 'all' || $status === ''),
         'clickable'  => true,
         'filter_key' => 'status',
         'filter_val' => 'all',
@@ -163,15 +167,15 @@ $appKpiCards = [
 ];
 
 $appMvPills = [
-    ['label' => 'All', 'count' => (int)($stats['total'] ?? 0), 'active' => ($status === 'all'), 'filter_key' => 'status', 'filter_val' => 'all'],
+    ['label' => 'Active', 'count' => (int)(($stats['pending'] ?? 0) + ($stats['under_review'] ?? 0) + ($stats['rejected'] ?? 0)), 'active' => ($status === 'all' || $status === ''), 'filter_key' => 'status', 'filter_val' => 'all'],
     ['label' => 'Pending', 'count' => (int)($stats['pending'] ?? 0), 'active' => ($status === 'pending'), 'filter_key' => 'status', 'filter_val' => 'pending'],
     ['label' => 'Review', 'count' => (int)($stats['under_review'] ?? 0), 'active' => ($status === 'under_review'), 'filter_key' => 'status', 'filter_val' => 'under_review'],
     ['label' => 'Approved', 'count' => (int)($stats['approved'] ?? 0), 'active' => ($status === 'approved'), 'filter_key' => 'status', 'filter_val' => 'approved'],
     ['label' => 'Rejected', 'count' => (int)($stats['rejected'] ?? 0), 'active' => ($status === 'rejected'), 'filter_key' => 'status', 'filter_val' => 'rejected'],
 ];
 
-$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'all' ? 1 : 0) + (($dateFrom !== '' || $dateTo !== '') ? 1 : 0);
-$appQueryParams = array_merge($filters, ['limit' => $limit]);
+$activeFilterCount = ($search !== '' ? 1 : 0) + (($status !== 'all' && $status !== '') ? 1 : 0) + (($dateFrom !== '' || $dateTo !== '') ? 1 : 0);
+$appQueryParams = array_merge(['status' => $status, 'search' => $search, 'date_from' => $dateFrom, 'date_to' => $dateTo], ['limit' => $limit]);
 
 $suggestedCode = generateAuthorisedCentreCode($pdo);
 $suggestedPwd  = generateSecureTempPassword(12);
@@ -247,8 +251,24 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
         'actions'     => '<a href="index.php?type=authorised_centre" class="btn btn-outline"><i class="fa-solid fa-building"></i><span>Authorised Centres</span></a><a href="accounts.php" class="btn btn-outline"><i class="fa-solid fa-user-lock"></i><span>Institute Accounts</span></a>',
     ]) ?>
 
-    <?php if ($flashSuccess): ?><div class="alert alert-success rounded-2xl mb-3"><?= e($flashSuccess) ?></div><?php endif; ?>
-    <?php if ($flashError): ?><div class="alert alert-danger rounded-2xl mb-3"><?= e($flashError) ?></div><?php endif; ?>
+    <?php if ($flashSuccess): ?>
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        if (window.AcesdToast) {
+          AcesdToast.success('Success', <?= json_encode($flashSuccess, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
+        }
+      });
+    </script>
+    <?php endif; ?>
+    <?php if ($flashError): ?>
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        if (window.AcesdToast) {
+          AcesdToast.error('Error', <?= json_encode($flashError, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
+        }
+      });
+    </script>
+    <?php endif; ?>
 
     <?php if ($credBannerData): ?>
     <div class="glass-card mb-4 border-2 border-emerald-400 bg-emerald-50">
@@ -294,7 +314,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
         </div>
 
         <select name="status" class="fbc-select" title="Application Status">
-            <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
+            <option value="all" <?= ($status === 'all' || $status === '') ? 'selected' : '' ?>>Active (Excl. Approved)</option>
             <option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending</option>
             <option value="under_review" <?= $status === 'under_review' ? 'selected' : '' ?>>Under Review</option>
             <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option>
@@ -338,7 +358,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Institute</th>
                             <th class="col-priority-2">Applicant</th>
                             <th class="col-priority-3">City</th>
@@ -348,7 +368,8 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php foreach ($rows as $idx => $r):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
                             $st = (string)$r['status'];
                             $pillCls = match ($st) {
                                 'approved'     => 'is-active',
@@ -359,7 +380,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                             $sugUser = generateSuggestedInstituteUsername((string)$r['institute_name'], $suggestedCode);
                         ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-[#082038]" title="<?= !empty($r['approved_centre_code']) ? 'Centre: ' . e($r['approved_centre_code']) : '' ?>"><?= e($r['inquiry_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($r['institute_name'] . ' | ' . $r['institute_type'] . (!empty($r['registration_no']) ? ' | Reg: ' . $r['registration_no'] : '')) ?>"><?= e($r['institute_name']) ?></td>
                             <td class="col-priority-2 text-slate-700" title="<?= e($r['contact_person'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>"><?= e($r['contact_person']) ?></td>
                             <td class="col-priority-3 text-xs text-slate-600" title="<?= e($r['city'] . ', ' . $r['state'] . ' - ' . $r['pincode']) ?>"><?= e($r['city']) ?>, <?= e($r['state']) ?></td>
@@ -369,7 +390,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></td>
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
-                                <button type="button" class="action-dropdown-item view" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'><i class="fas fa-eye"></i> <span>View Application</span></button>
+                                <a href="view_application.php?id=<?= (int)$r['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>
                                 <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
                                     <div class="action-dropdown-divider"></div>
                                     <?php if ($st === 'pending'): ?>
@@ -436,7 +457,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                         </div>
                         <div class="mv-card-actions justify-end">
                             <?php ob_start(); ?>
-                            <button type="button" class="action-dropdown-item view" data-bs-toggle="modal" data-bs-target="#viewAppModal" data-app='<?= e(json_encode($r)) ?>'><i class="fas fa-eye"></i> <span>View Application</span></button>
+                            <a href="view_application.php?id=<?= (int)$r['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>
                             <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
                                 <div class="action-dropdown-divider"></div>
                                 <?php if ($st === 'pending'): ?>
@@ -467,19 +488,6 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
 
     <!-- Pagination -->
     <?= renderListingPagination('applications.php', $appQueryParams, $page, $totalPages, (int)$total, $limit, 'listingPaginationWrapper', 'application(s)') ?>
-    </div>
-
-    <!-- View Details Modal -->
-    <div class="modal fade" id="viewAppModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Application Details</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body" id="viewAppBody"></div>
-            </div>
-        </div>
     </div>
 
     <!-- Approve Modal -->
@@ -574,32 +582,9 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script>
-    document.getElementById('viewAppModal')?.addEventListener('show.bs.modal', function(ev) {
-        const raw = ev.relatedTarget?.getAttribute('data-app');
-        if (!raw) return;
-        const app = JSON.parse(raw);
-        const body = document.getElementById('viewAppBody');
-        const rows = [
-            ['Reference No.', app.inquiry_no],
-            ['Institute Name', app.institute_name],
-            ['Type', app.institute_type],
-            ['Registration No.', app.registration_no || '-'],
-            ['Contact Person', app.contact_person],
-            ['Mobile', app.mobile],
-            ['Email', app.email],
-            ['Address', [app.address, app.city, app.state, app.pincode].filter(Boolean).join(', ')],
-            ['Website', app.website || '-'],
-            ['Message', app.message || '-'],
-            ['Status', app.status],
-            ['Rejection Reason', app.rejection_reason || '-'],
-        ];
-        body.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">' +
-            rows.map(([k, v]) => `<div class="p-2 bg-slate-50 rounded"><div class="text-xs text-slate-500">${k}</div><div class="font-semibold">${String(v ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))}</div></div>`).join('') +
-            '</div>';
-    });
-
     document.getElementById('approveAppModal')?.addEventListener('show.bs.modal', function(ev) {
-        const btn = ev.relatedTarget;
+        const btn = ev.detail?.relatedTarget ?? ev.relatedTarget;
+        if (!btn) return;
         document.getElementById('appApproveId').value = btn.getAttribute('data-id') || '';
         document.getElementById('appApproveInqNo').textContent = btn.getAttribute('data-inquiry-no') || '';
         document.getElementById('appApproveName').value = btn.getAttribute('data-name') || '';
@@ -609,7 +594,8 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
     });
 
     document.getElementById('rejectAppModal')?.addEventListener('show.bs.modal', function(ev) {
-        const btn = ev.relatedTarget;
+        const btn = ev.detail?.relatedTarget ?? ev.relatedTarget;
+        if (!btn) return;
         document.getElementById('appRejectId').value = btn.getAttribute('data-id') || '';
         document.getElementById('appRejectName').textContent = btn.getAttribute('data-name') || '';
     });

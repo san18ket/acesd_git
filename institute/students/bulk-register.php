@@ -251,11 +251,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
         <div class="modern-table-container">
             <table class="modern-table">
-                <thead><tr><th>Row</th><th>Student</th><th>Mobile / Email</th><th class="col-priority-2">Course Code</th><th>Validation Status</th></tr></thead>
+                <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Student</th><th>Mobile / Email</th><th class="col-priority-2">Course Code</th><th>Validation Status</th></tr></thead>
                 <tbody>
-                    <?php foreach ($previewRows as $pr): ?>
+                    <?php foreach ($previewRows as $idx => $pr):
+                        $srNo = $idx + 1;
+                    ?>
                     <tr class="<?= $pr['valid'] ? 'bg-emerald-50/40' : 'bg-rose-50/60' ?>">
-                        <td class="font-mono text-xs">#<?= (int)$pr['row_no'] ?></td>
+                        <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="CSV Row #<?= (int)$pr['row_no'] ?>"><?= $srNo ?></td>
                         <td class="tbl-primary-text"><?= e($pr['full_name']) ?></td>
                         <td class="text-xs"><?= e($pr['mobile']) ?> &bull; <?= e($pr['email']) ?></td>
                         <td class="col-priority-2 font-mono text-xs"><?= e($pr['course_code']) ?></td>
@@ -274,13 +276,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <!-- Mobile Cards -->
         <div class="cards-grid">
-            <?php foreach ($previewRows as $pr): ?>
+            <?php foreach ($previewRows as $idx => $pr):
+                $srNo = $idx + 1;
+            ?>
             <div class="mv-booking-card-wrapper">
                 <div class="mv-booking-card">
                     <div class="mv-card-header">
                         <div class="min-w-0">
-                            <div class="mv-card-title truncate"><?= e($pr['full_name']) ?></div>
-                            <div class="mv-card-sub">Row #<?= (int)$pr['row_no'] ?> &bull; <?= e($pr['course_code']) ?></div>
+                            <div class="flex items-center gap-2">
+                                <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                <div class="mv-card-title truncate"><?= e($pr['full_name']) ?></div>
+                            </div>
+                            <div class="mv-card-sub">CSV Row #<?= (int)$pr['row_no'] ?> &bull; <?= e($pr['course_code']) ?></div>
                         </div>
                         <span class="cust-toggle-pill <?= $pr['valid'] ? 'is-active' : 'is-inactive' ?>"><?= $pr['valid'] ? 'Valid' : 'Error' ?></span>
                     </div>

@@ -2,6 +2,19 @@
 $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
 
+$adminId = (int)($_SESSION['admin_id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
+    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        flashSet('cert_idx_err', 'Security token invalid or expired.');
+    } else {
+        $cid = (int)($_POST['cert_db_id'] ?? 0);
+        $res = markCertificateDelivered($cid, $adminId);
+        flashSet(!empty($res['success']) ? 'cert_idx_ok' : 'cert_idx_err', (string)($res['message'] ?? 'Updated.'));
+    }
+    header('Location: index.php');
+    exit;
+}
+
 $page       = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw   = (int)($_GET['limit'] ?? 25);
 $limit      = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
@@ -95,10 +108,8 @@ $certQueryParams = [
     'limit'       => $limit,
 ];
 
-$flashSuccess = '';
-$flashError   = '';
-if (!empty($_GET['revoked']))  $flashSuccess = 'Certificate revoked successfully.';
-if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
+$flashSuccess = flashGet('cert_idx_ok') ?: (!empty($_GET['revoked']) ? 'Certificate revoked successfully.' : '');
+$flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecialchars($_GET['error']) : '');
 ?>
 <!doctype html>
 <html lang="en">
@@ -277,9 +288,8 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th style="width:68px;">Sr. No.</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Student</th>
-                            <th class="col-priority-2">Student ID</th>
                             <th class="col-priority-2">Course</th>
                             <th class="col-priority-3">Issued</th>
                             <th>Status</th>
@@ -296,21 +306,20 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                         $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
                         $initials = strtoupper(mb_substr($row['full_name'] ?? 'S', 0, 1));
                         $stuUrl   = adminUrl('students/view.php?id=' . (int)$row['student_db_id']);
-                        $pillCls  = $allValid ? 'is-active' : ($anyValid ? 'is-warning' : 'is-inactive');
-                        $pillHtml = $allValid ? '<i class="fas fa-check-circle"></i> Valid' : ($anyValid ? '<i class="fas fa-adjust"></i> Mixed' : '<i class="fas fa-ban"></i> Revoked');
-                        $certUrl  = 'view.php?certificate_id=' . urlencode($latest['certificate_id'] ?? '');
-                        $actJson  = htmlspecialchars(json_encode([
-                            'stuUrl'  => $stuUrl,
-                            'certUrl' => $certUrl,
-                        ]), ENT_QUOTES);
+                        $latestId = (int)($latest['id'] ?? 0);
+                        $latestCode = (string)($latest['certificate_id'] ?? '');
+                        $latestValid = strtolower((string)($latest['status'] ?? '')) === 'valid';
+                        $latestDeliv = (string)($latest['delivery_status'] ?? 'issued');
+                        $verifyUrl = appUrl('verify-certificate.php?id=' . urlencode($latestCode));
+                        $pillCls  = !$allValid && !$anyValid ? 'is-inactive' : ($latestDeliv === 'delivered' ? 'is-info' : 'is-active');
+                        $statusLbl = !$allValid && !$anyValid ? 'Revoked' : ($latestDeliv === 'delivered' ? 'Delivered' : 'Issued');
                     ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-slate-600" title="<?= htmlspecialchars('Cert ID: ' . ($latest['certificate_id'] ?? '')) ?>"><?= $serialNo ?></td>
-                            <td class="font-semibold text-[#082038]" title="<?= htmlspecialchars(($row['full_name'] ?? '') . (!empty($row['email']) ? ' | ' . $row['email'] : '')) ?>"><?= htmlspecialchars($row['full_name'] ?? '') ?></td>
-                            <td class="col-priority-2 font-mono text-xs text-sky-700"><?= htmlspecialchars($row['student_code'] ?? '') ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $serialNo ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= htmlspecialchars(($row['full_name'] ?? '') . (!empty($row['student_code']) ? ' (' . $row['student_code'] . ')' : '') . (!empty($row['email']) ? ' | ' . $row['email'] : '')) ?>"><?= htmlspecialchars($row['full_name'] ?? '') ?></td>
                             <td class="col-priority-2">
                                 <?php if (count($certs) === 1): ?>
-                                    <span class="cell-ellipsis" title="<?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?>"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
+                                    <span class="cell-ellipsis" title="<?= htmlspecialchars(($certs[0]['course_name'] ?: '—') . ' (' . $certs[0]['certificate_id'] . ')') ?>"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
                                 <?php else:
                                     $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
                                         'course'  => $c['course_name'] ?: '—',
@@ -329,14 +338,16 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                             </td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></td>
                             <td>
-                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= $allValid ? 'Valid' : ($anyValid ? 'Mixed' : 'Revoked') ?></span>
+                                <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($statusLbl) ?></span>
                             </td>
                             <td class="table-col-actions text-right">
                                 <?php
-                                $certMenuHtml = '<a href="' . e($certUrl) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
-                                             . '<a href="' . e($certUrl . '&download=1') . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>'
-                                             . '<div class="action-dropdown-divider"></div>'
-                                             . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
+                                $certMenuHtml = '';
+                                if ($latestValid && $latestDeliv !== 'delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
+                                    $certMenuHtml .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Delivered</span></button></form><div class="action-dropdown-divider"></div>';
+                                }
+                                $certMenuHtml .= '<a href="' . e($verifyUrl) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-shield-check"></i> <span>Public Verification</span></a>'
+                                              . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
                                 echo renderListingActionMenuWrap($certMenuHtml);
                                 ?>
                             </td>
@@ -348,7 +359,8 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $row):
+                <?php foreach ($rows as $idx => $row):
+                    $serialNo = (($page - 1) * $limit) + $idx + 1;
                     $certs    = $row['certs'];
                     $latest   = $certs[count($certs) - 1];
                     $allValid = !empty($certs) && count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid')) === count($certs);
@@ -356,9 +368,13 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                     $photo    = !empty($row['profile_photo']) ? resolveUploadUrl('students', (string)$row['profile_photo']) : '';
                     $initials = strtoupper(mb_substr($row['full_name'] ?? 'S', 0, 1));
                     $stuUrl   = adminUrl('students/view.php?id=' . (int)$row['student_db_id']);
-                    $certUrl  = 'view.php?certificate_id=' . urlencode($latest['certificate_id'] ?? '');
-                    $pillCls  = $allValid ? 'is-active' : ($anyValid ? 'is-warning' : 'is-inactive');
-                    $pillHtml = $allValid ? '<i class="fas fa-check-circle"></i> Valid' : ($anyValid ? '<i class="fas fa-adjust"></i> Mixed' : '<i class="fas fa-ban"></i> Revoked');
+                    $latestId = (int)($latest['id'] ?? 0);
+                    $latestCode = (string)($latest['certificate_id'] ?? '');
+                    $latestValid = strtolower((string)($latest['status'] ?? '')) === 'valid';
+                    $latestDeliv = (string)($latest['delivery_status'] ?? 'issued');
+                    $verifyUrl = appUrl('verify-certificate.php?id=' . urlencode($latestCode));
+                    $pillCls  = !$allValid && !$anyValid ? 'is-inactive' : ($latestDeliv === 'delivered' ? 'is-info' : 'is-active');
+                    $pillHtml = !$allValid && !$anyValid ? '<i class="fas fa-ban"></i> Revoked' : ($latestDeliv === 'delivered' ? '<i class="fas fa-truck"></i> Delivered' : '<i class="fas fa-check-circle"></i> Issued');
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
@@ -370,18 +386,17 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
                                     <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
-                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($row['student_code'] ?? '') ?><?= !empty($row['email']) ? ' · ' . htmlspecialchars($row['email']) : '' ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $serialNo ?></span>
+                                        <div class="mv-card-title truncate"><?= htmlspecialchars($row['full_name'] ?? '') ?></div>
+                                    </div>
+                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($row['email'] ?? '—') ?></div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>"><?= $pillHtml ?></span>
                         </div>
 
                         <div class="mv-card-meta-grid">
-                            <div class="mv-meta-item">
-                                <span class="mv-meta-label">Latest Cert ID</span>
-                                <span class="mv-meta-val font-mono text-emerald-700"><?= htmlspecialchars($latest['certificate_id'] ?? '') ?></span>
-                            </div>
                             <div class="mv-meta-item">
                                 <span class="mv-meta-label">Issued Date</span>
                                 <span class="mv-meta-val"><?= htmlspecialchars($latest['issue_date'] ?? '') ?></span>
@@ -414,9 +429,11 @@ if (!empty($_GET['error']))    $flashError   = htmlspecialchars($_GET['error']);
 
                         <div class="mv-card-actions justify-end">
                             <?php
-                            $certMenuMob = '<a href="' . e($certUrl) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
-                                        . '<a href="' . e($certUrl . '&download=1') . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>'
-                                        . '<div class="action-dropdown-divider"></div>'
+                            $certMenuMob = '';
+                            if ($latestValid && $latestDeliv !== 'delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
+                                $certMenuMob .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Delivered</span></button></form><div class="action-dropdown-divider"></div>';
+                            }
+                            $certMenuMob .= '<a href="' . e($verifyUrl) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-shield-check"></i> <span>Public Verification</span></a>'
                                         . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
                             echo renderListingActionMenuWrap($certMenuMob);
                             ?>

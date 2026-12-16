@@ -207,23 +207,21 @@ if (userCanAccess('students_view')) {
             </div>
         </div>
 
-        <!-- LMS, Student Accounts & Commerce Overview (Real DB Metrics; Sandbox Strictly Isolated) -->
+        <!-- Certification Workflow & Finance Shortcuts -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
             <div class="lg:col-span-6">
                 <div class="glass-card h-full">
                     <div class="flex justify-between items-center mb-3">
                         <h6 class="font-bold mb-0 text-sm text-[#082038]">
-                            <i class="fas fa-layer-group mr-2 text-[#0284c7]"></i> LMS &amp; Student Operations
+                            <i class="fas fa-award mr-2 text-[#0284c7]"></i> Certification &amp; Student Operations
                         </h6>
-                        <?php if (userCanAccess('lms_content_manage')): ?>
-                            <a href="course-content/index.php" class="text-xs font-bold text-[#0284c7] hover:underline">Manage Content &rarr;</a>
-                        <?php endif; ?>
+                        <a href="certificates/requests.php" class="text-xs font-bold text-[#0284c7] hover:underline">Manage Requests &rarr;</a>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <div class="text-xs text-slate-500 font-semibold">Student Accounts</div>
-                            <div class="text-xl font-extrabold text-[#082038]"><?= number_format((int)($dashMetrics['student_accounts_total'] ?? 0)) ?></div>
-                            <div class="text-[11px] text-slate-500"><?= number_format((int)($dashMetrics['student_accounts_active'] ?? 0)) ?> active</div>
+                            <div class="text-xs text-slate-500 font-semibold">Pending Inquiries</div>
+                            <div class="text-xl font-extrabold text-[#082038]"><?= number_format($statPendingInq) ?></div>
+                            <div class="text-[11px] text-slate-500">Awaiting review</div>
                         </div>
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
                             <div class="text-xs text-slate-500 font-semibold">Course Enrollments</div>
@@ -231,21 +229,15 @@ if (userCanAccess('students_view')) {
                             <div class="text-[11px] text-slate-500"><?= number_format((int)($dashMetrics['enrollments_total'] ?? 0)) ?> total records</div>
                         </div>
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <div class="text-xs text-slate-500 font-semibold">Published Curriculum</div>
-                            <div class="text-xl font-extrabold text-[#082038]"><?= number_format((int)($dashMetrics['lms_lessons_published'] ?? 0)) ?></div>
-                            <div class="text-[11px] text-slate-500"><?= number_format((int)($dashMetrics['lms_modules_published'] ?? 0)) ?> modules &bull; <?= number_format((int)($dashMetrics['lms_resources_active'] ?? 0)) ?> files</div>
+                            <div class="text-xs text-slate-500 font-semibold">Ready to Issue</div>
+                            <div class="text-xl font-extrabold text-emerald-700"><?= number_format((int)($atpStats['cert_requests_ready'] ?? 0)) ?></div>
+                            <div class="text-[11px] text-slate-500"><?= number_format($statValidCerts) ?> issued</div>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <?php if (userCanAccess('student_accounts_manage')): ?>
-                            <a href="student-accounts/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user-shield mr-1"></i> Accounts</a>
-                        <?php endif; ?>
-                        <?php if (userCanAccess('enrollments_manage')): ?>
-                            <a href="enrollments/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user-check mr-1"></i> Enrollments</a>
-                        <?php endif; ?>
-                        <?php if (userCanAccess('progress_manage')): ?>
-                            <a href="progress/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-tasks mr-1"></i> Progress (<?= number_format((int)($dashMetrics['lessons_completed_events'] ?? 0)) ?>)</a>
-                        <?php endif; ?>
+                        <a href="students/inquiries.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-inbox mr-1"></i> Inquiries</a>
+                        <a href="students/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-users mr-1"></i> All Students</a>
+                        <a href="certificates/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-certificate mr-1"></i> Issued Certificates</a>
                     </div>
                 </div>
             </div>
@@ -254,36 +246,28 @@ if (userCanAccess('students_view')) {
                 <div class="glass-card h-full">
                     <div class="flex justify-between items-center mb-3">
                         <h6 class="font-bold mb-0 text-sm text-[#082038]">
-                            <i class="fas fa-receipt mr-2 text-[#0284c7]"></i> Orders, Sandbox &amp; Audit Activity
+                            <i class="fas fa-indian-rupee-sign mr-2 text-[#0284c7]"></i> Certification Finance &amp; Audit
                         </h6>
                         <?php if (userCanAccess('reports_view')): ?>
                             <a href="reports/index.php" class="text-xs font-bold text-[#0284c7] hover:underline">Open Reports &rarr;</a>
                         <?php endif; ?>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-amber-800">Sandbox Orders (TEST MODE)</span>
-                                <span class="badge bg-amber-100 text-amber-800">Simulated</span>
-                            </div>
-                            <div class="text-xl font-extrabold text-amber-900 mt-1">₹<?= e((string)($dashMetrics['sandbox_amount_total'] ?? '0.00')) ?></div>
-                            <div class="text-[11px] text-amber-700"><?= number_format((int)($dashMetrics['sandbox_orders_paid'] ?? 0)) ?> paid / <?= number_format((int)($dashMetrics['sandbox_orders_total'] ?? 0)) ?> test orders</div>
+                        <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80">
+                            <div class="text-xs font-bold text-sky-900">Global Certification Charge</div>
+                            <div class="text-xl font-extrabold text-[#002d54] mt-1">&#8377;<?= number_format(function_exists('getGlobalCertificationCharge') ? getGlobalCertificationCharge() : 500.0, 2) ?></div>
+                            <div class="text-[11px] text-sky-700">Assigned per student enrollment approval</div>
                         </div>
                         <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-emerald-800">Verified Live Revenue</span>
-                                <span class="badge bg-emerald-100 text-emerald-800">Production</span>
-                            </div>
-                            <div class="text-xl font-extrabold text-emerald-900 mt-1">₹<?= e((string)($dashMetrics['real_amount_total'] ?? '0.00')) ?></div>
-                            <div class="text-[11px] text-emerald-700"><?= number_format((int)($dashMetrics['real_orders_paid'] ?? 0)) ?> live settled orders</div>
+                            <div class="text-xs font-bold text-emerald-800">Verified Certificate Revenue</div>
+                            <div class="text-xl font-extrabold text-emerald-900 mt-1">&#8377;<?= number_format((float)($atpStats['verified_cert_revenue'] ?? 0), 2) ?></div>
+                            <div class="text-[11px] text-emerald-700"><?= number_format((int)($atpStats['pending_payments_count'] ?? 0)) ?> payment(s) pending verification</div>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <?php if (userCanAccess('orders_view')): ?>
-                            <a href="orders/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-shopping-bag mr-1"></i> Orders</a>
-                        <?php endif; ?>
-                        <?php if (userCanAccess('sandbox_test')): ?>
-                            <a href="payments/sandbox.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-flask mr-1"></i> Sandbox Tester</a>
+                        <a href="certificates/fees.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-rupee-sign mr-1"></i> Certification Charge</a>
+                        <?php if (userCanAccess('institute_payments_manage')): ?>
+                            <a href="institute-payments/index.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-invoice-dollar mr-1"></i> Certificate Payments</a>
                         <?php endif; ?>
                         <?php if (userCanAccess('logs_view')): ?>
                             <a href="settings/activity_logs.php" class="btn btn-sm btn-outline-secondary"><i class="fas fa-history mr-1"></i> Activity Logs</a>

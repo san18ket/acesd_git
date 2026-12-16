@@ -3,16 +3,7 @@ $requiredPermission = 'courses_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_all_fees') {
-    if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
-        flashSet('courses_error', 'Security token expired. Please refresh and try again.');
-        redirect('index.php');
-    }
-    $targetFees = ((string)($_POST['show_fees'] ?? '1') === '1') ? 1 : 0;
-    if (toggleAllCoursesFees($targetFees)) {
-        flashSet('courses_success', $targetFees === 1 ? 'Card fees shown across all courses.' : 'Card fees hidden across all courses.');
-    } else {
-        flashSet('courses_error', 'Unable to update card fees setting.');
-    }
+    flashSet('courses_error', 'Training fee display is disabled in ACESD Certification Management.');
     redirect('index.php');
 }
 
@@ -163,17 +154,12 @@ $csrf         = ensureCsrfToken();
     ?>
 
     <?php
-    $hdrActions = '';
-    if (!empty($courses)) {
-        $hdrActions .= '<form method="POST" class="inline">' . csrfField() . '<input type="hidden" name="action" value="toggle_all_fees" /><input type="hidden" name="show_fees" value="1" /><button type="submit" class="btn btn-outline" title="Show fees on all public course cards"><i class="fas fa-eye"></i><span>Show Fees</span></button></form>';
-        $hdrActions .= '<form method="POST" class="inline">' . csrfField() . '<input type="hidden" name="action" value="toggle_all_fees" /><input type="hidden" name="show_fees" value="0" /><button type="submit" class="btn btn-outline" title="Hide fees on all public course cards"><i class="fas fa-eye-slash"></i><span>Hide Fees</span></button></form>';
-    }
-    $hdrActions .= '<a href="' . e(adminUrl('categories/index.php')) . '" class="btn btn-outline"><i class="fas fa-tags"></i><span>Categories</span></a>';
-    $hdrActions .= '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i><span>Add Course</span></a>';
+    $hdrActions = '<a href="' . e(adminUrl('categories/index.php')) . '" class="btn btn-outline"><i class="fas fa-tags"></i><span>Categories</span></a>'
+        . '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i><span>Add Course</span></a>';
 
     echo renderListingPageHeader([
         'title'       => 'All Courses',
-        'description' => 'Manage course catalog, syllabus, fee visibility, roadmap flowcharts, and publishing status.',
+        'description' => 'Manage course catalog, syllabus, and publishing status.',
         'breadcrumbs' => [
             ['label' => 'Admin', 'url' => adminUrl('index.php')],
             ['label' => 'Courses Management'],
@@ -248,15 +234,16 @@ $csrf         = ensureCsrfToken();
                 <table class="modern-table courses-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Code</th>
                             <th>Course Name</th>
-                            <th class="col-priority-2">Card Fees</th>
                             <th>Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($courses as $c):
+                    <?php foreach ($courses as $idx => $c):
+                        $srNo     = (($page - 1) * $limit) + $idx + 1;
                         $cid      = (int)$c['id'];
                         $thumbUrl = !empty($c['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$c['thumbnail_path']) : '';
                         $isActive = (int)($c['status'] ?? 0) === 1;
@@ -264,12 +251,12 @@ $csrf         = ensureCsrfToken();
                         $actPayload = htmlspecialchars(json_encode([
                             'id'          => $cid,
                             'viewUrl'     => 'view.php?id=' . $cid,
-                            'roadmapUrl'  => 'roadmap.php?course_id=' . $cid,
                             'editUrl'     => 'edit.php?id=' . $cid,
                             'syllabusUrl' => appUrl('syllabus.php?id=' . $cid),
                         ], JSON_UNESCAPED_SLASHES), ENT_QUOTES);
                     ?>
                         <tr>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td><code class="tbl-code-pill text-sky-700"><?= e($c['course_code']) ?></code></td>
                             <td>
                                 <div class="flex items-center gap-2.5 min-w-0">
@@ -279,17 +266,6 @@ $csrf         = ensureCsrfToken();
                                         <span class="course-thumb-placeholder shrink-0" aria-hidden="true"><i class="fas fa-book-open"></i></span>
                                     <?php endif; ?>
                                     <div class="tbl-primary-text truncate"><?= e($c['title']) ?></div>
-                                </div>
-                            </td>
-                            <td class="col-priority-2">
-                                <div class="flex items-center gap-2 whitespace-nowrap">
-                                    <label class="toggle-switch">
-                                        <input type="checkbox" <?= $showFees ? 'checked' : '' ?> onchange="toggleCourseFees(<?= $cid ?>, this)">
-                                        <span class="toggle-slider"></span>
-                                    </label>
-                                    <span class="text-[11px] font-bold <?= $showFees ? 'text-emerald-600' : 'text-slate-500' ?>" id="fees-lbl-<?= $cid ?>">
-                                        <?= $showFees ? 'Shown' : 'Hidden' ?>
-                                    </span>
                                 </div>
                             </td>
                             <td>
@@ -306,7 +282,6 @@ $csrf         = ensureCsrfToken();
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
                                 <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
-                                <a href="roadmap.php?course_id=<?= $cid ?>" class="action-dropdown-item" style="color:#4f46e5;"><i class="fas fa-sitemap" style="color:#6366f1;"></i> <span>Roadmap Flowchart</span></a>
                                 <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
                                 <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
                                 <div class="action-dropdown-divider"></div>
@@ -325,7 +300,8 @@ $csrf         = ensureCsrfToken();
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($courses as $c):
+                <?php foreach ($courses as $idx => $c):
+                    $srNo     = (($page - 1) * $limit) + $idx + 1;
                     $cid      = (int)$c['id'];
                     $thumbUrl = !empty($c['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$c['thumbnail_path']) : '';
                     $isActive = (int)($c['status'] ?? 0) === 1;
@@ -333,7 +309,6 @@ $csrf         = ensureCsrfToken();
                     $actPayload = htmlspecialchars(json_encode([
                         'id'          => $cid,
                         'viewUrl'     => 'view.php?id=' . $cid,
-                        'roadmapUrl'  => 'roadmap.php?course_id=' . $cid,
                         'editUrl'     => 'edit.php?id=' . $cid,
                         'syllabusUrl' => appUrl('syllabus.php?id=' . $cid),
                     ], JSON_UNESCAPED_SLASHES), ENT_QUOTES);
@@ -348,8 +323,11 @@ $csrf         = ensureCsrfToken();
                                     <span class="course-thumb-placeholder shrink-0"><i class="fas fa-book-open"></i></span>
                                 <?php endif; ?>
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
-                                    <div class="mv-card-sub"><?= e($c['course_code']) ?> &bull; Fees: <?= $showFees ? 'Shown' : 'Hidden' ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
+                                    </div>
+                                    <div class="mv-card-sub"><?= e($c['course_code']) ?></div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-inactive' ?>"><?= $isActive ? 'Active' : 'Hidden' ?></span>
@@ -357,7 +335,6 @@ $csrf         = ensureCsrfToken();
                         <div class="mv-card-actions justify-end">
                             <?php ob_start(); ?>
                             <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
-                            <a href="roadmap.php?course_id=<?= $cid ?>" class="action-dropdown-item" style="color:#4f46e5;"><i class="fas fa-sitemap" style="color:#6366f1;"></i> <span>Roadmap Flowchart</span></a>
                             <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
                             <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
                             <div class="action-dropdown-divider"></div>
@@ -490,17 +467,6 @@ $csrf         = ensureCsrfToken();
             checkbox: checkbox,
             labelId: 'status-lbl-' + id,
             activeText: 'Active',
-            inactiveText: 'Hidden',
-            csrfToken: CSRF_TOKEN
-        });
-    }
-    function toggleCourseFees(id, checkbox) {
-        adminToggleStatus({
-            url: 'toggle_fees.php',
-            id: id,
-            checkbox: checkbox,
-            labelId: 'fees-lbl-' + id,
-            activeText: 'Shown',
             inactiveText: 'Hidden',
             csrfToken: CSRF_TOKEN
         });

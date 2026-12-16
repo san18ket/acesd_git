@@ -1,6 +1,7 @@
 <?php
 $requiredPermission = 'students_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once INCLUDES_PATH . '/photo_upload.php';
 
 $id      = (int)($_GET['id'] ?? 0);
 $student = $id ? getStudentById($id) : null;
@@ -32,15 +33,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_student'])) {
             'registration_date'=> trim((string)($_POST['registration_date'] ?? '')),
             'course_ids'       => $_POST['course_ids'] ?? [],
             'course_reg_no'    => $_POST['course_reg_no'] ?? [],
-            'course_enr_no'    => $_POST['course_enr_no'] ?? []
+            'course_enr_no'    => $_POST['course_enr_no'] ?? [],
+            'remove_photo'     => !empty($_POST['remove_profile_photo']),
         ];
 
         $photoFile = null;
-        if (!empty($_FILES['profile_photo']['name']) && ($_FILES['profile_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $photoFile = uploadImage('profile_photo', uploadDiskDir('students'));
-            if ($photoFile === null) {
-                $error = 'Profile photo upload failed. Use JPG, PNG, WEBP or GIF under 5MB.';
-            }
+        $upRes = uploadProtectedPhoto('profile_photo', 'students', 2097152);
+        if (empty($upRes['success'])) {
+            $error = (string)$upRes['error'];
+        } else {
+            $photoFile = $upRes['filename'];
         }
 
         if (!$error) {
@@ -144,42 +146,15 @@ $formCourseIds = $_SERVER['REQUEST_METHOD'] === 'POST'
             <hr style="border-color:#f1f5f9;margin:1.5rem 0;">
 
             <!-- Profile Photo -->
-            <h6 class="section-heading"><i class="fas fa-camera mr-2"></i>Profile Photo</h6>
-            <div class="mb-4" style="max-width:420px;">
-                <div class="photo-drop-zone" id="editPhotoZone">
-                    <input type="file" name="profile_photo" id="editPhotoInput"
-                        accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
-                        data-existing-src="<?= e($stuPhotoUrl) ?>">
-                    <div id="editPhotoPlaceholder" class="<?= $stuPhotoUrl !== '' ? 'd-none' : '' ?>" style="<?= $stuPhotoUrl !== '' ? 'display:none!important;' : '' ?>">
-                        <div style="width:56px;height:56px;background:rgba(2,132,199,.1);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
-                            <i class="fas fa-upload" style="font-size:1.2rem;color:#0284c7;"></i>
-                        </div>
-                        <div style="font-weight:700;color:#002d54;font-size:.88rem;">Upload New Photo</div>
-                        <div class="text-xs text-slate-500">Click or drag &amp; drop &middot; JPG, PNG, WEBP, GIF &middot; max 5MB</div>
-                    </div>
-                    <div id="editPhotoPreviewWrap" class="<?= $stuPhotoUrl !== '' ? '' : 'd-none' ?>" style="<?= $stuPhotoUrl !== '' ? '' : 'display:none;' ?>">
-                        <img id="editPhotoPreview" src="<?= e($stuPhotoUrl) ?>" alt="Student Profile Photo" class="photo-preview-img" style="margin-bottom:8px;">
-                        <div>
-                            <span id="editPhotoStatus" class="acesd-preview-status <?= $stuPhotoUrl !== '' ? 'acesd-preview-status--saved' : 'd-none' ?>">
-                                <?= $stuPhotoUrl !== '' ? 'Saved Photo' : '' ?>
-                            </span>
-                        </div>
-                        <div id="editPhotoMeta" class="acesd-preview-meta mt-1 d-none" style="display:none;">
-                            <div id="editPhotoName" class="acesd-preview-filename"></div>
-                            <div id="editPhotoSize" class="acesd-preview-filesize"></div>
-                        </div>
-                        <div class="text-xs text-slate-500 mt-1">Click or drag &amp; drop to replace</div>
-                    </div>
-                </div>
-                <div id="editPhotoActions" class="acesd-preview-actions justify-center mt-2<?= $stuPhotoUrl === '' ? ' d-none' : '' ?>" style="<?= $stuPhotoUrl === '' ? 'display:none;' : '' ?>">
-                    <button type="button" id="editPhotoChangeBtn" class="acesd-btn-change">
-                        <i class="fas fa-sync-alt"></i> Change Photo
-                    </button>
-                    <button type="button" id="editPhotoRemoveBtn" class="acesd-btn-remove d-none" style="display:none;">
-                        <i class="fas fa-times"></i> Remove Selection
-                    </button>
-                </div>
-                <div id="editPhotoError" class="acesd-preview-error d-none" style="display:none;" role="alert"></div>
+            <div class="mb-4 max-w-xl">
+                <?= renderPhotoUploadComponent([
+                    'input_name'   => 'profile_photo',
+                    'id_prefix'    => 'edit_stu_photo',
+                    'label'        => 'Student Photograph',
+                    'sub_label'    => 'Upload or replace student passport photograph',
+                    'existing_url' => $stuPhotoUrl,
+                    'is_owner'     => false,
+                ]) ?>
             </div>
 
             <hr style="border-color:#f1f5f9;margin:1.5rem 0;">

@@ -67,6 +67,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="glass-card">
             <h5 class="font-bold text-sm mb-3">Official ACESD Authorization Record (Read-Only)</h5>
+            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                <?php if (!empty($__instCentre['owner_photo'])): ?>
+                    <img src="<?= e(instituteUrl('profile/photo.php')) ?>" alt="Owner Photograph" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 shadow-sm shrink-0" />
+                <?php else: ?>
+                    <div class="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                        <i class="fas fa-user-tie text-xl"></i>
+                    </div>
+                <?php endif; ?>
+                <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate"><?= e($__instCentre['contact_person'] ?: $__instCentre['centre_name']) ?></div>
+                    <div class="text-xs text-slate-500">Institute Owner / Authorized Head</div>
+                </div>
+            </div>
             <dl class="grid grid-cols-2 gap-2 text-xs">
                 <dt class="text-slate-500">Institute Name</dt><dd class="font-bold"><?= e($__instCentre['centre_name']) ?></dd>
                 <dt class="text-slate-500">Centre Code</dt><dd class="font-mono font-bold text-sky-700"><?= e($__instCentre['centre_code'] ?? '') ?></dd>

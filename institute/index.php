@@ -36,8 +36,8 @@ $flashErr = flashGet('inst_portal_err');
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="<?= e(instituteUrl('students/register.php')) ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;"><i class="fas fa-user-plus mr-1"></i> Register Student</a>
-                <a href="<?= e(instituteUrl('certificates/request.php')) ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-paper-plane mr-1"></i> Request Certificate</a>
-                <a href="<?= e(instituteUrl('payments/submit.php')) ?>" class="btn btn-sm btn-outline-success"><i class="fas fa-rupee-sign mr-1"></i> Submit Payment</a>
+                <a href="<?= e(instituteUrl('certificates/requests.php')) ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-signature mr-1"></i> Certificate Requests</a>
+                <a href="<?= e(instituteUrl('payments/index.php')) ?>" class="btn btn-sm btn-outline-success"><i class="fas fa-rupee-sign mr-1"></i> Certificate Payments</a>
             </div>
         </div>
     </div>
@@ -46,11 +46,11 @@ $flashErr = flashGet('inst_portal_err');
     <?php
     $instDashCards = [
         ['label' => 'Unique Students',     'value' => number_format((int)$metrics['unique_students']),       'icon' => 'fas fa-user-graduate',  'icon_class' => 'icon-navy',    'tone' => 'navy',    'href' => instituteUrl('students/index.php')],
-        ['label' => 'Course Enrollments',  'value' => number_format((int)$metrics['total_enrollments']),     'icon' => 'fas fa-book-open',      'icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('courses/enrollments.php')],
+        ['label' => 'Authorized Courses',  'value' => number_format((int)$metrics['total_enrollments']),     'icon' => 'fas fa-book-open',      'icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('courses/index.php')],
         ['label' => 'Pending Inquiries',   'value' => number_format((int)$metrics['pending_inquiries']),     'icon' => 'fas fa-inbox',          'icon_class' => 'icon-amber',   'tone' => 'amber',   'href' => instituteUrl('students/inquiries.php')],
-        ['label' => 'Active Enrollments',  'value' => number_format((int)$metrics['active_students']),       'icon' => 'fas fa-chalkboard-user','icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('students/index.php?status=active')],
-        ['label' => 'Completed Course',    'value' => number_format((int)$metrics['completed_enrollments']), 'icon' => 'fas fa-clipboard-check','icon_class' => 'icon-indigo',  'tone' => 'indigo',  'href' => instituteUrl('students/index.php?status=completed')],
-        ['label' => 'Certified Students',  'value' => number_format((int)$metrics['certified_students']),    'icon' => 'fas fa-certificate',    'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'href' => instituteUrl('certificates/requests.php?status=issued')],
+        ['label' => 'Active Enrollments',  'value' => number_format((int)$metrics['active_students']),       'icon' => 'fas fa-chalkboard-user','icon_class' => 'icon-sky',     'tone' => 'sky',     'href' => instituteUrl('students/index.php')],
+        ['label' => 'Completed Course',    'value' => number_format((int)$metrics['completed_enrollments']), 'icon' => 'fas fa-clipboard-check','icon_class' => 'icon-indigo',  'tone' => 'indigo',  'href' => instituteUrl('students/completed.php')],
+        ['label' => 'Certified Students',  'value' => number_format((int)$metrics['certified_students']),    'icon' => 'fas fa-certificate',    'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'href' => instituteUrl('students/completed.php?status=certified')],
         ['label' => 'Pending Requests',    'value' => (int)$metrics['pending_cert_requests'] . ' / ' . (int)$metrics['approved_cert_requests'], 'icon' => 'fas fa-award', 'icon_class' => 'icon-purple', 'tone' => 'purple', 'href' => instituteUrl('certificates/requests.php?status=pending')],
         ['label' => 'Verified Payments',   'value' => '₹' . number_format((float)$metrics['verified_payments'], 0), 'icon' => 'fas fa-indian-rupee-sign', 'icon_class' => 'icon-emerald', 'tone' => 'emerald', 'href' => instituteUrl('payments/index.php')],
     ];

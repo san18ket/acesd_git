@@ -188,7 +188,7 @@ $flashErr = flashGet('inst_inq_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Inquiry ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Applicant</th>
                             <th class="col-priority-2">Course</th>
                             <th class="col-priority-3">Source</th>
@@ -198,13 +198,14 @@ $flashErr = flashGet('inst_inq_err');
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $r):
+                        <?php foreach ($rows as $idx => $r):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
                             $st = (string)($r['status'] ?? 'Pending');
                             $cNames = array_map(static fn($c) => (string)$c['name'], (array)($r['courses'] ?? []));
                             $pillCls = $st === 'Accepted' ? 'is-active' : ($st === 'Rejected' ? 'is-inactive' : 'is-warning');
                         ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-[#082038]"><?= e($r['application_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($r['full_name'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>"><?= e($r['full_name']) ?></td>
                             <td class="col-priority-2 text-xs font-medium" title="<?= e(implode(', ', $cNames)) ?>"><?= e(implode(', ', $cNames) ?: '—') ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></td>
@@ -241,7 +242,8 @@ $flashErr = flashGet('inst_inq_err');
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $r):
+                <?php foreach ($rows as $idx => $r):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
                     $st = (string)($r['status'] ?? 'Pending');
                     $cNames = array_map(static fn($c) => (string)$c['name'], (array)($r['courses'] ?? []));
                     $pillCls = $st === 'Accepted' ? 'is-active' : ($st === 'Rejected' ? 'is-inactive' : 'is-warning');
@@ -250,8 +252,11 @@ $flashErr = flashGet('inst_inq_err');
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e($r['full_name']) ?></div>
-                                <div class="mv-card-sub"><?= e($r['application_no']) ?> &bull; <?= e($r['mobile']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e($r['full_name']) ?></div>
+                                </div>
+                                <div class="mv-card-sub"><?= e($r['mobile']) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($st) ?></span>
                         </div>

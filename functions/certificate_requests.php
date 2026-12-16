@@ -92,9 +92,18 @@ function markInstituteCourseCompleted(
             $pdo->rollBack();
             return ['success' => false, 'message' => 'Enrollment record not found for your institute.'];
         }
-        if (($sc['certification_status'] ?? '') === 'certified') {
+        $scStatus = (string)($sc['status'] ?? '');
+        if ($scStatus === 'certified') {
             $pdo->rollBack();
             return ['success' => false, 'message' => 'This enrollment is already officially certified.'];
+        }
+        if ($scStatus === 'completed') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'This enrollment is already marked as completed.'];
+        }
+        if ($scStatus !== 'active') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Only active enrollments can be marked as completed.'];
         }
 
         $enrolledDate = !empty($sc['enrolled_at']) ? substr((string)$sc['enrolled_at'], 0, 10) : (string)($sc['registration_date'] ?? '');
@@ -202,7 +211,7 @@ function submitCertificateRequests(
             INSERT INTO `certificate_requests`
             (`request_no`, `centre_id`, `student_course_id`, `active_student_course_id`, `student_id`, `course_id`, `requested_by`, `requested_by_admin_id`, `completion_date`, `grade`, `remarks`, `certification_fee`, `fee_waived`, `status`, `payment_status`)
             VALUES
-            (:rno, :cid, :scid, :ascid, :sid, :coid, :rby, :radmin, :cdate, :grade, :rem, :fee, 0, "pending", "unpaid")
+            (:rno, :cid, :scid, :ascid, :sid, :coid, :rby, :radmin, :cdate, :grade, :rem, :fee, 0, "pending", :pay_status)
         ');
 
         foreach ($scIds as $scId) {
@@ -235,23 +244,29 @@ function submitCertificateRequests(
             }
 
             $reqNo     = generateCertificateRequestNo(null, $pdo);
-            $feeUnits  = moneyToMinorUnits((string)($sc['certification_fee'] ?? '0.00'));
-            $feeDec    = minorUnitsToDecimal(max(0, $feeUnits));
-            $useGrade  = $gradeOverride !== '' ? $gradeOverride : trim((string)($sc['completion_grade'] ?? ''));
+            $globalFee = function_exists('getGlobalCertificationCharge') ? getGlobalCertificationCharge($pdo) : '500.00';
+            $rawFee    = (isset($sc['certification_charge']) && $sc['certification_charge'] !== null && $sc['certification_charge'] !== '')
+                ? (string)$sc['certification_charge']
+                : $globalFee;
+            $feeUnits      = moneyToMinorUnits($rawFee);
+            $feeDec        = minorUnitsToDecimal(max(0, $feeUnits));
+            $initPayStatus = $feeUnits <= 0 ? 'verified_paid' : 'unpaid';
+            $useGrade      = $gradeOverride !== '' ? $gradeOverride : trim((string)($sc['completion_grade'] ?? ''));
 
             $insStmt->execute([
-                ':rno'    => $reqNo,
-                ':cid'    => $centreId,
-                ':scid'   => $scId,
-                ':ascid'  => $scId,
-                ':sid'    => (int)$sc['student_id'],
-                ':coid'   => (int)$sc['course_id'],
-                ':rby'    => $instAccountId,
-                ':radmin' => $adminId,
-                ':cdate'  => (string)$sc['completed_at'],
-                ':grade'  => $useGrade !== '' ? $useGrade : null,
-                ':rem'    => $remarks !== '' ? $remarks : null,
-                ':fee'    => $feeDec,
+                ':rno'        => $reqNo,
+                ':cid'        => $centreId,
+                ':scid'       => $scId,
+                ':ascid'      => $scId,
+                ':sid'        => (int)$sc['student_id'],
+                ':coid'       => (int)$sc['course_id'],
+                ':rby'        => $instAccountId,
+                ':radmin'     => $adminId,
+                ':cdate'      => (string)$sc['completed_at'],
+                ':grade'      => $useGrade !== '' ? $useGrade : null,
+                ':rem'        => $remarks !== '' ? $remarks : null,
+                ':fee'        => $feeDec,
+                ':pay_status' => $initPayStatus,
             ]);
             $created[] = [
                 'id'         => (int)$pdo->lastInsertId(),
@@ -353,6 +368,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
                 'found'                    => false,
                 'can_approve'              => false,
                 'can_waive_fee'            => false,
+                'can_authorize_issue'      => false,
                 'can_issue'                => false,
                 'can_mark_under_review'    => false,
                 'can_request_correction'   => false,
@@ -411,7 +427,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         }
         if ($isWaived) {
             $effPayStatus = 'fee_waived';
-        } elseif ($feeMinor > 0 && $verifiedMinor >= $feeMinor) {
+        } elseif ($verifiedMinor >= $feeMinor) {
             $effPayStatus = 'verified_paid';
         } elseif ($pendingMinor > 0) {
             $effPayStatus = 'payment_submitted';
@@ -426,7 +442,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
     }
 
     $st           = (string)($row['status'] ?? '');
-    $isFullyPaid  = !$isWaived && $feeMinor > 0 && $verifiedMinor >= $feeMinor && $outstandingMinor === 0;
+    $isFullyPaid  = !$isWaived && $verifiedMinor >= $feeMinor && $outstandingMinor === 0;
     $paySettled   = ($isWaived && $outstandingMinor === 0) || $isFullyPaid;
     $scCompleted  = ((string)($row['sc_status'] ?? '') === 'completed') && !empty($row['sc_completed_at']);
     $scUncertified = ((string)($row['sc_certification_status'] ?? '') !== 'certified');
@@ -439,7 +455,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
 
     $blockers = [];
     if ($st === 'correction_required') {
-        $blockers[] = 'Correction Required: institute must submit corrections before this request can be approved.';
+        $blockers[] = 'Correction Required: institute must submit corrections before this request can be issued or granted a waiver.';
     } elseif ($st === 'approved') {
         $blockers[] = 'This request is already approved.';
     } elseif ($st === 'issued') {
@@ -466,7 +482,10 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
     }
 
     $canApprove           = false; // Manual two-step approval removed from standard UI flow; issue directly once eligible
-    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0 && in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
+    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0
+                            && in_array($st, ['pending', 'under_review', 'approved'], true)
+                            && $noDupCert && $scUncertified && $scCompleted && $scOwnerOk && $centreOk && $studentOk;
+    $canAuthorizeIssue    = $canWaiveFee;
     $canMarkUnderReview   = false;
     $canRequestCorrection = in_array($st, ['pending', 'under_review', 'approved'], true);
     $canReject            = in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
@@ -510,6 +529,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         'effective_payment_status' => $effPayStatus,
         'can_approve'              => $canApprove,
         'can_waive_fee'            => $canWaiveFee,
+        'can_authorize_issue'      => $canAuthorizeIssue,
         'can_issue'                => $canIssue,
         'can_mark_under_review'    => $canMarkUnderReview,
         'can_request_correction'   => $canRequestCorrection,
@@ -529,11 +549,12 @@ function getCertificateRequestById(int $requestId, ?int $scopeCentreId = null): 
         SELECT cr.*,
                ce.`centre_type`, ce.`centre_code`, ce.`centre_name`, ce.`auth_status` AS centre_auth_status, ce.`status` AS centre_active_flag, ce.`city`, ce.`state`,
                s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS student_name,
+               COALESCE(NULLIF(s.`profile_photo`, ""), s.`pfp`) AS student_photo,
                s.`email` AS student_email, s.`mobile` AS student_mobile, s.`registration_no` AS stu_reg_no, s.`enrollment_no` AS stu_enr_no,
                sc.`centre_id` AS sc_centre_id, sc.`status` AS sc_status, sc.`completed_at` AS sc_completed_at, sc.`certification_status` AS sc_certification_status,
                sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no, sc.`batch_code`, sc.`registration_source`,
                COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`,
-               cert.`certificate_id` AS official_cert_code, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status,
+               cert.`certificate_id` AS official_cert_code, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status, COALESCE(cert.`delivery_status`, "issued") AS cert_delivery_status, cert.`delivered_at` AS cert_delivered_at,
                u.`name` AS reviewer_name,
                wu.`name` AS fee_waived_by_name,
                ia.`username` AS requested_by_username
@@ -637,7 +658,7 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
         $where[] = "cr.`status` != 'issued'";
     }
     if (!empty($filters['payment_pending'])) {
-        $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
+        $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND COALESCE(vp.`verified_paid`, 0) < cr.`certification_fee`";
     }
     $statusFilter = trim((string)($filters['status'] ?? ''));
     $readyOnly    = !empty($filters['ready_only']) || in_array($statusFilter, ['ready_to_issue', 'ready_for_approval'], true);
@@ -654,12 +675,12 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                     AND COALESCE(ecert.`valid_cert_count`, 0) = 0
                     AND TRIM(COALESCE(NULLIF(s.`full_name`, ''), s.`name`, '')) != ''
                     AND TRIM(COALESCE(s.`student_id`, '')) != ''
-                    AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))";
+                    AND (cr.`fee_waived` = 1 OR COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
     } elseif ($statusFilter !== '' && $statusFilter !== 'all') {
         if ($statusFilter === 'payment_pending') {
-            $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
+            $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND COALESCE(vp.`verified_paid`, 0) < cr.`certification_fee`";
         } elseif ($statusFilter === 'awaiting_certificate') {
-            $where[] = "cr.`status` IN ('pending','under_review','approved') AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))";
+            $where[] = "cr.`status` IN ('pending','under_review','approved') AND (cr.`fee_waived` = 1 OR COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)";
         } elseif (in_array($statusFilter, ['returned_or_rejected', 'rejected_or_returned'], true)) {
             $where[] = "cr.`status` IN ('rejected','correction_required')";
         } else {
@@ -672,7 +693,7 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
         if ($pst === 'fee_waived') {
             $where[] = 'cr.`fee_waived` = 1';
         } elseif ($pst === 'verified_paid') {
-            $where[] = '(cr.`fee_waived` = 0 AND cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)';
+            $where[] = '(cr.`fee_waived` = 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)';
         } elseif ($pst === 'payment_submitted') {
             $where[] = '(cr.`fee_waived` = 0 AND COALESCE(pp.`pending_alloc`, 0) > 0 AND COALESCE(vp.`verified_paid`, 0) < cr.`certification_fee`)';
         } elseif ($pst === 'partially_paid') {
@@ -765,6 +786,8 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                cert.`certificate_id` AS official_cert_code,
                cert.`certificate_id` AS official_certificate_id,
                cert.`issue_date` AS cert_issue_date,
+               COALESCE(cert.`delivery_status`, 'issued') AS cert_delivery_status,
+               cert.`delivered_at` AS cert_delivered_at,
                wu.`name` AS fee_waived_by_name,
                COALESCE(vp.`verified_paid`, 0) AS verified_paid_amount,
                COALESCE(vp.`verified_paid`, 0) AS verified_paid,
@@ -820,7 +843,7 @@ function getCertificateRequestStats(?int $centreId = null): array
             SUM(CASE WHEN cr.`status` = 'issued' THEN 1 ELSE 0 END) AS issued,
             SUM(CASE WHEN cr.`status` IN ('pending','under_review','correction_required','approved')
                       AND cr.`fee_waived` = 0
-                      AND NOT (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)
+                      AND COALESCE(vp.`verified_paid`, 0) < cr.`certification_fee`
                      THEN 1 ELSE 0 END) AS payment_pending,
             SUM(CASE WHEN cr.`status` IN ('pending','under_review','approved')
                       AND sc.`centre_id` = cr.`centre_id`
@@ -834,7 +857,7 @@ function getCertificateRequestStats(?int $centreId = null): array
                       AND COALESCE(ecert.`valid_cert_count`, 0) = 0
                       AND TRIM(COALESCE(NULLIF(s.`full_name`, ''), s.`name`, '')) != ''
                       AND TRIM(COALESCE(s.`student_id`, '')) != ''
-                      AND (cr.`fee_waived` = 1 OR (cr.`certification_fee` > 0 AND COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`))
+                      AND (cr.`fee_waived` = 1 OR COALESCE(vp.`verified_paid`, 0) >= cr.`certification_fee`)
                      THEN 1 ELSE 0 END) AS ready_to_issue
         FROM `certificate_requests` cr
         INNER JOIN `centres` ce ON ce.`id` = cr.`centre_id`
@@ -958,11 +981,138 @@ function resubmitCorrectedCertificateRequest(
 }
 
 /**
+ * Step 1 of Server-Enforced Special Certificate Authorization:
+ * Validates admin eligibility, pending payments, and reason, and issues a short-lived single-use confirmation token
+ * bound strictly to the administrator, certificate request, exact outstanding amount, and reason.
+ */
+function prepareSpecialCertificateAuthorization(int $requestId, int $adminId, string $reason): array
+{
+    $cleanReason = mb_substr(trim($reason), 0, 255);
+    if ($requestId <= 0 || $adminId <= 0) {
+        return ['success' => false, 'message' => 'Invalid administrator or certificate request context.'];
+    }
+    if (mb_strlen($cleanReason) < 3) {
+        return ['success' => false, 'message' => 'A mandatory authorization reason (at least 3 characters) is required.'];
+    }
+
+    $row = getCertificateRequestById($requestId, null);
+    if (!$row) {
+        return ['success' => false, 'message' => 'Certificate request not found.'];
+    }
+    if ($row['status'] === 'issued' || !empty($row['certificate_id'])) {
+        return ['success' => false, 'message' => 'A certificate has already been issued for this request.'];
+    }
+    if ((int)($row['fee_waived'] ?? 0) === 1) {
+        return ['success' => false, 'message' => 'A fee waiver has already been authorized for this request.'];
+    }
+
+    $elig = evaluateCertificateRequestEligibility($requestId, getPdo());
+    if ((int)($elig['pending_alloc_minor'] ?? 0) > 0) {
+        return [
+            'success' => false,
+            'message' => 'Cannot prepare special authorization while a payment submission (₹' . minorUnitsToDecimal((int)$elig['pending_alloc_minor']) . ') is awaiting verification.',
+        ];
+    }
+    if (empty($elig['can_authorize_issue'])) {
+        if ((string)($req['status'] ?? '') === 'correction_required') {
+            return ['success' => false, 'message' => 'Correction Required: institute must submit corrections before special authorization or issuance.'];
+        }
+        if ((string)($req['status'] ?? '') === 'rejected') {
+            return ['success' => false, 'message' => 'Rejected requests cannot be authorized or issued.'];
+        }
+        if (empty($elig['sc_completed'])) {
+            return ['success' => false, 'message' => 'Course completion is required before issuing a certificate.'];
+        }
+        if ((int)($elig['outstanding_minor'] ?? 0) <= 0) {
+            return ['success' => false, 'message' => 'No outstanding balance remains. Use normal Verify & Issue instead.'];
+        }
+        return ['success' => false, 'message' => (string)($elig['approve_blockers'][0] ?? 'This request is not eligible for special authorization.')];
+    }
+
+    if (!isset($_SESSION) || !is_array($_SESSION)) {
+        $_SESSION = [];
+    }
+    $now = time();
+    $store = (array)($_SESSION['acesd_spec_auth_tokens'] ?? []);
+    foreach ($store as $tk => $meta) {
+        if (!is_array($meta) || !empty($meta['used']) || (int)($meta['expires_at'] ?? 0) < $now) {
+            unset($store[$tk]);
+        }
+    }
+    if (count($store) > 25) {
+        $store = array_slice($store, -25, 25, true);
+    }
+
+    $token = bin2hex(random_bytes(24));
+    $store[$token] = [
+        'admin_id'            => $adminId,
+        'request_id'          => $requestId,
+        'outstanding_minor'   => (int)$elig['outstanding_minor'],
+        'verified_paid_minor' => (int)$elig['verified_paid_minor'],
+        'reason'              => $cleanReason,
+        'expires_at'          => $now + 600,
+        'used'                => false,
+    ];
+    $_SESSION['acesd_spec_auth_tokens'] = $store;
+
+    return [
+        'success'              => true,
+        'confirm_token'        => $token,
+        'certification_fee'    => $elig['certification_fee'],
+        'verified_paid_amount' => $elig['verified_paid_amount'],
+        'waive_amount'         => $elig['outstanding_amount'],
+        'reason'               => $cleanReason,
+        'expires_in'           => 600,
+    ];
+}
+
+/**
+ * Step 2 of Server-Enforced Special Certificate Authorization:
+ * Validates and immediately consumes a single-use confirmation token bound to admin, request, reason, and live balance.
+ */
+function consumeSpecialCertificateAuthorizationToken(
+    string $token,
+    int $adminId,
+    int $requestId,
+    int $liveOutstandingMinor,
+    string $submittedReason
+): array {
+    $cleanToken = trim($token);
+    if ($cleanToken === '' || !isset($_SESSION['acesd_spec_auth_tokens'][$cleanToken]) || !is_array($_SESSION['acesd_spec_auth_tokens'][$cleanToken])) {
+        return ['valid' => false, 'message' => 'Confirmation step required: valid authorization token is missing. Please complete Step 1 and Step 2 again.'];
+    }
+
+    $entry = $_SESSION['acesd_spec_auth_tokens'][$cleanToken];
+    if (!empty($entry['used'])) {
+        return ['valid' => false, 'message' => 'This authorization confirmation has already been used.'];
+    }
+    if (time() > (int)($entry['expires_at'] ?? 0)) {
+        unset($_SESSION['acesd_spec_auth_tokens'][$cleanToken]);
+        return ['valid' => false, 'message' => 'Authorization confirmation expired. Please review Step 1 again.'];
+    }
+    if ((int)($entry['admin_id'] ?? 0) !== $adminId || (int)($entry['request_id'] ?? 0) !== $requestId) {
+        return ['valid' => false, 'message' => 'Authorization confirmation does not match this administrator or request.'];
+    }
+    if ((int)($entry['outstanding_minor'] ?? -1) !== $liveOutstandingMinor) {
+        unset($_SESSION['acesd_spec_auth_tokens'][$cleanToken]);
+        return ['valid' => false, 'message' => 'Outstanding payment balance changed since Step 1. Please review the updated figures before confirming.'];
+    }
+    $cleanSubmittedReason = mb_substr(trim($submittedReason), 0, 255);
+    if (trim((string)($entry['reason'] ?? '')) !== $cleanSubmittedReason) {
+        return ['valid' => false, 'message' => 'Authorization reason changed after confirmation. Please confirm again cleanly.'];
+    }
+
+    // Consume atomically before database write
+    $_SESSION['acesd_spec_auth_tokens'][$cleanToken]['used'] = true;
+    return ['valid' => true];
+}
+
+/**
  * Central ACESD Admin review & issuance workflow for certificate requests.
  */
 function reviewCertificateRequest(int $requestId, string $action, int $adminId, array $payload = []): array
 {
-    $allowed = ['under_review', 'correction_required', 'reject', 'waive_fee', 'approve', 'issue'];
+    $allowed = ['under_review', 'correction_required', 'reject', 'waive_fee', 'authorize_and_issue', 'approve', 'issue'];
     if ($requestId <= 0 || !in_array($action, $allowed, true)) {
         return ['success' => false, 'message' => 'Invalid certificate request action.'];
     }
@@ -1058,38 +1208,41 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 $pdo->rollBack();
                 return ['success' => false, 'message' => 'A mandatory fee waiver authorization reason is required.'];
             }
-            if (!in_array($req['status'], ['pending', 'under_review', 'correction_required'], true)) {
+            if ($req['status'] === 'issued' || !empty($req['certificate_id'])) {
                 $pdo->rollBack();
-                return ['success' => false, 'message' => 'Fee waiver can only be authorized on pending, under-review, or correction-required requests.'];
+                return ['success' => false, 'message' => 'A certificate has already been issued for this request.'];
             }
             if ((int)$req['fee_waived'] === 1) {
                 $pdo->rollBack();
                 return ['success' => false, 'message' => 'Certification fee waiver has already been authorized for this request.'];
             }
 
-            $paySummary = function_exists('getCertificateRequestPaymentSummary')
-                ? getCertificateRequestPaymentSummary($requestId, $pdo)
-                : [
-                    'fee_minor'               => moneyToMinorUnits((string)$req['certification_fee']),
-                    'verified_paid_minor'     => 0,
-                    'waived_minor'            => 0,
-                    'pending_allocated_minor' => 0,
-                    'outstanding_minor'       => moneyToMinorUnits((string)$req['certification_fee']),
-                ];
-
-            if ((int)($paySummary['pending_allocated_minor'] ?? 0) > 0) {
+            $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
+            if ((int)($elig['pending_alloc_minor'] ?? 0) > 0) {
                 $pdo->rollBack();
                 return [
                     'success' => false,
-                    'message' => 'Cannot authorize waiver while a payment submission (₹' . minorUnitsToDecimal((int)$paySummary['pending_allocated_minor']) . ') is awaiting verification. Verify or reject the submitted payment first.',
+                    'message' => 'Cannot authorize waiver while a payment submission (₹' . minorUnitsToDecimal((int)$elig['pending_alloc_minor']) . ') is awaiting verification. Verify or reject the submitted payment first.',
                 ];
             }
-
-            $waiveMinor = (int)($paySummary['outstanding_minor'] ?? 0);
-            if ($waiveMinor <= 0) {
+            if (empty($elig['can_waive_fee'])) {
                 $pdo->rollBack();
-                return ['success' => false, 'message' => 'No outstanding certification fee remains to be waived for this request.'];
+                if ($req['status'] === 'correction_required') {
+                    return ['success' => false, 'message' => 'Correction Required: institute must submit corrections before a fee waiver can be authorized.'];
+                }
+                if ($req['status'] === 'rejected') {
+                    return ['success' => false, 'message' => 'Rejected requests cannot receive a fee waiver.'];
+                }
+                if (empty($elig['sc_completed'])) {
+                    return ['success' => false, 'message' => 'Course completion is required before authorizing a fee waiver.'];
+                }
+                if ((int)($elig['outstanding_minor'] ?? 0) <= 0) {
+                    return ['success' => false, 'message' => 'No outstanding certification fee remains to be waived for this request.'];
+                }
+                return ['success' => false, 'message' => (string)($elig['approve_blockers'][0] ?? 'This request is not eligible for a certification fee waiver.')];
             }
+
+            $waiveMinor = (int)($elig['outstanding_minor'] ?? 0);
 
             $waivedDec = minorUnitsToDecimal($waiveMinor);
             $pdo->prepare("
@@ -1131,6 +1284,157 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 );
             }
             return ['success' => true, 'message' => "Certification fee waiver of ₹{$waivedDec} authorized.", 'waived_amount' => $waivedDec];
+        }
+
+        if ($action === 'authorize_and_issue') {
+            $reason       = trim((string)($payload['reason'] ?? $payload['waiver_reason'] ?? ''));
+            $confirmStep2 = (string)($payload['confirm_step2'] ?? '');
+            $confirmToken = trim((string)($payload['confirm_token'] ?? ''));
+
+            if (mb_strlen($reason) < 3) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'A mandatory authorization reason (at least 3 characters) is required.'];
+            }
+            if ($req['status'] === 'issued' || !empty($req['certificate_id'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'A certificate has already been issued for this request.'];
+            }
+            if ((int)$req['fee_waived'] === 1) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'A fee waiver has already been authorized for this request.'];
+            }
+
+            $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
+            if ((int)($elig['pending_alloc_minor'] ?? 0) > 0) {
+                $pdo->rollBack();
+                return [
+                    'success' => false,
+                    'message' => 'Cannot authorize & issue while a payment submission (₹' . minorUnitsToDecimal((int)$elig['pending_alloc_minor']) . ') is awaiting verification. Verify or reject the submitted payment first.',
+                ];
+            }
+            if (empty($elig['can_authorize_issue'])) {
+                $pdo->rollBack();
+                if ($req['status'] === 'correction_required') {
+                    return ['success' => false, 'message' => 'Correction Required: institute must submit corrections before special authorization or issuance.'];
+                }
+                if ($req['status'] === 'rejected') {
+                    return ['success' => false, 'message' => 'Rejected requests cannot be authorized or issued.'];
+                }
+                if (empty($elig['sc_completed'])) {
+                    return ['success' => false, 'message' => 'Course completion is required before issuing a certificate.'];
+                }
+                if ((int)($elig['outstanding_minor'] ?? 0) <= 0) {
+                    return ['success' => false, 'message' => 'No outstanding balance remains. Use normal Verify & Issue instead.'];
+                }
+                return ['success' => false, 'message' => (string)($elig['approve_blockers'][0] ?? 'This request is not eligible for special authorization.')];
+            }
+            if ($confirmStep2 !== '1') {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Final confirmation (Step 2) is required before authorizing and issuing.'];
+            }
+
+            $tokenCheck = consumeSpecialCertificateAuthorizationToken(
+                $confirmToken,
+                $adminId,
+                $requestId,
+                (int)$elig['outstanding_minor'],
+                $reason
+            );
+            if (empty($tokenCheck['valid'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($tokenCheck['message'] ?? 'Invalid or expired authorization confirmation.')];
+            }
+
+            $waiveMinor = (int)$elig['outstanding_minor'];
+            $waivedDec  = minorUnitsToDecimal($waiveMinor);
+
+            $pdo->prepare("
+                UPDATE `certificate_requests`
+                SET `fee_waived` = 1,
+                    `waived_amount` = :waived_amt,
+                    `fee_waiver_reason` = :r,
+                    `fee_waived_by` = :wby,
+                    `fee_waived_at` = NOW(),
+                    `payment_status` = 'fee_waived'
+                WHERE `id` = :id
+            ")->execute([
+                ':waived_amt' => $waivedDec,
+                ':r'          => mb_substr($reason, 0, 255),
+                ':wby'        => $adminId > 0 ? $adminId : null,
+                ':id'         => $requestId,
+            ]);
+
+            $regNo    = trim((string)($payload['registration_no'] ?? $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
+            $enrollNo = trim((string)($payload['enrollment_no'] ?? $req['sc_enr_no'] ?: ($req['stu_enr_no'] ?? '')));
+            $grade    = trim((string)($payload['grade'] ?? ($req['grade'] ?? '')));
+
+            $certRes = certifyStudentCourse(
+                (int)$req['student_id'],
+                (int)$req['course_id'],
+                $adminId > 0 ? $adminId : null,
+                $grade,
+                $regNo,
+                $enrollNo
+            );
+            if (empty($certRes['success'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($certRes['message'] ?? 'Certificate issuance failed.')];
+            }
+
+            $certDbId = (int)($certRes['cert_db_id'] ?? 0);
+            if ($certDbId <= 0 && !empty($certRes['certificate_id'])) {
+                $cIdStmt = $pdo->prepare('SELECT `id` FROM `certificates` WHERE `certificate_id` = :code LIMIT 1');
+                $cIdStmt->execute([':code' => $certRes['certificate_id']]);
+                $certDbId = (int)$cIdStmt->fetchColumn();
+            }
+
+            $pdo->prepare("
+                UPDATE `certificate_requests`
+                SET `status` = 'issued',
+                    `payment_status` = 'fee_waived',
+                    `certificate_id` = :cert_id,
+                    `issued_at` = NOW(),
+                    `reviewed_by` = COALESCE(`reviewed_by`, :aid),
+                    `reviewed_at` = COALESCE(`reviewed_at`, NOW())
+                WHERE `id` = :id
+            ")->execute([
+                ':cert_id' => $certDbId > 0 ? $certDbId : null,
+                ':aid'     => $adminId > 0 ? $adminId : null,
+                ':id'      => $requestId,
+            ]);
+
+            $pdo->commit();
+
+            if (function_exists('logAdminActivity')) {
+                logAdminActivity(
+                    'certificate_authorized_and_issued',
+                    'certificate_request',
+                    $requestId,
+                    "Special authorization by Admin #{$adminId}: waived ₹{$waivedDec} (Verified paid: ₹{$elig['verified_paid_amount']}) and issued certificate {$certRes['certificate_id']} for {$reqNo}. Reason: {$reason}",
+                    $adminId
+                );
+            }
+            if (function_exists('createNotification')) {
+                createNotification(
+                    'institute',
+                    $centreId,
+                    'certificate_issued',
+                    'Official Certificate Issued (Authorized)',
+                    "Certificate {$certRes['certificate_id']} issued for request {$reqNo} (waived balance: ₹{$waivedDec}).",
+                    instituteUrl('certificates/requests.php?status=issued&search=' . urlencode((string)$certRes['certificate_id'])),
+                    'certificate',
+                    $certDbId
+                );
+            }
+
+            return [
+                'success'        => true,
+                'message'        => "Authorized & issued certificate {$certRes['certificate_id']} (Waived: ₹{$waivedDec}, Verified Revenue: ₹{$elig['verified_paid_amount']}).",
+                'certificate_id' => $certRes['certificate_id'],
+                'cert_db_id'     => $certDbId,
+                'waived_amount'  => $waivedDec,
+                'verified_paid'  => $elig['verified_paid_amount'],
+            ];
         }
 
         if ($action === 'approve') {
@@ -1227,7 +1531,7 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 'certificate_issued',
                 'Official Certificate Issued',
                 "Certificate {$certRes['certificate_id']} issued for request {$reqNo}.",
-                instituteUrl('certificates/view.php?id=' . $certDbId),
+                instituteUrl('certificates/requests.php?status=issued&search=' . urlencode((string)$certRes['certificate_id'])),
                 'certificate',
                 $certDbId
             );

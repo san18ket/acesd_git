@@ -798,44 +798,7 @@ function normalizeSubmittedLmsModules(mixed $rawModules): array
  */
 function saveCourseFormLmsModules(int $courseId, array $modules): void
 {
-    if ($courseId <= 0 || empty($modules) || !function_exists('createCourseModule')) {
-        return;
-    }
-
-    $existing = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($courseId, false) : [];
-    $nextModOrder = count($existing) + 1;
-
-    foreach ($modules as $mod) {
-        $mTitle = trim((string)($mod['title'] ?? ''));
-        if ($mTitle === '') {
-            continue;
-        }
-        $mRes = createCourseModule($courseId, [
-            'title'       => $mTitle,
-            'description' => (string)($mod['description'] ?? ''),
-            'sort_order'  => $nextModOrder++,
-            'status'      => 'published',
-        ]);
-        if (empty($mRes['success']) || empty($mRes['module_id'])) {
-            continue;
-        }
-
-        $moduleId     = (int)$mRes['module_id'];
-        $nextLsnOrder = 1;
-        foreach ((array)($mod['lessons'] ?? []) as $lsn) {
-            $lTitle = trim((string)($lsn['title'] ?? ''));
-            if ($lTitle === '' || !function_exists('createCourseLesson')) {
-                continue;
-            }
-            createCourseLesson($moduleId, [
-                'title'            => $lTitle,
-                'content_type'     => (string)($lsn['content_type'] ?? 'text'),
-                'duration_minutes' => (string)($lsn['duration_minutes'] ?? ''),
-                'sort_order'       => $nextLsnOrder++,
-                'status'           => 'published',
-            ]);
-        }
-    }
+    // LMS module editing has been retired in the simplified certification workflow.
 }
 
 /**
@@ -926,24 +889,7 @@ function getCourseRoadmapSuggestions(int $courseId, ?array $course = null): arra
         return [];
     }
 
-    $lmsModules = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($courseId, false) : [];
     $steps      = [];
-
-    if (!empty($lmsModules)) {
-        foreach ($lmsModules as $idx => $mod) {
-            $lsns    = (array)($mod['lessons'] ?? []);
-            $summary = trim((string)($mod['description'] ?? ''));
-            if ($summary === '' && !empty($lsns)) {
-                $summary = implode(' · ', array_slice(array_map(static fn($l) => trim((string)($l['title'] ?? '')), $lsns), 0, 2));
-            }
-            $steps[] = [
-                'phase'   => 'Stage ' . str_pad((string)($idx + 1), 2, '0', STR_PAD_LEFT),
-                'title'   => normalizeText($mod['title'] ?? ('Module ' . ($idx + 1)), 160),
-                'summary' => normalizeText($summary, 400),
-            ];
-        }
-        return $steps;
-    }
 
     $raw = str_replace(["\r\n", "\r"], "\n", trim((string)($course['full_syllabus'] ?? '')));
     if ($raw === '') {

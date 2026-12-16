@@ -35,6 +35,7 @@ if (!function_exists('buildCertRequestPayloadAttr')) {
             'outstanding_amount'       => (string)$elig['outstanding_amount'],
             'is_waived'                => (bool)$elig['is_waived'],
             'is_fully_paid'            => (bool)$elig['is_fully_paid'],
+            'can_authorize_issue'      => !empty($elig['can_authorize_issue']),
             'fee_waiver_reason'        => (string)($r['fee_waiver_reason'] ?? ''),
             'effective_payment_status' => (string)$elig['effective_payment_status'],
             'payment_status_label'     => (string)$payMeta['label'],
@@ -62,7 +63,7 @@ if (!function_exists('renderCertRequestMenuBoxHtml')) {
         switch ($pk) {
             case 'issue':
                 $primaryItems = '<button type="button" class="action-dropdown-item success js-open-issue" data-req="' . $escapedJson . '">'
-                              . '<i class="fas fa-award"></i> <span>Issue Certificate</span></button>';
+                              . '<i class="fas fa-award"></i> <span>Verify &amp; Issue</span></button>';
                 break;
 
             case 'verify_payment':
@@ -92,13 +93,8 @@ if (!function_exists('renderCertRequestMenuBoxHtml')) {
 
             case 'view_certificate':
                 $certCode = (string)($r['official_certificate_id'] ?? '');
-                $certDbId = (int)($r['certificate_id'] ?? 0);
-                $viewHref = $certCode !== ''
-                    ? 'view.php?certificate_id=' . urlencode($certCode)
-                    : 'view.php?id=' . $certDbId;
-                $dlHref   = $viewHref . '&download=1';
-                $primaryItems = '<a href="' . e($viewHref) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>'
-                              . '<a href="' . e($dlHref) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-download"></i> <span>Download Certificate</span></a>';
+                $verifyHref = $certCode !== '' ? appUrl('verify-certificate.php?id=' . urlencode($certCode)) : 'index.php';
+                $primaryItems = '<a href="' . e($verifyHref) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-shield-check"></i> <span>Public Verification</span></a>';
                 break;
         }
 
@@ -129,10 +125,12 @@ if (!function_exists('getShortCertPayBadge')) {
 }
 
 if (!function_exists('getShortCertStatusBadge')) {
-    function getShortCertStatusBadge(string $status, bool $canIssue = false): string
+    function getShortCertStatusBadge(string $status, bool $canIssue = false, string $deliveryStatus = 'issued'): string
     {
         if ($status === 'issued') {
-            return renderListingStatusPill('Issued', 'success');
+            return $deliveryStatus === 'delivered'
+                ? renderListingStatusPill('Delivered', 'info')
+                : renderListingStatusPill('Issued', 'success');
         }
         if ($status === 'rejected') {
             return renderListingStatusPill('Rejected', 'danger');
@@ -140,7 +138,7 @@ if (!function_exists('getShortCertStatusBadge')) {
         if ($status === 'correction_required') {
             return renderListingStatusPill('Correction', 'warning');
         }
-        if ($canIssue || $status === 'approved') {
+        if ($canIssue) {
             return renderListingStatusPill('Ready to Issue', 'info');
         }
         return renderListingStatusPill('Pending', 'warning');
@@ -170,7 +168,7 @@ if (!function_exists('renderCertRequestDesktopRow')) {
             </td>
             <td class="col-priority-3 col-optional" data-column-priority="optional" title="<?= e($courseTip) ?>"><?= e($courseTitle) ?></td>
             <td class="col-priority-1" title="Fee: &#8377;<?= e($elig['certification_fee']) ?> | Verified: &#8377;<?= e($elig['verified_paid_amount']) ?> | Outstanding: &#8377;<?= e($elig['outstanding_amount']) ?>"><?= getShortCertPayBadge((string)$elig['effective_payment_status']) ?></td>
-            <td class="col-priority-1"><?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue'])) ?></td>
+            <td class="col-priority-1"><?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue']), (string)($r['cert_delivery_status'] ?? 'issued')) ?></td>
             <td class="col-priority-1 table-col-actions text-end">
                 <?= $menuBoxHtml ?>
             </td>
@@ -199,7 +197,7 @@ if (!function_exists('renderCertRequestMobileCard')) {
                         <div class="mv-card-sub truncate font-mono"><?= e($r['request_no']) ?> &bull; <?= e(date('d M Y', strtotime((string)$r['created_at']))) ?></div>
                     </div>
                     <div class="flex flex-col items-end gap-1 shrink-0">
-                        <?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue'])) ?>
+                        <?= getShortCertStatusBadge((string)$r['status'], !empty($elig['can_issue']), (string)($r['cert_delivery_status'] ?? 'issued')) ?>
                         <?= getShortCertPayBadge((string)$elig['effective_payment_status']) ?>
                     </div>
                 </div>

@@ -191,6 +191,7 @@ $flashError   = flashGet('nl_error');
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Email</th>
                             <th>Status</th>
                             <th class="col-priority-2">Consent</th>
@@ -200,8 +201,11 @@ $flashError   = flashGet('nl_error');
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $row): ?>
+                        <?php foreach ($rows as $idx => $row):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
+                        ?>
                             <tr>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                 <td class="tbl-primary-text" title="<?= e((string)$row['email']) ?>"><?= e((string)$row['email']) ?></td>
                                 <td>
                                     <span class="cust-toggle-pill <?= $row['status'] === 'subscribed' ? 'is-active' : 'is-muted' ?>">
@@ -232,12 +236,17 @@ $flashError   = flashGet('nl_error');
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $row): ?>
+                <?php foreach ($rows as $idx => $row):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
+                ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e((string)$row['email']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e((string)$row['email']) ?></div>
+                                </div>
                                 <div class="mv-card-sub"><?= e((string)($row['consent_source'] ?: 'Website')) ?> &bull; <?= e((string)($row['subscribed_at'] ?: $row['created_at'])) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $row['status'] === 'subscribed' ? 'is-active' : 'is-muted' ?>">

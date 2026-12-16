@@ -1,4 +1,7 @@
 import { createIcons } from './icons.js';
+import './shared-forms.js';
+import './toast.js';
+import '../css/toast.css';
 
 document.addEventListener('DOMContentLoaded', () => {
   createIcons();

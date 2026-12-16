@@ -52,6 +52,24 @@ if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
 $reqId  = (int)($_POST['request_id'] ?? 0);
 $action = trim((string)($_POST['action'] ?? ''));
 
+if ($action === 'prepare_authorize_issue') {
+    $reason = trim((string)($_POST['reason'] ?? ''));
+    $prep   = prepareSpecialCertificateAuthorization($reqId, $adminId, $reason);
+    if (empty($prep['success'])) {
+        http_response_code(422);
+        echo json_encode([
+            'success' => false,
+            'message' => (string)($prep['message'] ?? 'Unable to prepare special authorization.'),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+    echo json_encode([
+        'success' => true,
+        'prepare' => $prep,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 if ($action === 'verify_payment') {
     if (!userCanAccess('institute_payments_manage')) {
         http_response_code(403);

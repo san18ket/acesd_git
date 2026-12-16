@@ -398,7 +398,7 @@ $canManage = userCanAccess('students_manage');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Applicant</th>
                             <th class="col-priority-2">Institute</th>
                             <th class="col-priority-2">Course</th>
@@ -408,7 +408,8 @@ $canManage = userCanAccess('students_manage');
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($list['rows'] as $row):
+                    <?php foreach ($list['rows'] as $idx => $row):
+                        $srNo     = (($page - 1) * $limit) + $idx + 1;
                         $iid      = (int)$row['id'];
                         $appNo    = htmlspecialchars($row['application_no'] ?? '');
                         $name     = htmlspecialchars($row['full_name'] ?? 'N/A');
@@ -424,8 +425,8 @@ $canManage = userCanAccess('students_manage');
                         $coursesJson = htmlspecialchars(json_encode(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses)), ENT_QUOTES);
                     ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-[#082038]" title="Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?>"><?= $appNo ?></td>
-                            <td title="<?= htmlspecialchars(($row['full_name'] ?? 'N/A') . ($email ? ' | ' . $email : '') . ($mobile ? ' | ' . $mobile : '')) ?>">
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="App: <?= $appNo ?> | Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?>"><?= $srNo ?></td>
+                            <td title="<?= htmlspecialchars(($row['full_name'] ?? 'N/A') . ($appNo ? ' (' . $appNo . ')' : '') . ($email ? ' | ' . $email : '') . ($mobile ? ' | ' . $mobile : '')) ?>">
                                 <span class="font-semibold text-[#082038]"><?= $name ?></span>
                             </td>
                             <td class="col-priority-2" title="<?= htmlspecialchars((string)($row['centre_name'] ?? 'Self / Direct') . (!empty($row['centre_code']) ? ' (' . $row['centre_code'] . ')' : '')) ?>">
@@ -477,7 +478,8 @@ $canManage = userCanAccess('students_manage');
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($list['rows'] as $row):
+                <?php foreach ($list['rows'] as $idx => $row):
+                    $srNo     = (($page - 1) * $limit) + $idx + 1;
                     $iid      = (int)$row['id'];
                     $appNo    = htmlspecialchars($row['application_no'] ?? '');
                     $name     = htmlspecialchars($row['full_name'] ?? 'N/A');
@@ -502,8 +504,11 @@ $canManage = userCanAccess('students_manage');
                                     <div class="inq-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= $name ?></div>
-                                    <div class="mv-card-sub truncate"><?= $appNo ?><?= $email ? ' · ' . $email : '' ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= $name ?></div>
+                                    </div>
+                                    <div class="mv-card-sub truncate"><?= $email ?: ($mobile ?: '—') ?></div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>">

@@ -44,10 +44,6 @@ $fullSyl  = e($course['full_syllabus'] ?? '');
 $duration = e($course['duration'] ?? '');
 $elig     = e($course['eligibility'] ?? '');
 $start    = !empty($course['start_date']) ? date('d M Y', strtotime((string)$course['start_date'])) : '';
-$pricing  = resolveCoursePricing($course);
-$price         = $pricing['payable_formatted'];
-$originalPrice = !empty($pricing['has_valid_discount']) ? $pricing['original_formatted'] : '';
-$lmsOutline    = function_exists('getCourseOutlineTree') ? getCourseOutlineTree((int)$course['id'], true) : [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -114,10 +110,6 @@ $lmsOutline    = function_exists('getCourseOutlineTree') ? getCourseOutlineTree(
         <div class="brand"><?= $cName !== '' ? ($cName . ' &bull; ') : '' ?><?= $code ?></div>
         <div class="course-title"><?= $name ?></div>
       </div>
-      <div class="price-block">
-        <div class="price-val"><?= e($price) ?></div>
-        <?php if ($originalPrice): ?><div class="price-orig"><?= e($originalPrice) ?></div><?php endif; ?>
-      </div>
     </div>
     <div class="badge-row">
       <?php if ($duration): ?><span class="badge">Duration: <?= $duration ?></span><?php endif; ?>
@@ -131,24 +123,6 @@ $lmsOutline    = function_exists('getCourseOutlineTree') ? getCourseOutlineTree(
     <div class="section">
       <div class="section-title">Course Overview</div>
       <p><?= nl2br($shortD) ?></p>
-    </div>
-    <?php endif; ?>
-
-    <?php if (!empty($lmsOutline)): ?>
-    <div class="section">
-      <div class="section-title">Curriculum Modules</div>
-      <?php foreach ($lmsOutline as $mIdx => $mod): ?>
-        <div class="mod-box">
-          <div class="mod-title"><?= ($mIdx + 1) . '. ' . e((string)$mod['title']) ?></div>
-          <?php if (!empty($mod['lessons'])): ?>
-            <ul class="mod-lessons">
-              <?php foreach ($mod['lessons'] as $les): ?>
-                <li><?= e((string)$les['title']) ?><?= !empty($les['duration_minutes']) ? ' (' . (int)$les['duration_minutes'] . ' min)' : '' ?></li>
-              <?php endforeach; ?>
-            </ul>
-          <?php endif; ?>
-        </div>
-      <?php endforeach; ?>
     </div>
     <?php endif; ?>
 

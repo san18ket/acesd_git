@@ -155,7 +155,7 @@ $err = flashGet('inst_rej_err');
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Inquiry ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Applicant</th>
                             <th class="col-priority-2">Course</th>
                             <th class="col-priority-2">Rejection Reason</th>
@@ -164,14 +164,15 @@ $err = flashGet('inst_rej_err');
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $row):
+                        <?php foreach ($rows as $idx => $row):
+                            $srNo        = (($page - 1) * $limit) + $idx + 1;
                             $courseNames = array_map(static fn($c) => (string)$c['name'], $row['courses'] ?? []);
                             $reasonText  = trim((string)($row['admin_notes'] ?? ''));
                             $rejDate     = !empty($row['reviewed_at']) ? date('d M Y', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
                             $revBy       = trim((string)($row['reviewer_institute_username'] ?? $row['reviewer_name'] ?? ''));
                         ?>
                         <tr>
-                            <td class="font-mono text-rose-700 font-bold text-xs"><?= e($row['application_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td class="font-semibold text-[#082038]" title="<?= e($row['full_name'] . ' | ' . $row['mobile'] . ' | ' . $row['email']) ?>"><?= e($row['full_name']) ?></td>
                             <td class="col-priority-2 text-xs text-slate-700" title="<?= e(implode(', ', $courseNames)) ?>"><?= e(implode(', ', $courseNames) ?: '—') ?></td>
                             <td class="col-priority-2 text-xs text-rose-700" title="<?= e($reasonText !== '' ? $reasonText : 'Rejected without specific note') ?>"><?= e($reasonText !== '' ? $reasonText : '—') ?></td>
@@ -198,7 +199,8 @@ $err = flashGet('inst_rej_err');
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $row):
+                <?php foreach ($rows as $idx => $row):
+                    $srNo        = (($page - 1) * $limit) + $idx + 1;
                     $courseNames = array_map(static fn($c) => (string)$c['name'], $row['courses'] ?? []);
                     $reasonText  = trim((string)($row['admin_notes'] ?? ''));
                     $rejDate     = !empty($row['reviewed_at']) ? date('d M Y', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
@@ -207,8 +209,11 @@ $err = flashGet('inst_rej_err');
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e($row['full_name']) ?></div>
-                                <div class="mv-card-sub"><?= e($row['application_no']) ?> &bull; <?= e($row['mobile']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e($row['full_name']) ?></div>
+                                </div>
+                                <div class="mv-card-sub"><?= e($row['mobile']) ?></div>
                             </div>
                             <span class="cust-toggle-pill is-inactive">Rejected</span>
                         </div>

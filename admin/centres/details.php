@@ -156,6 +156,19 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="glass-card">
                 <h5 class="font-bold mb-3">Institute Identity &amp; Authorization Metadata</h5>
+                <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                    <?php if (!empty($centre['owner_photo'])): ?>
+                        <img src="<?= e(adminUrl('centres/photo.php?centre_id=' . $centreId)) ?>" alt="Owner Photograph" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 shadow-sm shrink-0" />
+                    <?php else: ?>
+                        <div class="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                            <i class="fas fa-user-tie text-xl"></i>
+                        </div>
+                    <?php endif; ?>
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-900 truncate"><?= e($centre['contact_person'] ?: $centre['centre_name']) ?></div>
+                        <div class="text-xs text-slate-500">Institute Owner / Authorized Head</div>
+                    </div>
+                </div>
                 <dl class="grid grid-cols-2 gap-2 text-sm">
                     <dt class="text-slate-500">Centre Code</dt><dd class="font-mono font-bold"><?= e($centre['centre_code'] ?? '') ?></dd>
                     <dt class="text-slate-500">Authorization Ref</dt><dd class="font-mono font-bold"><?= e($centre['authorization_ref'] ?: 'N/A') ?></dd>
@@ -209,12 +222,14 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
             <?php else: ?>
                 <div class="modern-table-container">
                     <table class="modern-table">
-                        <thead><tr><th>Student ID</th><th>Name</th><th class="col-priority-2">Course</th><th class="col-priority-3">Enrollment No.</th><th class="col-priority-3">Source</th><th>Status</th><th class="col-priority-2">Certificate</th></tr></thead>
+                        <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Name</th><th class="col-priority-2">Course</th><th class="col-priority-3">Enrollment No.</th><th class="col-priority-3">Source</th><th>Status</th><th class="col-priority-2">Certificate</th></tr></thead>
                         <tbody>
-                            <?php foreach ($students['rows'] as $s): ?>
+                            <?php foreach ($students['rows'] as $idx => $s):
+                                $srNo = $idx + 1;
+                            ?>
                             <tr>
-                                <td><code class="tbl-code-pill"><?= e($s['student_code']) ?></code></td>
-                                <td><a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="tbl-primary-text no-underline text-sky-800 hover:underline"><?= e($s['student_name']) ?></a></td>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
+                                <td title="<?= e($s['student_code'] ?? '') ?>"><a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="tbl-primary-text no-underline text-sky-800 hover:underline"><?= e($s['student_name']) ?></a></td>
                                 <td class="col-priority-2 text-xs font-medium"><?= e($s['course_title']) ?></td>
                                 <td class="col-priority-3 font-mono text-xs"><?= e($s['enrollment_no'] ?? '—') ?></td>
                                 <td class="col-priority-3"><span class="badge bg-slate-100 text-slate-800"><?= e(ucfirst((string)($s['registration_source'] ?? 'self'))) ?></span></td>
@@ -226,13 +241,18 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
                     </table>
                 </div>
                 <div class="cards-grid">
-                    <?php foreach ($students['rows'] as $s): ?>
+                    <?php foreach ($students['rows'] as $idx => $s):
+                        $srNo = $idx + 1;
+                    ?>
                     <div class="mv-booking-card-wrapper">
                         <div class="mv-booking-card">
                             <div class="mv-card-header">
                                 <div class="min-w-0">
-                                    <a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="mv-card-title truncate no-underline block"><?= e($s['student_name']) ?></a>
-                                    <div class="mv-card-sub"><?= e($s['student_code']) ?> &bull; <?= e($s['course_title']) ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <a href="../students/view.php?id=<?= (int)$s['student_db_id'] ?>" class="mv-card-title truncate no-underline block"><?= e($s['student_name']) ?></a>
+                                    </div>
+                                    <div class="mv-card-sub"><?= e($s['course_title']) ?></div>
                                 </div>
                                 <span class="cust-toggle-pill <?= ($s['sc_status'] ?? '') === 'certified' ? 'is-active' : 'is-info' ?>"><?= e(ucfirst((string)$s['sc_status'])) ?></span>
                             </div>
@@ -275,28 +295,35 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
             <?php else: ?>
                 <div class="modern-table-container">
                     <table class="modern-table">
-                        <thead><tr><th>Request No.</th><th>Student</th><th class="col-priority-2">Course</th><th>Fee / Paid</th><th>Status</th><th class="col-priority-3">Certificate ID</th></tr></thead>
+                        <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Request No.</th><th>Student</th><th class="col-priority-2">Course</th><th>Fee / Paid</th><th>Status</th></tr></thead>
                         <tbody>
-                            <?php foreach ($certReqs['rows'] as $cr): ?>
+                            <?php foreach ($certReqs['rows'] as $idx => $cr):
+                                $srNo = $idx + 1;
+                            ?>
                             <tr>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                 <td><code class="tbl-code-pill font-bold"><?= e($cr['request_no']) ?></code></td>
-                                <td><div class="tbl-primary-text"><?= e($cr['student_name']) ?></div><div class="tbl-sub-text font-mono"><?= e($cr['student_code']) ?></div></td>
+                                <td><div class="tbl-primary-text"><?= e($cr['student_name']) ?></div></td>
                                 <td class="col-priority-2 text-xs font-medium"><?= e($cr['course_title']) ?></td>
                                 <td class="font-mono text-xs">&#8377;<?= number_format((float)$cr['certification_fee'], 2) ?> / <span class="text-emerald-700 font-bold">&#8377;<?= number_format((float)$cr['verified_paid'], 2) ?></span></td>
                                 <td><span class="cust-toggle-pill is-info"><?= e(ucwords(str_replace('_', ' ', (string)$cr['status']))) ?></span></td>
-                                <td class="col-priority-3 font-mono text-xs"><?= e($cr['official_certificate_id'] ?: '—') ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
                 <div class="cards-grid">
-                    <?php foreach ($certReqs['rows'] as $cr): ?>
+                    <?php foreach ($certReqs['rows'] as $idx => $cr):
+                        $srNo = $idx + 1;
+                    ?>
                     <div class="mv-booking-card-wrapper">
                         <div class="mv-booking-card">
                             <div class="mv-card-header">
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= e($cr['student_name']) ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= e($cr['student_name']) ?></div>
+                                    </div>
                                     <div class="mv-card-sub"><?= e($cr['request_no']) ?> &bull; <?= e($cr['course_title']) ?></div>
                                 </div>
                                 <span class="cust-toggle-pill is-info"><?= e(ucwords(str_replace('_', ' ', (string)$cr['status']))) ?></span>
@@ -316,10 +343,13 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
             <?php else: ?>
                 <div class="modern-table-container">
                     <table class="modern-table">
-                        <thead><tr><th>Payment No.</th><th>Amount</th><th class="col-priority-2">Method / Ref</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Receipt</th></tr></thead>
+                        <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Payment No.</th><th>Amount</th><th class="col-priority-2">Method / Ref</th><th class="col-priority-3">Date</th><th>Status</th><th class="table-col-actions text-right">Receipt</th></tr></thead>
                         <tbody>
-                            <?php foreach ($payments['rows'] as $p): ?>
+                            <?php foreach ($payments['rows'] as $idx => $p):
+                                $srNo = $idx + 1;
+                            ?>
                             <tr>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                 <td><code class="tbl-code-pill font-bold"><?= e($p['payment_no']) ?></code></td>
                                 <td class="font-bold font-mono text-slate-900">&#8377;<?= number_format((float)$p['amount'], 2) ?></td>
                                 <td class="col-priority-2 text-xs"><?= e($p['payment_method']) ?> • <?= e($p['transaction_reference'] ?: '—') ?></td>
@@ -332,12 +362,17 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
                     </table>
                 </div>
                 <div class="cards-grid">
-                    <?php foreach ($payments['rows'] as $p): ?>
+                    <?php foreach ($payments['rows'] as $idx => $p):
+                        $srNo = $idx + 1;
+                    ?>
                     <div class="mv-booking-card-wrapper">
                         <div class="mv-booking-card">
                             <div class="mv-card-header">
                                 <div class="min-w-0">
-                                    <div class="mv-card-title">&#8377;<?= number_format((float)$p['amount'], 2) ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title">&#8377;<?= number_format((float)$p['amount'], 2) ?></div>
+                                    </div>
                                     <div class="mv-card-sub"><?= e($p['payment_no']) ?> &bull; <?= e($p['payment_date']) ?></div>
                                 </div>
                                 <span class="cust-toggle-pill <?= $p['status'] === 'verified' ? 'is-active' : 'is-warning' ?>"><?= e(ucfirst((string)$p['status'])) ?></span>
@@ -403,26 +438,33 @@ $aSt = (string)($centre['auth_status'] ?? 'active');
             <?php else: ?>
                 <div class="modern-table-container">
                     <table class="modern-table">
-                        <thead><tr><th>Timestamp</th><th>Action</th><th>Description</th><th class="col-priority-3">Admin ID</th></tr></thead>
+                        <thead><tr><th class="col-priority-1" style="width:68px;">Sr. No.</th><th>Timestamp</th><th>Action</th><th>Description</th></tr></thead>
                         <tbody>
-                            <?php foreach ($activityRows as $ar): ?>
+                            <?php foreach ($activityRows as $idx => $ar):
+                                $srNo = $idx + 1;
+                            ?>
                             <tr>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                 <td class="whitespace-nowrap text-xs text-slate-600"><?= e($ar['created_at']) ?></td>
                                 <td><code class="tbl-code-pill font-bold"><?= e($ar['action']) ?></code></td>
                                 <td class="text-xs text-slate-800"><?= e($ar['summary']) ?></td>
-                                <td class="col-priority-3 text-xs"><?= $ar['admin_id'] ? '#' . (int)$ar['admin_id'] : '—' ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
                 <div class="cards-grid">
-                    <?php foreach ($activityRows as $ar): ?>
+                    <?php foreach ($activityRows as $idx => $ar):
+                        $srNo = $idx + 1;
+                    ?>
                     <div class="mv-booking-card-wrapper">
                         <div class="mv-booking-card">
                             <div class="mv-card-header">
                                 <div class="min-w-0">
-                                    <div class="mv-card-title font-mono text-xs"><?= e($ar['action']) ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title font-mono text-xs"><?= e($ar['action']) ?></div>
+                                    </div>
                                     <div class="mv-card-sub"><?= e($ar['created_at']) ?></div>
                                 </div>
                             </div>

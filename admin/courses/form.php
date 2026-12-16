@@ -122,31 +122,20 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
                     </div>
                 </div>
 
-                <!-- 2. Fee Summary Card, Thumbnail & Syllabus PDF (syllabus.php Sticky Sidebar) -->
+                <!-- 2. Thumbnail & Syllabus PDF (syllabus.php) -->
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-4">
                         <div>
-                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">2. Fee Card, Thumbnail &amp; Syllabus PDF</h2>
-                            <p class="text-xs text-slate-500">Populates the sticky summary sidebar card &amp; download button on <code>syllabus.php</code>.</p>
+                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">2. Thumbnail &amp; Syllabus PDF</h2>
+                            <p class="text-xs text-slate-500">Populates the course card thumbnail and downloadable syllabus PDF on <code>syllabus.php</code>.</p>
                         </div>
-                        <span class="badge bg-slate-100 text-slate-700 border border-slate-200">Summary Sidebar</span>
+                        <span class="badge bg-slate-100 text-slate-700 border border-slate-200">Media &amp; PDF</span>
                     </div>
 
+                    <input type="hidden" name="original_price" value="<?= e($form['original_price']) ?>" />
+                    <input type="hidden" name="discount_price" value="<?= e($form['discount_price']) ?>" />
+
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                        <div class="md:col-span-4">
-                            <label class="form-label">Original Fee (₹)</label>
-                            <input type="number" step="0.01" min="0" name="original_price" id="origPriceInput" class="form-control" value="<?= e($form['original_price']) ?>" placeholder="e.g. 9999.00" />
-                        </div>
-                        <div class="md:col-span-4">
-                            <label class="form-label">Discounted Fee (₹)</label>
-                            <input type="number" step="0.01" min="0" name="discount_price" id="discPriceInput" class="form-control" value="<?= e($form['discount_price']) ?>" placeholder="e.g. 5999.00" />
-                        </div>
-                        <div class="md:col-span-4 flex items-end">
-                            <div id="feePreviewBox" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                                <div class="font-semibold text-slate-700">Sidebar Fee Badge Preview</div>
-                                <div id="feePreviewText" class="mt-0.5 text-slate-500">Enter fees to preview savings % badge</div>
-                            </div>
-                        </div>
 
                         <div class="md:col-span-6">
                             <label class="form-label" for="courseThumbInput">Course Thumbnail (<?= $isEdit ? 'Optional &bull; Leave empty to keep existing' : 'Optional &bull; JPG/JPEG/PNG/WebP, max 2 MB' ?>)</label>
@@ -202,91 +191,11 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
                     </div>
                 </div>
 
-                <!-- 3. Structured LMS Modules & Lessons (syllabus.php Structured Curriculum) -->
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-4">
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">3. Structured Curriculum — Modules &amp; Lessons</h2>
-                            <p class="text-xs text-slate-500">Creates interactive accordion modules &amp; lessons in the <strong>Course Modules &amp; Lessons</strong> section of <code>syllabus.php</code> and Student LMS.</p>
-                        </div>
-                        <button type="button" id="addLmsModuleBtn" class="btn btn-outline-secondary btn-sm">
-                            <i class="fas fa-plus mr-1"></i> Add Structured Module
-                        </button>
-                    </div>
-
-                    <?php if ($isEdit && !empty($existingLmsModules)): ?>
-                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
-                            <div>
-                                <strong><?= count($existingLmsModules) ?> existing LMS module(s)</strong> are already published for this course. Any modules added below will be appended safely without modifying existing ones.
-                            </div>
-                            <a href="<?= e(adminUrl('course-content/index.php?course_id=' . $courseId)) ?>" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-layer-group mr-1"></i> Manage Existing Modules
-                            </a>
-                        </div>
-                    <?php endif; ?>
-
-                    <div id="lmsModulesBuilder" class="space-y-3">
-                        <?php foreach ($submittedLmsMods as $mIdx => $modItem):
-                            $modLessons = !empty($modItem['lessons']) && is_array($modItem['lessons']) ? $modItem['lessons'] : [];
-                        ?>
-                            <div class="lms-mod-card rounded-2xl border border-slate-200 bg-slate-50/70 p-4" data-mod-index="<?= (int)$mIdx ?>">
-                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                    <span class="lms-mod-badge text-xs font-bold uppercase tracking-wider text-slate-700">Module <?= (int)$mIdx + 1 ?></span>
-                                    <div class="flex items-center gap-2">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm add-lms-lesson-btn">
-                                            <i class="fas fa-plus mr-1"></i> Add Lesson
-                                        </button>
-                                        <button type="button" class="btn btn-danger btn-sm remove-lms-mod-btn" aria-label="Remove module">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mb-3">
-                                    <div class="md:col-span-5">
-                                        <label class="form-label text-xs">Module Title <span class="text-red-600">*</span></label>
-                                        <input type="text" data-field="mod-title" name="lms_modules[<?= (int)$mIdx ?>][title]" class="form-control" maxlength="255" value="<?= e((string)($modItem['title'] ?? '')) ?>" placeholder="e.g. Module 1: Foundations &amp; Asymptotic Analysis" />
-                                    </div>
-                                    <div class="md:col-span-7">
-                                        <label class="form-label text-xs">Module Overview (Optional)</label>
-                                        <input type="text" data-field="mod-desc" name="lms_modules[<?= (int)$mIdx ?>][description]" class="form-control" value="<?= e((string)($modItem['description'] ?? '')) ?>" placeholder="Short description shown when this module accordion opens on syllabus.php" />
-                                    </div>
-                                </div>
-                                <div class="lms-lessons-list space-y-2">
-                                    <?php foreach ($modLessons as $lIdx => $lsnItem): ?>
-                                        <div class="lms-lesson-row grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-xl border border-slate-200 bg-white p-2.5">
-                                            <div class="md:col-span-6">
-                                                <input type="text" data-field="lsn-title" name="lms_modules[<?= (int)$mIdx ?>][lessons][<?= (int)$lIdx ?>][title]" class="form-control" maxlength="255" value="<?= e((string)($lsnItem['title'] ?? '')) ?>" placeholder="Lesson topic title" />
-                                            </div>
-                                            <div class="md:col-span-3">
-                                                <select data-field="lsn-type" name="lms_modules[<?= (int)$mIdx ?>][lessons][<?= (int)$lIdx ?>][content_type]" class="form-select">
-                                                    <option value="text" <?= ($lsnItem['content_type'] ?? 'text') === 'text' ? 'selected' : '' ?>>Text / Concept</option>
-                                                    <option value="video" <?= ($lsnItem['content_type'] ?? '') === 'video' ? 'selected' : '' ?>>Video Lecture</option>
-                                                    <option value="document" <?= ($lsnItem['content_type'] ?? '') === 'document' ? 'selected' : '' ?>>Document / Notes</option>
-                                                    <option value="resource_only" <?= ($lsnItem['content_type'] ?? '') === 'resource_only' ? 'selected' : '' ?>>Lab / Resource</option>
-                                                </select>
-                                            </div>
-                                            <div class="md:col-span-2">
-                                                <input type="number" min="0" data-field="lsn-dur" name="lms_modules[<?= (int)$mIdx ?>][lessons][<?= (int)$lIdx ?>][duration_minutes]" class="form-control" value="<?= e((string)($lsnItem['duration_minutes'] ?? '')) ?>" placeholder="Min" />
-                                            </div>
-                                            <div class="md:col-span-1 flex justify-end">
-                                                <button type="button" class="btn btn-danger btn-sm remove-lms-lesson-btn" aria-label="Remove lesson"><i class="fas fa-times"></i></button>
-                                            </div>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <p id="lmsEmptyHint" class="mt-2 text-xs text-slate-500 <?= !empty($submittedLmsMods) ? 'hidden' : '' ?>">
-                        Optional: click <strong>Add Structured Module</strong> to define Course Modules &amp; Lessons right now, or use <strong>Detailed Syllabus</strong> below.
-                    </p>
-                </div>
-
-                <!-- 4. Detailed Syllabus (courses.full_syllabus parsed into accordions on syllabus.php) -->
+                <!-- 3. Detailed Syllabus (courses.full_syllabus parsed into accordions on syllabus.php) -->
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-3">
                         <div>
-                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">4. Detailed Syllabus Text (<code>courses.full_syllabus</code>)</h2>
+                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">3. Detailed Syllabus Text (<code>courses.full_syllabus</code>)</h2>
                             <p class="text-xs text-slate-500">
                                 Use headings like <code>Module 1: Title</code> (or <code>Unit 1:</code>, <code># Heading</code>) and bullets starting with <code>- </code> to auto-render collapsible accordions on <code>syllabus.php</code>.
                             </p>
@@ -310,7 +219,7 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-3">
                         <div>
-                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">5. Program Highlights &amp; Outcomes (<code>What You Will Gain</code>)</h2>
+                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">4. Program Highlights &amp; Outcomes (<code>What You Will Gain</code>)</h2>
                             <p class="text-xs text-slate-500">Displayed as homepage card highlights and the 2-column <strong>Program Highlights &amp; Outcomes</strong> grid on <code>syllabus.php</code>.</p>
                         </div>
                     </div>
@@ -338,56 +247,6 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
                     </div>
                 </div>
 
-                <!-- 6. Course Learning Roadmap (syllabus.php Step-by-Step Roadmap) -->
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-3">
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">6. Course Learning Roadmap (<code>syllabus.php</code> Timeline)</h2>
-                            <p class="text-xs text-slate-500">
-                                Define milestone phases (e.g. <code>Phase 1 / Weeks 1–4</code>) shown in the <strong>Course Learning Roadmap</strong> on <code>syllabus.php</code>. Leave blank to auto-derive from modules.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" id="autoGenRoadmapBtn" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-magic mr-1"></i> Generate from Modules
-                            </button>
-                            <button type="button" id="toggleRoadmapPreviewBtn" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-sitemap mr-1"></i> Preview Flowchart
-                            </button>
-                            <button type="button" id="addRoadmapStepBtn" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-plus mr-1"></i> Add Flowchart Stage
-                            </button>
-                        </div>
-                    </div>
-
-                    <div id="roadmapBuilder" class="space-y-2.5">
-                        <?php foreach ($submittedRoadmap as $rIdx => $rItem): ?>
-                            <div class="roadmap-step-row grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-                                <div class="md:col-span-3">
-                                    <label class="form-label text-xs">Phase / Timeline</label>
-                                    <input type="text" data-field="rm-phase" name="roadmap[<?= (int)$rIdx ?>][phase]" class="form-control" maxlength="60" value="<?= e((string)($rItem['phase'] ?? '')) ?>" placeholder="e.g. Weeks 1–4" />
-                                </div>
-                                <div class="md:col-span-4">
-                                    <label class="form-label text-xs">Milestone Title <span class="text-red-600">*</span></label>
-                                    <input type="text" data-field="rm-title" name="roadmap[<?= (int)$rIdx ?>][title]" class="form-control" maxlength="160" value="<?= e((string)($rItem['title'] ?? '')) ?>" placeholder="e.g. Core Foundations &amp; Syntax" />
-                                </div>
-                                <div class="md:col-span-3">
-                                    <label class="form-label text-xs">Key Focus / Outcome</label>
-                                    <input type="text" data-field="rm-summary" name="roadmap[<?= (int)$rIdx ?>][summary]" class="form-control" maxlength="400" value="<?= e((string)($rItem['summary'] ?? '')) ?>" placeholder="What learners build or master at this stage" />
-                                </div>
-                                <div class="md:col-span-2 flex gap-1 md:justify-end md:pt-6">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm move-rm-up-btn" aria-label="Move stage up"><i class="fas fa-arrow-up"></i></button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm move-rm-down-btn" aria-label="Move stage down"><i class="fas fa-arrow-down"></i></button>
-                                    <button type="button" class="btn btn-danger btn-sm remove-roadmap-step-btn" aria-label="Remove roadmap step"><i class="fas fa-times"></i></button>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <p id="roadmapEmptyHint" class="mt-2 text-xs text-slate-500 <?= !empty($submittedRoadmap) ? 'hidden' : '' ?>">
-                        No custom roadmap milestones yet — <code>syllabus.php</code> will auto-build a flowchart from your syllabus/modules unless you add custom phases here.
-                    </p>
-                    <div id="formFlowchartPreview" class="hidden mt-3 overflow-hidden rounded-2xl border border-slate-300 bg-[#fbfaf7]"></div>
-                </div>
             </div>
 
             <div class="mt-5 flex gap-2">
@@ -453,7 +312,7 @@ $submitLabel        = $isEdit ? 'Save Changes' : 'Create Course';
             });
         }
     })();
-    adminInitDynamicInputList('includesContainer', 'addIncludeBtn', 'remove-include-btn', 'include-row', 'includes[]', 'e.g. Verified Digital Certificate');
+    adminInitDynamicInputList('includesContainer', 'addIncludeBtn', 'remove-include-btn', 'include-row', 'includes[]', 'e.g. Official Physical Certificate');
 
     // Fee Savings Preview
     (function() {

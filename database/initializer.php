@@ -27,13 +27,6 @@ function requiredDatabaseTables(): array
         'admin_activity_logs'     => __DIR__ . '/tables/lms.php',
         'student_accounts'        => __DIR__ . '/tables/lms.php',
         'student_account_tokens'  => __DIR__ . '/tables/lms.php',
-        'course_modules'          => __DIR__ . '/tables/lms.php',
-        'course_lessons'          => __DIR__ . '/tables/lms.php',
-        'course_resources'        => __DIR__ . '/tables/lms.php',
-        'orders'                  => __DIR__ . '/tables/lms.php',
-        'order_items'             => __DIR__ . '/tables/lms.php',
-        'payments'                => __DIR__ . '/tables/lms.php',
-        'student_lesson_progress' => __DIR__ . '/tables/lms.php',
         'reference_sequences'            => __DIR__ . '/tables/extensions.php',
         'newsletter_subscribers'         => __DIR__ . '/tables/extensions.php',
         'institute_inquiries'            => __DIR__ . '/tables/partners.php',
@@ -45,6 +38,7 @@ function requiredDatabaseTables(): array
         'notifications'                  => __DIR__ . '/tables/partners.php',
         'admin_institute_access_grants'  => __DIR__ . '/tables/partners.php',
         'admin_institute_sessions'       => __DIR__ . '/tables/partners.php',
+        'app_settings'                   => __DIR__ . '/migrations/012_certification_simplification.php',
         'schema_migrations'              => null,
     ];
 }

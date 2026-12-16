@@ -260,7 +260,7 @@ $csrf         = ensureCsrfToken();
             ['label' => 'Centres & Institutes'],
             ['label' => $isAuthCentresView ? 'Authorised Centres' : 'Locations'],
         ],
-        'actions'     => '<a href="applications.php" class="btn btn-outline"><i class="fa-solid fa-file-signature"></i><span>Applications</span></a><a href="add.php' . (in_array($type, VALID_CENTRE_TYPES, true) ? '?type=' . urlencode($type) : '') . '" class="btn btn-primary"><i class="fa-solid fa-plus"></i><span>Add Office / Centre</span></a>',
+        'actions'     => '<a href="applications.php" class="btn btn-outline"><i class="fa-solid fa-file-signature"></i><span>Applications</span></a><a href="add.php" class="btn btn-primary"><i class="fa-solid fa-plus"></i><span>Add Institute</span></a>',
     ]) ?>
 
     <?php if ($flashSuccess): ?>
@@ -344,18 +344,18 @@ $csrf         = ensureCsrfToken();
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Institute</th>
-                            <th class="col-priority-2">Code</th>
-                            <th>Status</th>
+                            <th>Owner</th>
                             <th class="text-center col-priority-2">Students</th>
                             <th class="text-center col-priority-2">Pending Req</th>
-                            <th class="text-right col-priority-3">Verified</th>
-                            <th class="text-right">Outstanding</th>
+                            <th class="text-center col-priority-3">Verified</th>
+                            <th class="text-center">Status</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($locations as $loc):
+                    <?php foreach ($locations as $idx => $loc):
                         $lid = (int)$loc['id'];
                         $aSt = (string)($loc['auth_status'] ?? 'active');
                         $pillCls = match ($aSt) {
@@ -363,13 +363,18 @@ $csrf         = ensureCsrfToken();
                             'suspended' => 'is-warning',
                             default     => 'is-inactive',
                         };
+                        $srNo = (($page - 1) * $limit) + $idx + 1;
+                        $isActive = (int)($loc['status'] ?? 1) === 1;
                     ?>
                         <tr>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td title="<?= e($loc['centre_name'] . ' | ' . ($loc['contact_person'] ?: '') . ' | ' . $loc['city'] . ', ' . $loc['state']) ?>">
                                 <a href="details.php?id=<?= $lid ?>" class="font-semibold text-[#082038] no-underline hover:text-sky-700"><?= e($loc['centre_name']) ?></a>
                             </td>
-                            <td class="col-priority-2 font-mono text-xs text-sky-700"><?= e($loc['centre_code'] ?? '') ?></td>
-                            <td><span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($aSt)) ?></span></td>
+                            <td>
+                                <div class="font-medium text-slate-900"><?= e($loc['contact_person'] ?: '—') ?></div>
+                                <div class="text-xs text-slate-500 font-mono"><?= e($loc['phone'] ?: '—') ?></div>
+                            </td>
                             <td class="text-center font-semibold text-xs col-priority-2" title="Unique Students: <?= (int)$loc['unique_students'] ?> | Total Enrollments: <?= (int)$loc['total_enrollments'] ?>">
                                 <?= (int)$loc['unique_students'] ?>
                             </td>
@@ -380,8 +385,18 @@ $csrf         = ensureCsrfToken();
                                     <span class="text-slate-400 text-xs">0</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right font-mono text-xs text-emerald-700 font-semibold col-priority-3">&#8377;<?= number_format((float)$loc['verified_payments'], 0) ?></td>
-                            <td class="text-right font-mono text-xs <?= (float)$loc['outstanding_fees'] > 0 ? 'text-amber-700 font-semibold' : 'text-slate-400' ?>">&#8377;<?= number_format((float)$loc['outstanding_fees'], 0) ?></td>
+                            <td class="text-center font-semibold text-emerald-700 col-priority-3"><?= (int)$loc['certified_students'] ?></td>
+                            <td class="text-center">
+                                <div class="flex items-center justify-center gap-2 whitespace-nowrap">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" <?= $isActive ? 'checked' : '' ?> onchange="toggleCentreStatus(<?= $lid ?>, this)">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                    <span class="text-xs font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="clbl-<?= $lid ?>">
+                                        <?= $isActive ? 'Active' : 'Inactive' ?>
+                                    </span>
+                                </div>
+                            </td>
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
                                 <?php if (userCanAccess('institute_portal_view')): ?>
@@ -393,6 +408,7 @@ $csrf         = ensureCsrfToken();
                                     <div class="action-dropdown-divider"></div>
                                 <?php endif; ?>
                                 <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                                <a href="details.php?id=<?= $lid ?>&amp;tab=account" class="action-dropdown-item view"><i class="fas fa-user-shield"></i> <span>Portal Account</span></a>
                                 <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Centre</span></a>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
@@ -404,7 +420,7 @@ $csrf         = ensureCsrfToken();
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($locations as $loc):
+                <?php foreach ($locations as $idx => $loc):
                     $lid = (int)$loc['id'];
                     $aSt = (string)($loc['auth_status'] ?? 'active');
                     $pillCls = match ($aSt) {
@@ -412,33 +428,46 @@ $csrf         = ensureCsrfToken();
                         'suspended' => 'is-warning',
                         default     => 'is-inactive',
                     };
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
+                    $isActive = (int)($loc['status'] ?? 1) === 1;
                 ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <a href="details.php?id=<?= $lid ?>" class="mv-card-title truncate no-underline block"><?= e($loc['centre_name']) ?></a>
-                                <div class="mv-card-sub truncate"><?= e($loc['centre_code'] ?? '') ?> &bull; <?= e($loc['city']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <a href="details.php?id=<?= $lid ?>" class="mv-card-title truncate no-underline block"><?= e($loc['centre_name']) ?></a>
+                                </div>
+                                <div class="mv-card-sub truncate"><?= e($loc['city']) ?> &bull; <?= e($loc['state']) ?></div>
                             </div>
-                            <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($aSt)) ?></span>
+                            <div class="flex items-center gap-2 whitespace-nowrap">
+                                <label class="toggle-switch">
+                                    <input type="checkbox" <?= $isActive ? 'checked' : '' ?> onchange="toggleCentreStatus(<?= $lid ?>, this)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <span class="text-xs font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="clbl-<?= $lid ?>">
+                                    <?= $isActive ? 'Active' : 'Inactive' ?>
+                                </span>
+                            </div>
                         </div>
 
                         <div class="mv-card-meta-grid">
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Owner</span>
+                                <span class="mv-meta-val"><?= e($loc['contact_person'] ?: '—') ?></span>
+                            </div>
+                            <div class="mv-meta-item">
+                                <span class="mv-meta-label">Mobile</span>
+                                <span class="mv-meta-val font-mono"><?= e($loc['phone'] ?: '—') ?></span>
+                            </div>
                             <div class="mv-meta-item">
                                 <span class="mv-meta-label">Students / Enr</span>
                                 <span class="mv-meta-val"><?= (int)$loc['unique_students'] ?> / <?= (int)$loc['total_enrollments'] ?></span>
                             </div>
                             <div class="mv-meta-item">
-                                <span class="mv-meta-label">Certified</span>
-                                <span class="mv-meta-val text-emerald-700"><?= (int)$loc['certified_students'] ?></span>
-                            </div>
-                            <div class="mv-meta-item">
-                                <span class="mv-meta-label">Verified Pay</span>
-                                <span class="mv-meta-val text-emerald-700 font-mono">&#8377;<?= number_format((float)$loc['verified_payments'], 0) ?></span>
-                            </div>
-                            <div class="mv-meta-item">
-                                <span class="mv-meta-label">Outstanding</span>
-                                <span class="mv-meta-val text-amber-700 font-mono">&#8377;<?= number_format((float)$loc['outstanding_fees'], 0) ?></span>
+                                <span class="mv-meta-label">Verified</span>
+                                <span class="mv-meta-val text-emerald-700 font-bold"><?= (int)$loc['certified_students'] ?></span>
                             </div>
                         </div>
 
@@ -468,7 +497,7 @@ $csrf         = ensureCsrfToken();
             <?= renderListingEmptyState(
                 'No Offices or Centres Found',
                 'No locations match your search or status filter criteria.',
-                '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i> Add Office / Centre</a>',
+                '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i> Add Institute</a>',
                 'fas fa-map-marked-alt'
             ) ?>
         <?php else: ?>
@@ -476,6 +505,7 @@ $csrf         = ensureCsrfToken();
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Code</th>
                             <th class="col-priority-2">Type</th>
                             <th>Name</th>
@@ -486,12 +516,14 @@ $csrf         = ensureCsrfToken();
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($locations as $loc):
+                    <?php foreach ($locations as $idx => $loc):
+                        $srNo = (($page - 1) * $limit) + $idx + 1;
                         $lid = (int)$loc['id'];
                         $isOffice = $loc['centre_type'] === 'enrollment_office';
                         $isActive = (int)$loc['status'] === 1;
                     ?>
                         <tr>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                             <td class="font-mono text-xs font-bold text-[#082038]"><?= e($loc['centre_code']) ?></td>
                             <td class="col-priority-2">
                                 <?php if ($isOffice): ?>
@@ -537,7 +569,8 @@ $csrf         = ensureCsrfToken();
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($locations as $loc):
+                <?php foreach ($locations as $idx => $loc):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
                     $lid = (int)$loc['id'];
                     $isOffice = $loc['centre_type'] === 'enrollment_office';
                     $isActive = (int)$loc['status'] === 1;
@@ -546,7 +579,10 @@ $csrf         = ensureCsrfToken();
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title truncate"><?= e($loc['centre_name']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title truncate"><?= e($loc['centre_name']) ?></div>
+                                </div>
                                 <div class="mv-card-sub truncate"><?= e($loc['centre_code']) ?> &bull; <?= e($loc['city']) ?>, <?= e($loc['state']) ?></div>
                             </div>
                             <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-inactive' ?>">

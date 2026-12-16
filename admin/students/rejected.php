@@ -276,7 +276,7 @@ $rejQueryParams = [
                 <table class="modern-table">
                     <thead>
                         <tr>
-                            <th>Application ID</th>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Applicant</th>
                             <th class="col-priority-2">Institute</th>
                             <th class="col-priority-2">Rejection Reason</th>
@@ -285,7 +285,8 @@ $rejQueryParams = [
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $row):
+                        <?php foreach ($rows as $idx => $row):
+                            $srNo      = (($page - 1) * $limit) + $idx + 1;
                             $initials  = strtoupper(mb_substr((string)$row['full_name'], 0, 1));
                             $reasonTxt = trim((string)($row['admin_notes'] ?? ''));
                             $rejDate   = !empty($row['reviewed_at']) ? date('d M Y, h:i A', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
@@ -293,7 +294,7 @@ $rejQueryParams = [
                             $srcLabel  = ucfirst((string)($row['registration_source'] ?? 'self'));
                         ?>
                         <tr>
-                            <td class="font-mono text-xs font-bold text-rose-700" title="Source: <?= e($srcLabel) ?>"><?= e($row['application_no']) ?></td>
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="Source: <?= e($srcLabel) ?>"><?= $srNo ?></td>
                             <td title="<?= e($row['full_name'] . ' | ' . $row['mobile'] . ' | ' . $row['email']) ?>" class="font-semibold text-[#082038]"><?= e($row['full_name']) ?></td>
                             <td class="col-priority-2" title="<?= e(($row['centre_name'] ?? 'Direct') . (!empty($row['centre_code']) ? ' (' . $row['centre_code'] . ')' : '')) ?>"><?= e($row['centre_name'] ?? 'Direct') ?></td>
                             <td class="col-priority-2 text-rose-700" title="<?= e($reasonTxt !== '' ? $reasonTxt : 'Rejected without specific note') ?>"><?= e($reasonTxt !== '' ? $reasonTxt : '—') ?></td>
@@ -320,7 +321,8 @@ $rejQueryParams = [
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $row):
+                <?php foreach ($rows as $idx => $row):
+                    $srNo      = (($page - 1) * $limit) + $idx + 1;
                     $initials  = strtoupper(mb_substr((string)$row['full_name'], 0, 1));
                     $reasonTxt = trim((string)($row['admin_notes'] ?? ''));
                     $rejDate   = !empty($row['reviewed_at']) ? date('d M Y, h:i A', strtotime((string)$row['reviewed_at'])) : date('d M Y', strtotime((string)$row['created_at']));
@@ -337,8 +339,11 @@ $rejQueryParams = [
                                     <div class="inq-avatar"><?= e($initials) ?></div>
                                 <?php endif; ?>
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= e($row['full_name']) ?></div>
-                                    <div class="mv-card-sub truncate"><?= e($row['application_no']) ?> &bull; <?= e($row['mobile']) ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= e($row['full_name']) ?></div>
+                                    </div>
+                                    <div class="mv-card-sub truncate"><?= e($row['mobile']) ?></div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill is-inactive"><i class="fas fa-times-circle"></i> Rejected</span>

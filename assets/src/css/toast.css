@@ -1,0 +1,219 @@
+/**
+ * ACESD Global Toast Notification Styles
+ * Shared across Admin, Institute, Auth, and Public panels
+ */
+
+/* Toast Container */
+#acesd-toast-container {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
+  max-width: 380px;
+  width: calc(100% - 40px);
+}
+
+/* Adjust for mobile */
+@media (max-width: 768px) {
+  #acesd-toast-container {
+    top: auto;
+    bottom: 90px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    width: auto;
+    align-items: stretch;
+  }
+}
+
+/* Toast Element */
+.acesd-toast {
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateX(120%) translateY(-10px);
+  transition: opacity 300ms ease, transform 300ms ease;
+  min-width: 0;
+  box-shadow: 0 10px 40px rgba(0, 45, 84, 0.15), 0 4px 12px rgba(0, 45, 84, 0.08);
+}
+
+/* Show animation */
+.acesd-toast.show {
+  opacity: 1;
+  transform: translateX(0) translateY(0);
+}
+
+/* Hide animation */
+.acesd-toast.hide {
+  opacity: 0;
+  transform: translateX(120%) translateY(-10px);
+}
+
+/* Mobile show animation (slide up) */
+@media (max-width: 768px) {
+  .acesd-toast {
+    transform: translateY(120%) translateX(0);
+  }
+
+  .acesd-toast.show {
+    transform: translateY(0) translateX(0);
+  }
+
+  .acesd-toast.hide {
+    transform: translateY(120%) translateX(0);
+  }
+}
+
+/* Toast Content */
+.acesd-toast .toast-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* Toast Icon */
+.acesd-toast .toast-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background-color: currentColor;
+  opacity: 0.15;
+}
+
+.acesd-toast .toast-icon i {
+  font-size: 1rem;
+}
+
+/* Toast Body */
+.acesd-toast .toast-body {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.acesd-toast .toast-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+
+.acesd-toast .toast-message {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  opacity: 0.9;
+  word-break: break-word;
+}
+
+/* Toast Close Button */
+.acesd-toast .toast-close {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  color: inherit;
+  opacity: 0.6;
+}
+
+.acesd-toast .toast-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.acesd-toast .toast-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Progress Bar */
+.acesd-toast .toast-progress-bar {
+  position: relative;
+  height: 3px;
+  background-color: rgba(0, 0, 0, 0.08);
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+}
+
+.acesd-toast .toast-progress-inner {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: 0 0 12px 12px;
+  background-color: var(--progress-color, #10b981);
+  animation: toast-progress var(--progress-duration, 3s) linear forwards;
+}
+
+/* Progress Animation */
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .acesd-toast {
+    transition: none;
+    animation: none;
+  }
+
+  .acesd-toast .toast-progress-inner {
+    animation: none;
+  }
+
+  .acesd-toast.show {
+    opacity: 1;
+    transform: none;
+  }
+
+  .acesd-toast.hide {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* Screen Reader Announcer */
+#acesd-toast-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+  .acesd-toast {
+    border-width: 2px;
+  }
+
+  .acesd-toast .toast-icon {
+    opacity: 1;
+  }
+}
+
+/* Print Styles */
+@media print {
+  #acesd-toast-container {
+    display: none;
+  }
+}

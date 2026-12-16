@@ -73,7 +73,7 @@ $isActive = (int)$course['status'] === 1;
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <p class="text-xs text-slate-500">Auto-derived from LMS modules / syllabus headings on <code>syllabus.php</code>. <a href="roadmap.php?course_id=<?= $id ?>" class="text-[#0284c7] underline">Customize Flowchart</a></p>
+                    <p class="text-xs text-slate-500">Course syllabus details are displayed on the public <code>syllabus.php</code> page.</p>
                 <?php endif; ?>
             </div>
         </div>
@@ -85,22 +85,17 @@ $isActive = (int)$course['status'] === 1;
                 <div class="mb-2 flex justify-between text-sm"><span class="text-slate-500">Duration</span><strong><?= e($course['duration']) ?></strong></div>
                 <div class="mb-2 flex justify-between text-sm"><span class="text-slate-500">Eligibility</span><strong><?= e($course['eligibility'] ?: 'Open to All') ?></strong></div>
                 <div class="mb-2 flex justify-between text-sm"><span class="text-slate-500">Display Order</span><strong>#<?= (int)$course['display_order'] ?></strong></div>
-                <div class="mb-2 flex justify-between text-sm"><span class="text-slate-500">Enrolled Students</span><strong><?= number_format((int)($course['enrolled_students_count'] ?? 0)) ?></strong></div>
-                <div class="mb-2 flex justify-between text-sm"><span class="text-slate-500">Original Fee</span><strong>₹<?= number_format((float)$course['original_price'], 2) ?></strong></div>
-                <div class="mb-4 flex justify-between text-sm"><span class="text-slate-500">Discounted Fee</span><strong class="text-emerald-600">₹<?= number_format((float)$course['discount_price'], 2) ?></strong></div>
+                <div class="mb-4 flex justify-between text-sm"><span class="text-slate-500">Enrolled Students</span><strong><?= number_format((int)($course['enrolled_students_count'] ?? 0)) ?></strong></div>
 
                 <div class="grid gap-2">
-                    <a href="roadmap.php?course_id=<?= $id ?>" class="btn btn-outline-secondary btn-sm w-full">
-                        <i class="fas fa-sitemap mr-1"></i> Manage Roadmap Flowchart
-                    </a>
-                    <a href="<?= e(adminUrl('course-content/index.php?course_id=' . $id)) ?>" class="btn btn-outline-secondary btn-sm w-full">
-                        <i class="fas fa-layer-group mr-1"></i> Manage LMS Modules &amp; Lessons
-                    </a>
                     <?php if ($sylUrl): ?>
                         <a href="<?= e($sylUrl) ?>" target="_blank" class="btn btn-outline-secondary btn-sm w-full">
                             <i class="fas fa-file-pdf mr-1"></i> View Uploaded PDF
                         </a>
                     <?php endif; ?>
+                    <a href="edit.php?id=<?= $id ?>" class="btn btn-primary btn-sm w-full">
+                        <i class="fas fa-pen mr-1"></i> Edit Course
+                    </a>
                 </div>
             </div>
         </div>

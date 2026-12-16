@@ -58,10 +58,13 @@ $logoUrl  = !empty($company['logo']) ? resolveUploadUrl('company', (string)$comp
         </div>
 
         <table class="table table-bordered text-xs">
-            <thead class="table-light"><tr><th>Request No.</th><th>Student</th><th>Course</th><th class="text-end">Allocated</th></tr></thead>
+            <thead class="table-light"><tr><th style="width:60px;">Sr. No.</th><th>Request No.</th><th>Student</th><th>Course</th><th class="text-end">Allocated</th></tr></thead>
             <tbody>
-                <?php foreach ((array)$payment['allocations'] as $al): ?>
+                <?php foreach ((array)$payment['allocations'] as $idx => $al):
+                    $srNo = $idx + 1;
+                ?>
                 <tr>
+                    <td class="font-mono font-bold"><?= $srNo ?></td>
                     <td class="font-mono font-bold"><?= e($al['request_no']) ?></td>
                     <td><?= e($al['student_name']) ?> (<?= e($al['student_code']) ?>)</td>
                     <td><?= e($al['course_title']) ?></td>
@@ -70,7 +73,7 @@ $logoUrl  = !empty($company['logo']) ? resolveUploadUrl('company', (string)$comp
                 <?php endforeach; ?>
             </tbody>
             <tfoot>
-                <tr><th colspan="3" class="text-end">Total Verified</th><th class="text-end font-mono text-base text-[#1C5973]">&#8377;<?= number_format((float)$payment['amount'], 2) ?></th></tr>
+                <tr><th colspan="4" class="text-end">Total Verified</th><th class="text-end font-mono text-base text-[#1C5973]">&#8377;<?= number_format((float)$payment['amount'], 2) ?></th></tr>
             </tfoot>
         </table>
     </div>

@@ -140,6 +140,7 @@ $logQueryParams = ['search' => $search, 'action_filter' => $action, 'limit' => $
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Timestamp</th>
                             <th>Administrator</th>
                             <th>Event</th>
@@ -149,8 +150,11 @@ $logQueryParams = ['search' => $search, 'action_filter' => $action, 'limit' => $
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($rows as $row): ?>
+                        <?php foreach ($rows as $idx => $row):
+                            $srNo = (($page - 1) * $limit) + $idx + 1;
+                        ?>
                             <tr>
+                                <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                 <td class="text-slate-500 whitespace-nowrap text-xs"><?= e($row['created_at']) ?></td>
                                 <td class="tbl-primary-text text-xs"><?= e($row['admin_name'] ?: 'System') ?></td>
                                 <td><code class="tbl-code-pill font-mono"><?= e($row['action']) ?></code></td>
@@ -165,12 +169,17 @@ $logQueryParams = ['search' => $search, 'action_filter' => $action, 'limit' => $
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($rows as $row): ?>
+                <?php foreach ($rows as $idx => $row):
+                    $srNo = (($page - 1) * $limit) + $idx + 1;
+                ?>
                 <div class="mv-booking-card-wrapper">
                     <div class="mv-booking-card">
                         <div class="mv-card-header">
                             <div class="min-w-0">
-                                <div class="mv-card-title font-mono text-xs truncate"><?= e($row['action']) ?></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                    <div class="mv-card-title font-mono text-xs truncate"><?= e($row['action']) ?></div>
+                                </div>
                                 <div class="mv-card-sub"><?= e($row['admin_name'] ?: 'System') ?> &bull; <?= e($row['created_at']) ?></div>
                             </div>
                         </div>

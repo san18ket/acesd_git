@@ -132,6 +132,40 @@ function uploadImage(string $fileInput, string $uploadDir, int $maxBytes = GENER
 }
 
 /**
+ * Shared profile/owner photograph upload helper: JPG, PNG, WEBP up to 2 MB (recommended).
+ * Returns ['success' => bool, 'filename' => ?string, 'error' => string].
+ */
+function uploadProtectedPhoto(string $fileInput, string $category = 'students', int $maxBytes = 2097152): array
+{
+    if (!isset($_FILES[$fileInput]) || !is_array($_FILES[$fileInput])) {
+        return ['success' => true, 'filename' => null, 'error' => ''];
+    }
+    $errCode = (int)($_FILES[$fileInput]['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($errCode === UPLOAD_ERR_NO_FILE || empty($_FILES[$fileInput]['name'])) {
+        return ['success' => true, 'filename' => null, 'error' => ''];
+    }
+    if ($errCode !== UPLOAD_ERR_OK) {
+        return ['success' => false, 'filename' => null, 'error' => 'Photograph upload failed. Please choose a valid image under 2 MB.'];
+    }
+    if ((int)($_FILES[$fileInput]['size'] ?? 0) > $maxBytes) {
+        return ['success' => false, 'filename' => null, 'error' => 'Photograph size exceeds the 2 MB limit.'];
+    }
+    $dir = uploadDiskDir($category);
+    $saved = safeUploadFile(
+        $_FILES[$fileInput],
+        $dir,
+        ['image/jpeg', 'image/png', 'image/webp'],
+        ['jpg', 'jpeg', 'png', 'webp'],
+        $maxBytes,
+        true
+    );
+    if ($saved === null) {
+        return ['success' => false, 'filename' => null, 'error' => 'Invalid photograph format. Only JPG, PNG, and WEBP images up to 2 MB are allowed.'];
+    }
+    return ['success' => true, 'filename' => $saved, 'error' => ''];
+}
+
+/**
  * Strict course thumbnail upload per PDF spec: JPG, JPEG, PNG, WebP up to 2MB.
  * Returns relative path 'uploads/courses/thumbnails/<filename>' or null on error.
  */
@@ -175,6 +209,8 @@ function countUploadReferences(string $filenameOrPath): int
         ['hero_section', 'image'],
         ['students', 'profile_photo'],
         ['student_inquiries', 'profile_photo'],
+        ['centres', 'owner_photo'],
+        ['institute_inquiries', 'owner_photo'],
     ];
 
     $total = 0;

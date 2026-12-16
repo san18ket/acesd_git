@@ -153,6 +153,7 @@ $catKpiCards = [
                         <table class="modern-table">
                             <thead>
                                 <tr>
+                                    <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                                     <th>Category</th>
                                     <th class="col-priority-2">Slug</th>
                                     <th class="col-priority-3">Order</th>
@@ -162,8 +163,11 @@ $catKpiCards = [
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($categories as $cat): ?>
+                                <?php foreach ($categories as $idx => $cat):
+                                    $srNo = $idx + 1;
+                                ?>
                                     <tr>
+                                        <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                         <td class="tbl-primary-text"><?= e((string)$cat['name']) ?></td>
                                         <td class="col-priority-2"><code class="tbl-code-pill"><?= e((string)$cat['slug']) ?></code></td>
                                         <td class="col-priority-3 text-xs font-bold"><?= (int)$cat['display_order'] ?></td>
@@ -203,12 +207,17 @@ $catKpiCards = [
 
                     <!-- Mobile App-Like Cards (<= 768px) -->
                     <div class="cards-grid">
-                        <?php foreach ($categories as $cat): ?>
+                        <?php foreach ($categories as $idx => $cat):
+                            $srNo = $idx + 1;
+                        ?>
                         <div class="mv-booking-card-wrapper">
                             <div class="mv-booking-card">
                                 <div class="mv-card-header">
                                     <div class="min-w-0">
-                                        <div class="mv-card-title truncate"><?= e((string)$cat['name']) ?></div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                            <div class="mv-card-title truncate"><?= e((string)$cat['name']) ?></div>
+                                        </div>
                                         <div class="mv-card-sub"><?= e((string)$cat['slug']) ?> &bull; <?= (int)$cat['active_courses_count'] ?> active course(s)</div>
                                     </div>
                                     <span class="cust-toggle-pill <?= (int)$cat['status'] === 1 ? 'is-active' : 'is-inactive' ?>">

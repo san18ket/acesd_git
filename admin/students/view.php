@@ -470,8 +470,8 @@ $initials = strtoupper(mb_substr($student['full_name'] ?? 'S', 0, 1));
                     </div>
                 </div>
                 <?php if ($isCert): ?>
-                    <a href="<?= e(adminUrl('certificates/view.php?certificate_id=' . urlencode($cs['certificate_id']))) ?>" class="vp-course-action ca-view">
-                        <i class="fas fa-file-certificate"></i> View Cert
+                    <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode($cs['certificate_id']))) ?>" target="_blank" class="vp-course-action ca-view">
+                        <i class="fas fa-shield-check"></i> Verify
                     </a>
                 <?php elseif (userCanAccess('students_certify')): ?>
                     <a href="index.php" class="vp-course-action ca-certify">

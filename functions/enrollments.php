@@ -32,11 +32,10 @@ function grantCourseEnrollment(
     int $studentDbId,
     int $courseId,
     string $source = 'manual',
-    ?int $orderId = null,
     string $registrationNo = '',
     string $enrollmentNo = ''
 ): array {
-    $allowedSources = ['manual', 'inquiry', 'sandbox_order', 'order'];
+    $allowedSources = ['manual', 'inquiry'];
     if (!in_array($source, $allowedSources, true)) {
         $source = 'manual';
     }
@@ -55,8 +54,8 @@ function grantCourseEnrollment(
     $existing = $chk->fetch();
     if ($existing) {
         if ($existing['status'] !== 'active') {
-            $pdo->prepare('UPDATE `student_courses` SET `status` = "active", `enrollment_source` = :src, `order_id` = COALESCE(`order_id`, :oid) WHERE `id` = :id')
-                ->execute([':src' => $source, ':oid' => $orderId, ':id' => (int)$existing['id']]);
+            $pdo->prepare('UPDATE `student_courses` SET `status` = "active", `enrollment_source` = :src WHERE `id` = :id')
+                ->execute([':src' => $source, ':id' => (int)$existing['id']]);
             return ['success' => true, 'enrollment_id' => (int)$existing['id'], 'reactivated' => true, 'message' => 'Existing enrollment reactivated.'];
         }
         return ['success' => true, 'enrollment_id' => (int)$existing['id'], 'already_enrolled' => true, 'message' => 'Student is already enrolled in this course.'];
@@ -64,8 +63,8 @@ function grantCourseEnrollment(
 
     $ins = $pdo->prepare('
         INSERT INTO `student_courses`
-        (`student_id`, `course_id`, `registration_no`, `enrollment_no`, `status`, `enrollment_source`, `order_id`, `certification_status`)
-        VALUES (:sid, :cid, :reg, :enr, "active", :src, :oid, "not_certified")
+        (`student_id`, `course_id`, `registration_no`, `enrollment_no`, `status`, `enrollment_source`, `certification_status`)
+        VALUES (:sid, :cid, :reg, :enr, "active", :src, "not_certified")
     ');
     $ins->execute([
         ':sid' => $studentDbId,
@@ -73,7 +72,6 @@ function grantCourseEnrollment(
         ':reg' => mb_substr(trim($registrationNo), 0, 100),
         ':enr' => mb_substr(trim($enrollmentNo), 0, 100),
         ':src' => $source,
-        ':oid' => $orderId,
     ]);
     $eid = (int)$pdo->lastInsertId();
     recalculateStudentStatus($studentDbId);
@@ -113,7 +111,7 @@ function listEnrollmentsAdmin(array $filters = [], int $page = 1, int $limit = 2
         $where[] = 'sc.`course_id` = :cid';
         $params[':cid'] = (int)$filters['course_id'];
     }
-    if (!empty($filters['source']) && in_array($filters['source'], ['manual', 'inquiry', 'sandbox_order', 'order'], true)) {
+    if (!empty($filters['source']) && in_array($filters['source'], ['manual', 'inquiry'], true)) {
         $where[] = 'sc.`enrollment_source` = :src';
         $params[':src'] = $filters['source'];
     }
@@ -136,11 +134,10 @@ function listEnrollmentsAdmin(array $filters = [], int $page = 1, int $limit = 2
 
     $sql = "SELECT sc.*, s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`email`,
                    COALESCE(NULLIF(c.`title`, ''), c.`name`) AS course_title, COALESCE(c.`course_code`, CONCAT('ACESD-', LPAD(c.`id`, 3, '0'))) AS course_code,
-                   o.`order_ref`, sa.`id` AS account_id, sa.`account_code`
+                   sa.`id` AS account_id, sa.`account_code`
             FROM `student_courses` sc
             INNER JOIN `students` s ON s.`id` = sc.`student_id`
             INNER JOIN `courses` c ON c.`id` = sc.`course_id`
-            LEFT JOIN `orders` o ON o.`id` = sc.`order_id`
             LEFT JOIN `student_accounts` sa ON sa.`student_id` = s.`id`
             WHERE {$whereSql}
             ORDER BY sc.`id` DESC

@@ -137,8 +137,17 @@ if ($method === 'POST') {
                 ]);
             }
 
-            $res = createInstituteInquiry($body);
+            $uploadRes = uploadProtectedPhoto('owner_photo', 'institute_owners', 2097152);
+            if (empty($uploadRes['success'])) {
+                $jsonErr((string)$uploadRes['error'], 422, ['owner_photo' => (string)$uploadRes['error']]);
+            }
+            $ownerPhoto = $uploadRes['filename'];
+
+            $res = createInstituteInquiry($body, $ownerPhoto);
             if (empty($res['success'])) {
+                if ($ownerPhoto !== null) {
+                    safeUnlinkUpload('institute_owners', $ownerPhoto);
+                }
                 $jsonErr(
                     (string)($res['message'] ?? 'Unable to submit partner application.'),
                     (int)($res['code'] ?? 422),

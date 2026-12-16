@@ -3,9 +3,16 @@
  * - Bootstrap alert dismissal
  * - Universal Responsive Table-to-Cards Engine (< 992px, Tours & Travels reference pattern)
  * - Form double-submit loading guard & mobile UX enhancements
+ * - Global Toast Notifications
+ * - Notification Center Dropdown
  */
 
 import './listing-engine.js';
+import './shared-forms.js';
+import './toast.js';
+import '../css/toast.css';
+import './notification-center.js';
+import '../css/notification-center.css';
 
 const BREAKPOINT_LG = 992;
 const tableKeys = new WeakMap();
@@ -370,8 +377,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Delegated modal controller compatible with Bootstrap data-bs-* attributes & show.bs.modal
   function openModal(modal, triggerEl) {
     if (!modal) return;
-    const ev = new CustomEvent('show.bs.modal', { bubbles: true, cancelable: true });
-    Object.defineProperty(ev, 'relatedTarget', { value: triggerEl || null, enumerable: true });
+    const ev = new CustomEvent('show.bs.modal', {
+      bubbles: true,
+      cancelable: true,
+      detail: { relatedTarget: triggerEl || null }
+    });
     modal.dispatchEvent(ev);
     if (ev.defaultPrevented) return;
     modal.classList.add('show');

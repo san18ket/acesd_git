@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/bootstrap.php';
 require_once INCLUDES_PATH . '/public_shell.php';
+require_once INCLUDES_PATH . '/institute_registration_form.php';
 
 $activePublicPage = 'become-a-partner';
 $publicShell      = getPublicShellState();
@@ -22,84 +23,33 @@ $directoryInstitutes = listPublicAuthorisedInstitutes([
     'course_id' => $dirCourseId,
 ]);
 
-// Progressive fallback POST handling for the application form
-$formValues = [
-    'institute_name'  => '',
-    'institute_type'  => '',
-    'registration_no' => '',
-    'contact_person'  => '',
-    'mobile'          => '',
-    'email'           => '',
-    'address'         => '',
-    'city'            => '',
-    'state'           => '',
-    'pincode'         => '',
-    'website'         => '',
-    'message'         => '',
-];
+// Shared institute registration handler
+$formValues       = defaultInstituteFormValues();
 $fieldErrors      = [];
 $formError        = '';
 $submissionResult = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['partner_apply_fallback'])) {
-    $csrfToken = (string)($_POST['csrf_token'] ?? '');
-    if (!verifyCsrfToken($csrfToken)) {
-        http_response_code(403);
-        $formError = 'Security token invalid or expired. Please refresh and try again.';
-    } elseif (trim((string)($_POST['website_hp'] ?? '')) !== '') {
-        http_response_code(422);
-        $formError = 'Invalid submission detected.';
-    } else {
-        $formValues = [
-            'institute_name'  => trim((string)($_POST['institute_name'] ?? '')),
-            'institute_type'  => trim((string)($_POST['institute_type'] ?? '')),
-            'registration_no' => trim((string)($_POST['registration_no'] ?? '')),
-            'contact_person'  => trim((string)($_POST['contact_person'] ?? '')),
-            'mobile'          => trim((string)($_POST['mobile'] ?? '')),
-            'email'           => trim((string)($_POST['email'] ?? '')),
-            'address'         => trim((string)($_POST['address'] ?? '')),
-            'city'            => trim((string)($_POST['city'] ?? '')),
-            'state'           => trim((string)($_POST['state'] ?? '')),
-            'pincode'         => trim((string)($_POST['pincode'] ?? '')),
-            'website'         => trim((string)($_POST['website'] ?? '')),
-            'message'         => trim((string)($_POST['message'] ?? '')),
+    $res = handleInstituteRegistrationSubmit($_POST, $_FILES, 'public');
+    $formValues = (array)($res['values'] ?? $formValues);
+    if (!empty($res['success'])) {
+        $submissionResult = [
+            'inquiry_no'     => (string)$res['inquiry_no'],
+            'institute_name' => (string)$res['institute_name'],
         ];
-
-        $rl = consumeRateLimit('api_partner_inquiry', 50, 600, strtolower($formValues['email']), 10, false);
-        if (!empty($rl['limited'])) {
-            header('Retry-After: ' . max(1, (int)$rl['retry_after']));
-            http_response_code(429);
-            $formError = 'Too many partnership applications submitted recently. Please wait before trying again.';
-        } elseif (empty($_POST['declaration_consent'])) {
-            $fieldErrors['declaration_consent'] = 'Please confirm the declaration and consent.';
-            $formError = 'Please confirm the authorization declaration and consent.';
-        } else {
-            $res = createInstituteInquiry($formValues);
-            if (!empty($res['success'])) {
-                consumeRateLimit('api_partner_inquiry', 50, 600, strtolower($formValues['email']), 10, true);
-                $submissionResult = [
-                    'inquiry_no'     => (string)$res['inquiry_no'],
-                    'institute_name' => (string)$res['institute_name'],
-                ];
-            } else {
-                $fieldErrors = (array)($res['errors'] ?? []);
-                $formError   = (string)($res['message'] ?? 'Unable to submit partner application.');
-            }
+    } else {
+        $code = (int)($res['code'] ?? 422);
+        if ($code === 429 && !empty($res['retry_after'])) {
+            header('Retry-After: ' . (int)$res['retry_after']);
         }
+        http_response_code($code);
+        $fieldErrors = (array)($res['errors'] ?? []);
+        $formError   = (string)($res['message'] ?? 'Unable to submit partner application.');
     }
 }
 
 $publicConfig = $publicShell['publicConfig'];
 $publicConfig['partnerApiUrl'] = appUrl('api/partner.php');
-
-$instituteTypes = [
-    'Computer Training Institute',
-    'Vocational & Skill Training Centre',
-    'Coaching & Technical Academy',
-    'College / Higher Education Department',
-    'Registered Educational Trust / NGO',
-    'Other Training Organization',
-];
 ?>
 <!doctype html>
 <html lang="en">
@@ -280,7 +230,7 @@ $instituteTypes = [
 
               <!-- Application Form Card -->
               <div id="partner-form-card" class="<?= $submissionResult ? 'hidden ' : '' ?>rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8">
-                <div class="border-b border-[#d9d6d0]/80 pb-5">
+                <div class="border-b border-[#d9d6d0]/80 pb-5 mb-6">
                   <p class="text-xs font-semibold tracking-[0.12em] text-[#1C5973] uppercase">New Partner Application</p>
                   <h2 class="mt-1 text-2xl font-medium tracking-[-0.02em] text-[#171717]">Institute Authorization Inquiry Form</h2>
                   <p class="mt-1 text-xs leading-relaxed text-[#74716c]">
@@ -288,257 +238,15 @@ $instituteTypes = [
                   </p>
                 </div>
 
-                <div
-                  id="partner-form-error"
-                  class="<?= $formError !== '' ? '' : 'hidden ' ?>mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
-                  role="alert"
-                >
-                  <?= e($formError) ?>
-                </div>
-
-                <form id="partner-application-form" method="post" action="<?= e(appUrl('become-a-partner.php')) ?>#partner-apply-section" class="mt-6 space-y-5" novalidate>
-                  <input type="hidden" name="csrf_token" value="<?= e($publicConfig['csrfToken']) ?>" />
-                  <input type="hidden" name="partner_apply_fallback" value="1" />
-                  <div class="hidden" aria-hidden="true">
-                    <label for="partner-website-hp">Leave this field blank</label>
-                    <input id="partner-website-hp" name="website_hp" type="text" tabindex="-1" autocomplete="off" />
-                  </div>
-
-                  <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label for="partner-institute-name" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Institute Name <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-institute-name"
-                        name="institute_name"
-                        type="text"
-                        required
-                        maxlength="255"
-                        placeholder="e.g., Horizon Computer Academy"
-                        value="<?= e($formValues['institute_name']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['institute_name']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-institute_name" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['institute_name']) ? '' : 'hidden' ?>"><?= e($fieldErrors['institute_name'] ?? '') ?></p>
-                    </div>
-
-                    <div>
-                      <label for="partner-institute-type" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Institute Type <span class="text-red-600">*</span>
-                      </label>
-                      <select
-                        id="partner-institute-type"
-                        name="institute_type"
-                        required
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['institute_type']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      >
-                        <option value="">-- Select Institute Type --</option>
-                        <?php foreach ($instituteTypes as $typeOpt): ?>
-                          <option value="<?= e($typeOpt) ?>" <?= $formValues['institute_type'] === $typeOpt ? 'selected' : '' ?>><?= e($typeOpt) ?></option>
-                        <?php endforeach; ?>
-                      </select>
-                      <p id="err-partner-institute_type" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['institute_type']) ? '' : 'hidden' ?>"><?= e($fieldErrors['institute_type'] ?? '') ?></p>
-                    </div>
-                  </div>
-
-                  <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label for="partner-registration-no" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Registration Number <span class="text-[11px] font-normal text-[#74716c]">(if applicable)</span>
-                      </label>
-                      <input
-                        id="partner-registration-no"
-                        name="registration_no"
-                        type="text"
-                        maxlength="120"
-                        placeholder="Trust / Society / MSME / Govt Reg. No."
-                        value="<?= e($formValues['registration_no']) ?>"
-                        class="mt-1.5 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label for="partner-contact-person" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Contact Person Name <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-contact-person"
-                        name="contact_person"
-                        type="text"
-                        required
-                        maxlength="150"
-                        placeholder="Director / Principal full name"
-                        value="<?= e($formValues['contact_person']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['contact_person']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-contact_person" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['contact_person']) ? '' : 'hidden' ?>"><?= e($fieldErrors['contact_person'] ?? '') ?></p>
-                    </div>
-                  </div>
-
-                  <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label for="partner-mobile" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Mobile Number <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-mobile"
-                        name="mobile"
-                        type="tel"
-                        required
-                        maxlength="20"
-                        placeholder="10-digit mobile number"
-                        value="<?= e($formValues['mobile']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['mobile']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-mobile" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['mobile']) ? '' : 'hidden' ?>"><?= e($fieldErrors['mobile'] ?? '') ?></p>
-                    </div>
-
-                    <div>
-                      <label for="partner-email" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Email Address <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-email"
-                        name="email"
-                        type="email"
-                        required
-                        maxlength="191"
-                        placeholder="director@institute.edu.in"
-                        value="<?= e($formValues['email']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['email']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-email" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['email']) ? '' : 'hidden' ?>"><?= e($fieldErrors['email'] ?? '') ?></p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label for="partner-address" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                      Complete Address <span class="text-red-600">*</span>
-                    </label>
-                    <textarea
-                      id="partner-address"
-                      name="address"
-                      rows="2"
-                      required
-                      maxlength="500"
-                      placeholder="Building, floor, street, landmark"
-                      class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['address']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                    ><?= e($formValues['address']) ?></textarea>
-                    <p id="err-partner-address" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['address']) ? '' : 'hidden' ?>"><?= e($fieldErrors['address'] ?? '') ?></p>
-                  </div>
-
-                  <div class="grid gap-4 sm:grid-cols-3">
-                    <div>
-                      <label for="partner-city" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        City <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-city"
-                        name="city"
-                        type="text"
-                        required
-                        maxlength="100"
-                        value="<?= e($formValues['city']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['city']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-city" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['city']) ? '' : 'hidden' ?>"><?= e($fieldErrors['city'] ?? '') ?></p>
-                    </div>
-
-                    <div>
-                      <label for="partner-state" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        State <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-state"
-                        name="state"
-                        type="text"
-                        required
-                        maxlength="100"
-                        value="<?= e($formValues['state']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['state']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-state" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['state']) ? '' : 'hidden' ?>"><?= e($fieldErrors['state'] ?? '') ?></p>
-                    </div>
-
-                    <div>
-                      <label for="partner-pincode" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        PIN Code <span class="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="partner-pincode"
-                        name="pincode"
-                        type="text"
-                        required
-                        maxlength="10"
-                        placeholder="6-digit PIN"
-                        value="<?= e($formValues['pincode']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['pincode']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-pincode" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['pincode']) ? '' : 'hidden' ?>"><?= e($fieldErrors['pincode'] ?? '') ?></p>
-                    </div>
-                  </div>
-
-                  <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label for="partner-website" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Website <span class="text-[11px] font-normal text-[#74716c]">(optional)</span>
-                      </label>
-                      <input
-                        id="partner-website"
-                        name="website"
-                        type="url"
-                        maxlength="255"
-                        placeholder="https://yourinstitute.in"
-                        value="<?= e($formValues['website']) ?>"
-                        class="mt-1.5 w-full rounded-xl border <?= isset($fieldErrors['website']) ? 'border-red-500' : 'border-[#d9d6d0]' ?> bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                      <p id="err-partner-website" class="mt-1 text-xs text-red-600 <?= isset($fieldErrors['website']) ? '' : 'hidden' ?>"><?= e($fieldErrors['website'] ?? '') ?></p>
-                    </div>
-
-                    <div>
-                      <label for="partner-message" class="block text-xs font-semibold tracking-[0.06em] text-[#171717] uppercase">
-                        Additional Message <span class="text-[11px] font-normal text-[#74716c]">(optional)</span>
-                      </label>
-                      <input
-                        id="partner-message"
-                        name="message"
-                        type="text"
-                        maxlength="1000"
-                        placeholder="Infrastructure capacity, courses interested in, etc."
-                        value="<?= e($formValues['message']) ?>"
-                        class="mt-1.5 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/60 px-4 py-3 text-sm text-[#171717] transition focus:border-[#1C5973] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-4">
-                    <label class="flex cursor-pointer items-start gap-3">
-                      <input
-                        id="partner-consent"
-                        name="declaration_consent"
-                        type="checkbox"
-                        value="1"
-                        required
-                        class="mt-1 size-4 shrink-0 rounded border-[#d9d6d0] text-[#1C5973] focus:ring-[#1C5973]"
-                      />
-                      <span class="text-xs leading-relaxed text-[#45433f]">
-                        <strong>Declaration &amp; Consent:</strong> I declare that the institute information provided above is true and accurate. I understand that submitting this application does not automatically authorize our centre, and that student certificates are issued solely by <?= e($publicShell['siteName']) ?> after course completion and fee verification.
-                      </span>
-                    </label>
-                    <p id="err-partner-declaration_consent" class="mt-1.5 text-xs text-red-600 <?= isset($fieldErrors['declaration_consent']) ? '' : 'hidden' ?>"><?= e($fieldErrors['declaration_consent'] ?? '') ?></p>
-                  </div>
-
-                  <button
-                    id="partner-submit-btn"
-                    type="submit"
-                    class="n3-flip inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-6 text-sm font-medium text-white shadow-sm sm:w-auto sm:min-w-64"
-                  >
-                    <span class="n3-flip-box">
-                      <span class="n3-flip-face gap-2">Submit Partner Application <i data-lucide="arrow-right" class="size-4"></i></span>
-                      <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2">Submit Partner Application <i data-lucide="arrow-right" class="size-4"></i></span>
-                    </span>
-                  </button>
-                </form>
+                <?= renderInstituteRegistrationForm([
+                    'action_url'   => appUrl('become-a-partner.php') . '#partner-apply-section',
+                    'csrf_token'   => $publicConfig['csrfToken'],
+                    'values'       => $formValues,
+                    'errors'       => $fieldErrors,
+                    'form_error'   => $formError,
+                    'context'      => 'public',
+                    'submit_label' => 'Submit Partner Application',
+                ]) ?>
               </div>
             </div>
 

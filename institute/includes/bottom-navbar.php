@@ -12,12 +12,15 @@ $dir = basename(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '')));
     <a href="<?= e(instituteUrl('index.php')) ?>" class="mv-bn-item <?= $dir === 'institute' && $cur === 'index.php' ? 'active' : '' ?>">
         <i class="fas fa-home"></i><span>Home</span>
     </a>
-    <a href="<?= e(instituteUrl('students/index.php')) ?>" class="mv-bn-item <?= $dir === 'students' ? 'active' : '' ?>">
-        <i class="fas fa-user-graduate"></i><span>Students</span>
+    <a href="<?= e(instituteUrl('students/index.php')) ?>" class="mv-bn-item <?= $dir === 'students' && $cur === 'index.php' ? 'active' : '' ?>">
+        <i class="fas fa-user-clock"></i><span>Active Students</span>
     </a>
     <button type="button" class="mv-bn-item mv-bn-fab" id="bottomNavFab" aria-label="Menu">
         <span class="mv-bn-fab-circle"><i class="fas fa-bars"></i></span>
     </button>
+    <a href="<?= e(instituteUrl('students/completed.php')) ?>" class="mv-bn-item <?= $dir === 'students' && $cur === 'completed.php' ? 'active' : '' ?>">
+        <i class="fas fa-clipboard-check"></i><span>Completed</span>
+    </a>
     <a href="<?= e(instituteUrl('certificates/requests.php')) ?>" class="mv-bn-item <?= $dir === 'certificates' ? 'active' : '' ?>">
         <i class="fas fa-certificate"></i><span>Certificates</span>
     </a>

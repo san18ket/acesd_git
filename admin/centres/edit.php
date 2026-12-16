@@ -23,6 +23,7 @@ $initialForm = [
     'phone'          => (string)$centre['phone'],
     'email'          => (string)($centre['email'] ?? ''),
     'google_map_url' => (string)($centre['google_map_url'] ?? ''),
+    'owner_photo'    => (string)($centre['owner_photo'] ?? ''),
     'display_order'  => (string)$centre['display_order'],
     'status'         => (string)$centre['status'],
 ];

@@ -13,15 +13,11 @@ $__isDashRoute = (str_ends_with($__currUriPath, '/admin/index.php') || str_ends_
 $__isCourseRoute = (
     str_contains($__currUriPath, '/admin/courses/')
     || str_contains($__currUriPath, '/admin/categories/')
-    || str_contains($__currUriPath, '/admin/course-content/')
 );
 $__isInqRoute = str_contains($__currUriPath, '/admin/students/inquiries.php');
 $__isStudentRoute = (
     (str_contains($__currUriPath, '/admin/students/') && !$__isInqRoute)
     || str_contains($__currUriPath, '/admin/certificates/')
-    || str_contains($__currUriPath, '/admin/student-accounts/')
-    || str_contains($__currUriPath, '/admin/enrollments/')
-    || str_contains($__currUriPath, '/admin/progress/')
 );
 
 $__pendingInqCount = 0;

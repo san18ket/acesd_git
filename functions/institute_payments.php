@@ -46,6 +46,72 @@ function generateInstituteReceiptNo(?string $year = null, ?PDO $pdo = null): str
     return sprintf('RCPT-%s-%04d', $yr, $seq);
 }
 
+function getGlobalCertificationCharge(?PDO $pdo = null): string
+{
+    $pdo = $pdo ?? getPdo();
+    try {
+        $stmt = $pdo->prepare("SELECT `setting_value` FROM `app_settings` WHERE `setting_key` = 'global_certification_charge' LIMIT 1");
+        $stmt->execute();
+        $val = $stmt->fetchColumn();
+        if ($val !== false && is_numeric($val)) {
+            $minor = max(0, moneyToMinorUnits((string)$val));
+            return minorUnitsToDecimal($minor);
+        }
+    } catch (Throwable $e) {
+        // Fallback if app_settings not yet created
+    }
+    return '500.00';
+}
+
+function updateGlobalCertificationCharge(string $rawCharge, int $adminId): array
+{
+    $val = parseStrictDecimalAmount($rawCharge);
+    if ($val === null) {
+        return ['success' => false, 'message' => 'Certification charge must be a valid non-negative decimal amount.'];
+    }
+    $minor = moneyToMinorUnits((string)$val);
+    if ($minor < 0) {
+        return ['success' => false, 'message' => 'Certification charge cannot be negative.'];
+    }
+    if ($minor > 10000000) {
+        return ['success' => false, 'message' => 'Certification charge must not exceed ₹1,00,000.00.'];
+    }
+    $dec = minorUnitsToDecimal($minor);
+    $pdo = getPdo();
+    $stmt = $pdo->prepare("
+        INSERT INTO `app_settings` (`setting_key`, `setting_value`, `updated_by`)
+        VALUES ('global_certification_charge', :val, :uid)
+        ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`), `updated_by` = VALUES(`updated_by`)
+    ");
+    $ok = $stmt->execute([
+        ':val' => $dec,
+        ':uid' => $adminId > 0 ? $adminId : null,
+    ]);
+    if ($ok && function_exists('logAdminActivity')) {
+        logAdminActivity('global_certification_charge_updated', 'app_setting', null, "Updated global certification charge to ₹{$dec} per student per course certificate.", $adminId);
+    }
+    return ['success' => $ok, 'charge' => $dec, 'message' => $ok ? "Global certification charge updated to ₹{$dec}." : 'Unable to update global certification charge.'];
+}
+
+function getOfficialAcesdPaymentInstructions(): array
+{
+    $company = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
+    $compName = !empty($company['name']) ? (string)$company['name'] : 'ACESD';
+    $compEmail = !empty($company['email']) ? (string)$company['email'] : '';
+    $compMobile = !empty($company['mobile']) ? (string)$company['mobile'] : '';
+    return [
+        'payee_name'   => $compName,
+        'methods'      => VALID_INSTITUTE_PAYMENT_METHODS,
+        'instructions' => [
+            'Transfer the exact payable amount (or approved partial installment) using UPI, NEFT/IMPS/RTGS, or Cash Deposit to the official ACESD account.',
+            'Enter the exact UTR / Transaction Reference Number and upload a clear screenshot or receipt (JPG, PNG, WEBP, or PDF).',
+            'Payments remain Pending Verification until confirmed by ACESD Finance. Only verified payments count toward certificate issuance.',
+        ],
+        'support_email'  => $compEmail,
+        'support_mobile' => $compMobile,
+    ];
+}
+
 function updateCourseCertificationFee(int $courseId, string $rawFee, int $adminId): array
 {
     if ($courseId <= 0 || !getCourseById($courseId)) {
@@ -142,7 +208,7 @@ function getCertificateRequestPaymentSummary(int $requestId, ?PDO $pdo = null): 
 
     if ($waived) {
         $effStatus = 'fee_waived';
-    } elseif ($feeMinor > 0 && $verifiedMinor >= $feeMinor) {
+    } elseif ($verifiedMinor >= $feeMinor) {
         $effStatus = 'verified_paid';
     } elseif ($pendingMinor > 0) {
         $effStatus = 'payment_submitted';
@@ -385,7 +451,7 @@ function submitInstitutePayment(
                 'institute_payment_submitted',
                 'Institute Payment Submitted for Verification',
                 "{$centre['centre_name']} ({$centre['centre_code']}) submitted ₹" . minorUnitsToDecimal($totalMinor) . " ({$payNo}).",
-                adminUrl('institute-payments/index.php?search=' . urlencode($payNo)),
+                adminUrl('institute-payments/view.php?centre_id=' . $centreId . '&tab=payments'),
                 'institute_payment',
                 $paymentId
             );
@@ -575,7 +641,16 @@ function rejectInstitutePayment(int $paymentId, int $adminId, string $reason): a
             logAdminActivity('institute_payment_rejected', 'institute_payment', $paymentId, "Rejected payment {$pay['payment_no']} ({$pay['centre_code']}): {$reason}", $adminId);
         }
         if (function_exists('createNotification')) {
-            createNotification('institute', (int)$pay['centre_id'], 'institute_payment_rejected', 'Certification Payment Rejected', "Payment {$pay['payment_no']} was rejected: {$reason}", instituteUrl('payments/index.php?search=' . urlencode((string)$pay['payment_no'])), 'institute_payment', $paymentId);
+            createNotification(
+                'institute',
+                (int)$pay['centre_id'],
+                'institute_payment_rejected',
+                'Certification Payment Rejected',
+                "Payment {$pay['payment_no']} was rejected: {$reason}",
+                instituteUrl('payments/index.php?tab=payments'),
+                'institute_payment',
+                $paymentId
+            );
         }
         return ['success' => true, 'message' => 'Payment rejected.'];
     } catch (Throwable $e) {
@@ -635,6 +710,30 @@ function reverseInstitutePayment(int $paymentId, int $adminId, string $reason): 
         $pdo->commit();
         if (function_exists('logAdminActivity')) {
             logAdminActivity('institute_payment_reversed', 'institute_payment', $paymentId, "Reversed verified payment {$pay['payment_no']}: {$reason}", $adminId);
+        }
+        if (function_exists('createNotification')) {
+            // Notify institute
+            createNotification(
+                'institute',
+                (int)$pay['centre_id'],
+                'institute_payment_reversed',
+                'Certification Payment Reversed',
+                "Verified payment {$pay['payment_no']} (₹{$pay['amount']}) has been reversed. Reason: {$reason}",
+                adminUrl('institute-payments/view.php?centre_id=' . (int)$pay['centre_id'] . '&tab=payments'),
+                'institute_payment',
+                $paymentId
+            );
+            // Notify admin
+            createNotification(
+                'admin',
+                null,
+                'institute_payment_reversed',
+                'Certification Payment Reversed',
+                "Verified payment {$pay['payment_no']} (₹{$pay['amount']}) for {$pay['centre_code']} has been reversed.",
+                adminUrl('institute-payments/view.php?centre_id=' . (int)$pay['centre_id'] . '&tab=payments'),
+                'institute_payment',
+                $paymentId
+            );
         }
         return ['success' => true, 'message' => 'Verified payment marked as Reversed with audit trail.'];
     } catch (Throwable $e) {
@@ -807,4 +906,532 @@ function getInstitutePaymentStats(?int $centreId = null): array
         'reversed_count'     => (int)($r['reversed_count'] ?? 0),
         'outstanding_amount' => number_format((float)$outstanding, 2, '.', ''),
     ];
+}
+
+/**
+ * Institute-wise payment listing with consolidated financials per institute.
+ * Uses a single authoritative calculation approach shared with getInstituteFinancialDetails().
+ */
+function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $limit = 20): array
+{
+    $pdo    = getPdo();
+    $page   = max(1, $page);
+    $limit  = max(1, min(100, $limit));
+    $offset = ($page - 1) * $limit;
+
+    $search       = trim((string)($filters['search'] ?? ''));
+    $centreId     = (int)($filters['centre_id'] ?? 0);
+    $statusFilter = trim((string)($filters['status'] ?? 'all'));
+    $sortBy       = trim((string)($filters['sort'] ?? 'received_desc'));
+    $showZeroPay  = !empty($filters['show_zero']);
+
+    // Base WHERE conditions for centres
+    $whereCentre = ['ce.`centre_type` = "authorised_centre"', 'ce.`status` = 1', 'ce.`auth_status` = "active"'];
+    $params = [];
+
+    if ($centreId > 0) {
+        $whereCentre[] = 'ce.`id` = :cid';
+        $params[':cid'] = $centreId;
+    }
+
+    if ($search !== '') {
+        $s = '%' . $search . '%';
+        $whereCentre[] = '(ce.`centre_name` LIKE :s1 OR ce.`centre_code` LIKE :s2)';
+        $params[':s1'] = $params[':s2'] = $s;
+    }
+
+    $whereCentreSql = implode(' AND ', $whereCentre);
+
+    // Build the financial aggregation subquery - shared logic
+    // This calculates per-institute financials from certificate_requests
+    $financialSubquery = "
+        SELECT 
+            cr.`centre_id`,
+            SUM(cr.`certification_fee`) AS total_fees,
+            COALESCE(SUM(vp.verified_paid), 0) AS total_received,
+            COALESCE(SUM(pp.pending_alloc), 0) AS pending_verification,
+            SUM(CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END) AS waived_amount,
+            COALESCE(SUM(GREATEST(0, cr.certification_fee - COALESCE(vp.verified_paid, 0) - CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END)), 0) AS pending_amount,
+            MIN(vp.first_verified_payment_date) AS first_payment_date,
+            MAX(vp.last_verified_payment_date) AS last_payment_date,
+            COUNT(DISTINCT cr.student_id) AS total_students,
+            SUM(CASE WHEN cr.fee_waived = 1 AND COALESCE(cr.waived_amount, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS waived_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS paid_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) > 0 AND COALESCE(vp.verified_paid, 0) < cr.certification_fee THEN 1 ELSE 0 END) AS partial_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) = 0 THEN 1 ELSE 0 END) AS unpaid_students
+        FROM `certificate_requests` cr
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id,
+                   SUM(ipa.allocated_amount) AS verified_paid,
+                   MIN(ip.payment_date) AS first_verified_payment_date,
+                   MAX(ip.payment_date) AS last_verified_payment_date
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'verified'
+            GROUP BY ipa.certificate_request_id
+        ) vp ON vp.certificate_request_id = cr.id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id,
+                   SUM(ipa.allocated_amount) AS pending_alloc
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'pending_verification'
+            GROUP BY ipa.certificate_request_id
+        ) pp ON pp.certificate_request_id = cr.id
+        WHERE cr.status != 'rejected'
+        GROUP BY cr.centre_id
+    ";
+
+    // Status HAVING clause
+    $statusHaving = '';
+    if ($statusFilter === 'fully_paid') {
+        $statusHaving = 'HAVING pending_amount = 0 AND pending_verification = 0 AND total_fees > 0';
+    } elseif ($statusFilter === 'payment_pending') {
+        $statusHaving = 'HAVING pending_amount > 0 AND pending_verification = 0';
+    } elseif ($statusFilter === 'pending_verification') {
+        $statusHaving = 'HAVING pending_verification > 0';
+    } elseif ($statusFilter === 'no_payments') {
+        $statusHaving = 'HAVING total_received = 0 AND pending_verification = 0 AND total_fees > 0';
+    }
+
+    $sortSql = match ($sortBy) {
+        'received_desc' => 'total_received DESC',
+        'received_asc'  => 'total_received ASC',
+        'pending_desc'  => 'pending_amount DESC',
+        'pending_asc'   => 'pending_amount ASC',
+        'name_asc'      => 'ce.`centre_name` ASC',
+        'name_desc'     => 'ce.`centre_name` DESC',
+        default         => 'total_received DESC',
+    };
+
+    // Count query - count distinct institutes
+    $countSql = "
+        SELECT COUNT(DISTINCT ce.id)
+        FROM `centres` ce
+        LEFT JOIN ({$financialSubquery}) fi ON fi.centre_id = ce.id
+        WHERE {$whereCentreSql}
+    ";
+    if ($statusHaving) {
+        $countSql = "
+            SELECT COUNT(*)
+            FROM (
+                SELECT ce.id
+                FROM `centres` ce
+                LEFT JOIN ({$financialSubquery}) fi ON fi.centre_id = ce.id
+                WHERE {$whereCentreSql}
+                {$statusHaving}
+            ) t
+        ";
+    }
+    $countStmt = $pdo->prepare($countSql);
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
+
+    // Main query
+    $selectSql = "
+        SELECT ce.`id` AS centre_id,
+               ce.`centre_code`,
+               ce.`centre_name`,
+               ce.`city`,
+               ce.`state`,
+               ce.`auth_status`,
+               COALESCE(fi.total_fees, 0) AS total_fees,
+               COALESCE(fi.total_received, 0) AS total_received,
+               COALESCE(fi.pending_verification, 0) AS pending_verification,
+               COALESCE(fi.waived_amount, 0) AS waived_amount,
+               COALESCE(fi.pending_amount, 0) AS pending_amount,
+               COALESCE(fi.total_students, 0) AS total_students,
+               COALESCE(fi.paid_students, 0) AS paid_students,
+               COALESCE(fi.partial_students, 0) AS partial_students,
+               COALESCE(fi.unpaid_students, 0) AS unpaid_students,
+               COALESCE(fi.waived_students, 0) AS waived_students,
+               fi.first_payment_date,
+               fi.last_payment_date
+        FROM `centres` ce
+        LEFT JOIN ({$financialSubquery}) fi ON fi.centre_id = ce.id
+        WHERE {$whereCentreSql}
+    ";
+
+    if ($statusHaving) {
+        $selectSql .= " {$statusHaving}";
+    }
+
+    $selectSql .= " ORDER BY {$sortSql} LIMIT :limit OFFSET :offset";
+
+    $stmt = $pdo->prepare($selectSql);
+    foreach ($params as $k => $v) {
+        $stmt->bindValue($k, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+
+    // Process rows for display
+    foreach ($rows as &$r) {
+        $r['total_fees']            = number_format((float)($r['total_fees'] ?? 0), 2, '.', '');
+        $r['total_received']        = number_format((float)($r['total_received'] ?? 0), 2, '.', '');
+        $r['pending_verification']  = number_format((float)($r['pending_verification'] ?? 0), 2, '.', '');
+        $r['waived_amount']         = number_format((float)($r['waived_amount'] ?? 0), 2, '.', '');
+        $r['pending_amount']        = number_format((float)($r['pending_amount'] ?? 0), 2, '.', '');
+        $r['total_received_raw']    = (float)($r['total_received'] ?? 0);
+        $r['pending_amount_raw']    = (float)($r['pending_amount'] ?? 0);
+        $r['pending_verification_raw'] = (float)($r['pending_verification'] ?? 0);
+        $r['paid_students']         = (int)($r['paid_students'] ?? 0);
+        $r['partial_students']      = (int)($r['partial_students'] ?? 0);
+        $r['unpaid_students']       = (int)($r['unpaid_students'] ?? 0);
+        $r['waived_students']       = (int)($r['waived_students'] ?? 0);
+        $r['total_students']        = (int)($r['total_students'] ?? 0);
+        $r['first_payment_date']    = $r['first_payment_date'] ?? null;
+        $r['last_payment_date']     = $r['last_payment_date'] ?? null;
+    }
+
+    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'limit' => $limit];
+}
+
+/**
+ * Get detailed financial data for a specific institute.
+ * Uses the same authoritative calculation as listInstitutePaymentSummaries().
+ */
+function getInstituteFinancialDetails(int $centreId): ?array
+{
+    $pdo = getPdo();
+
+    $centre = getCentreById($centreId);
+    if (!$centre || $centre['centre_type'] !== 'authorised_centre') {
+        return null;
+    }
+
+    // Financial overview - uses same subquery as listInstitutePaymentSummaries
+    $financialSubquery = "
+        SELECT 
+            cr.`centre_id`,
+            SUM(cr.`certification_fee`) AS total_fees,
+            COALESCE(SUM(vp.verified_paid), 0) AS total_received,
+            COALESCE(SUM(pp.pending_alloc), 0) AS pending_verification,
+            SUM(CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END) AS waived_amount,
+            COALESCE(SUM(GREATEST(0, cr.certification_fee - COALESCE(vp.verified_paid, 0) - CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END)), 0) AS pending_amount,
+            MIN(vp.first_verified_payment_date) AS first_payment_date,
+            MAX(vp.last_verified_payment_date) AS last_payment_date,
+            COUNT(DISTINCT cr.student_id) AS total_students,
+            SUM(CASE WHEN cr.fee_waived = 1 AND COALESCE(cr.waived_amount, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS waived_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS paid_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) > 0 AND COALESCE(vp.verified_paid, 0) < cr.certification_fee THEN 1 ELSE 0 END) AS partial_students,
+            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) = 0 THEN 1 ELSE 0 END) AS unpaid_students
+        FROM `certificate_requests` cr
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id,
+                   SUM(ipa.allocated_amount) AS verified_paid,
+                   MIN(ip.payment_date) AS first_verified_payment_date,
+                   MAX(ip.payment_date) AS last_verified_payment_date
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'verified'
+            GROUP BY ipa.certificate_request_id
+        ) vp ON vp.certificate_request_id = cr.id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id,
+                   SUM(ipa.allocated_amount) AS pending_alloc
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'pending_verification'
+            GROUP BY ipa.certificate_request_id
+        ) pp ON pp.certificate_request_id = cr.id
+        WHERE cr.status != 'rejected'
+          AND cr.centre_id = :cid
+        GROUP BY cr.centre_id
+    ";
+
+    $stmt = $pdo->prepare($financialSubquery);
+    $stmt->execute([':cid' => $centreId]);
+    $overview = $stmt->fetch() ?: [];
+
+    // Format overview for display
+    if ($overview) {
+        $overview['total_fees']           = number_format((float)($overview['total_fees'] ?? 0), 2, '.', '');
+        $overview['total_received']       = number_format((float)($overview['total_received'] ?? 0), 2, '.', '');
+        $overview['pending_verification'] = number_format((float)($overview['pending_verification'] ?? 0), 2, '.', '');
+        $overview['waived_amount']        = number_format((float)($overview['waived_amount'] ?? 0), 2, '.', '');
+        $overview['pending_amount']       = number_format((float)($overview['pending_amount'] ?? 0), 2, '.', '');
+        $overview['total_students']       = (int)($overview['total_students'] ?? 0);
+        $overview['paid_students']        = (int)($overview['paid_students'] ?? 0);
+        $overview['partial_students']     = (int)($overview['partial_students'] ?? 0);
+        $overview['unpaid_students']      = (int)($overview['unpaid_students'] ?? 0);
+        $overview['waived_students']      = (int)($overview['waived_students'] ?? 0);
+        $overview['first_payment_date']   = $overview['first_payment_date'] ?? null;
+        $overview['last_payment_date']    = $overview['last_payment_date'] ?? null;
+    }
+
+    // Student-wise payment details
+    $stmt = $pdo->prepare("
+        SELECT 
+            cr.id AS request_id,
+            cr.student_course_id,
+            cr.certification_fee,
+            cr.fee_waived,
+            cr.waived_amount,
+            cr.payment_status,
+            cr.status AS request_status,
+            cr.completion_date,
+            cr.grade,
+            cr.remarks,
+            s.id AS student_db_id,
+            s.student_id AS student_code,
+            COALESCE(NULLIF(s.full_name, ''), s.name) AS student_name,
+            COALESCE(NULLIF(co.title, ''), co.name) AS course_title,
+            co.course_code,
+            COALESCE(vp.verified_paid, 0) AS verified_paid,
+            COALESCE(pp.pending_alloc, 0) AS pending_alloc,
+            COALESCE(pp.first_pending_payment_date, NULL) AS first_pending_date,
+            COALESCE(pp.first_pending_payment_no, NULL) AS first_pending_no,
+            cert.certificate_id AS official_cert_code,
+            cert.issue_date AS cert_issue_date,
+            COALESCE(cert.delivery_status, 'issued') AS cert_delivery_status,
+            cert.delivered_at AS cert_delivered_at
+        FROM certificate_requests cr
+        INNER JOIN students s ON s.id = cr.student_id
+        INNER JOIN courses co ON co.id = cr.course_id
+        INNER JOIN student_courses sc ON sc.id = cr.student_course_id
+        LEFT JOIN certificates cert ON cert.id = cr.certificate_id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id, SUM(ipa.allocated_amount) AS verified_paid, MAX(ip.payment_date) AS last_verified_payment_date
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'verified'
+            GROUP BY ipa.certificate_request_id
+        ) vp ON vp.certificate_request_id = cr.id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id,
+                   SUM(ipa.allocated_amount) AS pending_alloc,
+                   MIN(ip.payment_date) AS first_pending_payment_date,
+                   MIN(ip.payment_no) AS first_pending_payment_no
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'pending_verification'
+            GROUP BY ipa.certificate_request_id
+        ) pp ON pp.certificate_request_id = cr.id
+        WHERE cr.centre_id = :cid
+          AND cr.status != 'rejected'
+        ORDER BY cr.id DESC
+    ");
+    $stmt->execute([':cid' => $centreId]);
+    $requests = $stmt->fetchAll();
+
+    // Process student payments using minor-unit math for accuracy
+    $students = [];
+    foreach ($requests as $r) {
+        $studentKey = (int)$r['student_db_id'];
+        $elig = evaluateCertificateRequestEligibility($r, null);
+        
+        if (!isset($students[$studentKey])) {
+            $students[$studentKey] = [
+                'student_db_id' => $studentKey,
+                'student_code'   => $r['student_code'],
+                'student_name'   => $r['student_name'],
+                'courses'        => [],
+                'total_fees'     => 0,
+                'total_paid'     => 0,
+                'total_pending'  => 0,
+                'waived_total'   => 0,
+                'status'         => 'unpaid',
+            ];
+        }
+        
+        $feeMinor      = max(0, moneyToMinorUnits((string)$r['certification_fee']));
+        $waivedMinor   = $r['fee_waived'] ? max(0, moneyToMinorUnits((string)($r['waived_amount'] ?? '0'))) : 0;
+        $verifiedMinor = max(0, moneyToMinorUnits((string)($r['verified_paid'] ?? '0')));
+        $pendingMinor  = max(0, moneyToMinorUnits((string)($r['pending_alloc'] ?? '0')));
+        $outstanding   = max(0, $feeMinor - $verifiedMinor - $waivedMinor);
+        
+        $students[$studentKey]['courses'][] = [
+            'request_id'          => (int)$r['request_id'],
+            'course_title'        => $r['course_title'],
+            'course_code'         => $r['course_code'],
+            'completion_date'     => $r['completion_date'],
+            'grade'               => $r['grade'],
+            'cert_fee'            => $r['certification_fee'],
+            'fee_waived'          => (bool)$r['fee_waived'],
+            'waived_amount'       => $r['waived_amount'],
+            'verified_paid'       => minorUnitsToDecimal($verifiedMinor),
+            'pending_alloc'       => minorUnitsToDecimal($pendingMinor),
+            'outstanding'         => number_format((float)$outstanding / 100, 2, '.', ''),
+            'status'              => $elig['effective_payment_status'],
+            'payment_status'      => $r['payment_status'],
+            'official_cert'       => $r['official_cert_code'],
+            'issue_date'          => $r['cert_issue_date'],
+            'delivery_status'     => $r['cert_delivery_status'],
+            'last_payment_date'   => $r['last_verified_payment_date'] ?? null,
+        ];
+
+        $students[$studentKey]['total_fees']    += $feeMinor;
+        $students[$studentKey]['total_paid']    += $verifiedMinor;
+        $students[$studentKey]['total_pending'] += $outstanding;
+        if ($r['fee_waived']) {
+            $students[$studentKey]['waived_total'] += $waivedMinor;
+        }
+    }
+
+    // Determine student status - using string comparison for formatted values
+    foreach ($students as &$stu) {
+        $stu['total_fees']     = number_format((float)($stu['total_fees'] / 100), 2, '.', '');
+        $stu['total_paid']     = number_format((float)($stu['total_paid'] / 100), 2, '.', '');
+        $stu['total_pending']  = number_format((float)($stu['total_pending'] / 100), 2, '.', '');
+        $stu['waived_total']   = number_format((float)($stu['waived_total'] / 100), 2, '.', '');
+        
+        // Use numeric comparison for status determination
+        $totalFeesNum     = (float)$stu['total_fees'];
+        $totalPaidNum     = (float)$stu['total_paid'];
+        $totalPendingNum  = (float)$stu['total_pending'];
+        $waivedTotalNum   = (float)$stu['waived_total'];
+        
+        if ($totalFeesNum > 0) {
+            if ($totalPendingNum == 0 && $waivedTotalNum == 0) {
+                $stu['status'] = 'paid';
+            } elseif ($totalPendingNum == 0 && $waivedTotalNum > 0) {
+                $stu['status'] = 'settled_with_waiver';
+            } elseif ($totalPaidNum > 0) {
+                $stu['status'] = 'partial';
+            } elseif ($waivedTotalNum > 0) {
+                $stu['status'] = 'waived';
+            } else {
+                $stu['status'] = 'unpaid';
+            }
+        } else {
+            $stu['status'] = 'no_fee';
+        }
+    }
+
+    // Payment history
+    $stmt = $pdo->prepare("
+        SELECT ip.*, 
+               COUNT(ipa.id) AS allocation_count,
+               GROUP_CONCAT(COALESCE(cr.request_no, '')) AS request_nos
+        FROM institute_payments ip
+        LEFT JOIN institute_payment_allocations ipa ON ipa.payment_id = ip.id
+        LEFT JOIN certificate_requests cr ON cr.id = ipa.certificate_request_id
+        WHERE ip.centre_id = :cid
+        GROUP BY ip.id
+        ORDER BY ip.payment_date DESC, ip.id DESC
+    ");
+    $stmt->execute([':cid' => $centreId]);
+    $paymentHistory = $stmt->fetchAll();
+
+    foreach ($paymentHistory as &$ph) {
+        $ph['amount'] = number_format((float)$ph['amount'], 2, '.', '');
+    }
+
+    // Pending payments (student-course enrollments with outstanding)
+    $pendingStudents = [];
+    foreach ($students as $stu) {
+        foreach ($stu['courses'] as $course) {
+            $outstanding = (float)$course['outstanding'];
+            if ($outstanding > 0 && !$course['fee_waived']) {
+                $pendingStudents[] = [
+                    'student_db_id'  => $stu['student_db_id'],
+                    'student_name'   => $stu['student_name'],
+                    'student_code'   => $stu['student_code'],
+                    'course_title'   => $course['course_title'],
+                    'course_code'    => $course['course_code'],
+                    'total_fees'     => $course['cert_fee'],
+                    'paid_amount'    => $course['verified_paid'],
+                    'pending_amount' => $course['outstanding'],
+                    'status'         => $course['status'],
+                    'request_id'     => $course['request_id'],
+                    'fee_waived'     => $course['fee_waived'],
+                    'waived_amount'  => $course['waived_amount'],
+                    'official_cert'  => $course['official_cert'],
+                    'issue_date'     => $course['issue_date'],
+                    'delivery_status'=> $course['delivery_status'],
+                    'grade'          => $course['grade'],
+                    'completion_date'=> $course['completion_date'],
+                    'last_payment_date' => $course['last_payment_date'] ?? null,
+                ];
+            }
+        }
+    }
+
+    return [
+        'centre'         => $centre,
+        'overview'       => $overview,
+        'students'       => $students,
+        'payment_history'=> $paymentHistory,
+        'pending_students'=> $pendingStudents,
+    ];
+}
+
+/**
+ * Student payment details for modal/details view.
+ */
+function getStudentPaymentDetails(int $centreId, int $studentDbId, int $requestId): ?array
+{
+    $pdo = getPdo();
+    $stmt = $pdo->prepare("
+        SELECT cr.*, s.student_id, COALESCE(NULLIF(s.full_name, ''), s.name) AS student_name,
+               co.title AS course_title, co.course_code,
+               cert.certificate_id AS official_cert_code, cert.issue_date AS cert_issue_date,
+               cert.delivery_status, cert.delivered_at, cert.grade,
+               COALESCE(vp.verified_paid, 0) AS verified_paid,
+               COALESCE(pp.pending_alloc, 0) AS pending_alloc,
+               pp.first_pending_date, pp.first_pending_no
+        FROM certificate_requests cr
+        INNER JOIN students s ON s.id = cr.student_id
+        INNER JOIN courses co ON co.id = cr.course_id
+        LEFT JOIN certificates cert ON cert.id = cr.certificate_id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id, SUM(ipa.allocated_amount) AS verified_paid
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'verified'
+            GROUP BY ipa.certificate_request_id
+        ) vp ON vp.certificate_request_id = cr.id
+        LEFT JOIN (
+            SELECT ipa.certificate_request_id, SUM(ipa.allocated_amount) AS pending_alloc,
+                   MIN(ip.payment_date) AS first_pending_date, MIN(ip.payment_no) AS first_pending_no
+            FROM institute_payment_allocations ipa
+            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+            WHERE ip.status = 'pending_verification'
+            GROUP BY ipa.certificate_request_id
+        ) pp ON pp.certificate_request_id = cr.id
+        WHERE cr.centre_id = :cid AND cr.student_id = :sid AND cr.id = :rid
+        LIMIT 1
+    ");
+    $stmt->execute([':cid' => $centreId, ':sid' => $studentDbId, ':rid' => $requestId]);
+    $row = $stmt->fetch();
+    if (!$row) return null;
+
+    // Payment allocations for this request
+    $stmt = getPdo()->prepare("
+        SELECT ipa.*, ip.payment_no, ip.payment_date, ip.amount, ip.payment_method,
+               ip.transaction_reference, ip.receipt_no, ip.status, ip.verified_at,
+               ip.verified_by, u.name AS verifier_name, ip.proof_path
+        FROM institute_payment_allocations ipa
+        INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+        LEFT JOIN users u ON u.id = ip.verified_by
+        WHERE ipa.certificate_request_id = :rid
+        ORDER BY ip.payment_date DESC, ip.id DESC
+    ");
+    $stmt->execute([':rid' => $requestId]);
+    $allocations = $stmt->fetchAll();
+
+    // Payment history for this student across all requests
+    $stmt = getPdo()->prepare("
+        SELECT ip.*, ipa.allocated_amount, cr.request_no, cr.course_id,
+               co.title AS course_title, COALESCE(NULLIF(co.title, ''), co.name) AS course_title
+        FROM institute_payment_allocations ipa
+        INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+        INNER JOIN certificate_requests cr ON cr.id = ipa.certificate_request_id
+        INNER JOIN courses co ON co.id = cr.course_id
+        WHERE cr.student_id = (SELECT student_id FROM certificate_requests WHERE id = :rid LIMIT 1)
+          AND ip.centre_id = :cid
+        ORDER BY ip.payment_date DESC, ip.id DESC
+    ");
+    $stmt->execute([':rid' => $requestId, ':cid' => $centreId]);
+    $fullHistory = $stmt->fetchAll();
+
+    $elig = evaluateCertificateRequestEligibility($row, null);
+    $row['eligibility'] = $elig;
+    $row['allocations'] = $allocations;
+    $row['full_history'] = $fullHistory;
+    $row['eligibility'] = $elig;
+    return $row;
 }

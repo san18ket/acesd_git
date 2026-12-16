@@ -269,6 +269,71 @@ function certifyStudentCourse(
     }
 }
 
+function markCertificateDelivered(int $certDbId, int $adminId): array
+{
+    if ($certDbId <= 0) {
+        return ['success' => false, 'message' => 'Invalid certificate ID.'];
+    }
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT `id`, `certificate_id`, `status`, `delivery_status` FROM `certificates` WHERE `id` = :id LIMIT 1 FOR UPDATE');
+        $stmt->execute([':id' => $certDbId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Certificate not found.'];
+        }
+        if (strtolower((string)$row['status']) !== 'valid') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Only valid certificates can be marked as delivered.'];
+        }
+        if (($row['delivery_status'] ?? 'issued') === 'delivered') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Certificate is already marked as delivered.'];
+        }
+        $pdo->prepare("UPDATE `certificates` SET `delivery_status` = 'delivered', `delivered_at` = NOW(), `delivered_by` = :uid WHERE `id` = :id")
+            ->execute([':uid' => $adminId > 0 ? $adminId : null, ':id' => $certDbId]);
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity('certificate_delivered', 'certificate', $certDbId, "Marked physical certificate {$row['certificate_id']} as Delivered.", $adminId > 0 ? $adminId : null);
+        }
+        if (function_exists('createNotification')) {
+            // Get institute and student info for notification
+            $certInfo = $pdo->prepare('
+                SELECT c.`centre_id`, c.`student_id`, cr.`request_no`, s.`student_id` AS student_code, s.`full_name`, s.`name`
+                FROM `certificates` c
+                LEFT JOIN `certificate_requests` cr ON cr.`certificate_id` = c.`id`
+                LEFT JOIN `students` s ON s.`id` = c.`student_id`
+                WHERE c.`id` = :id
+                LIMIT 1
+            ');
+            $certInfo->execute([':id' => $certDbId]);
+            $cinfo = $certInfo->fetch();
+            if ($cinfo && $cinfo['centre_id']) {
+                $studentName = $cinfo['full_name'] ?: $cinfo['name'];
+                createNotification(
+                    'institute',
+                    (int)$cinfo['centre_id'],
+                    'certificate_delivered',
+                    'Certificate Delivered',
+                    "Physical certificate {$row['certificate_id']} for {$studentName} (Student: {$cinfo['student_code']}) has been marked as delivered.",
+                    instituteUrl('certificates/requests.php?status=issued&search=' . urlencode((string)$cinfo['request_no'])),
+                    'certificate',
+                    (int)$cinfo['id']
+                );
+            }
+        }
+        return ['success' => true, 'message' => "Certificate {$row['certificate_id']} marked as Delivered."];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('markCertificateDelivered failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to update delivery status.'];
+    }
+}
+
 function revokeCertificateByCode(string $certificateCode): bool
 {
     $certCode = trim($certificateCode);
@@ -423,6 +488,8 @@ function verifyCertificateCode(string $certificateCode): array
         'grade'           => $row['grade'] ?? '',
         'issue_date'      => $row['issue_date'],
         'status'          => $row['status'],
+        'delivery_status' => $row['delivery_status'] ?? 'issued',
+        'delivered_at'    => $row['delivered_at'] ?? null,
     ];
 }
 
@@ -537,7 +604,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
         $ids          = array_map(static fn($r) => (int)$r['student_db_id'], $studentRows);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $cStmt        = $pdo->prepare("
-            SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`grade`,
+            SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, COALESCE(c.`delivery_status`, 'issued') AS delivery_status, c.`delivered_at`, c.`grade`,
                    COALESCE(NULLIF(c.`registration_no`, ''), MAX(NULLIF(sc.`registration_no`, '')), s.`registration_no`) AS registration_no,
                    COALESCE(NULLIF(c.`enrollment_no`, ''), MAX(NULLIF(sc.`enrollment_no`, '')), s.`enrollment_no`) AS enrollment_no,
                    COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name
@@ -547,7 +614,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
             LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
             LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)
             WHERE c.`student_id` IN ({$placeholders})
-            GROUP BY c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`grade`, c.`registration_no`, c.`enrollment_no`, s.`registration_no`, s.`enrollment_no`
+            GROUP BY c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`delivery_status`, c.`delivered_at`, c.`grade`, c.`registration_no`, c.`enrollment_no`, s.`registration_no`, s.`enrollment_no`
             ORDER BY c.`id` ASC
         ");
         $cStmt->execute($ids);
@@ -614,30 +681,6 @@ function getStudentCourseCertificationEligibility(int $studentId, int $courseId)
     if ($existingCert) {
         $result['already_certified'] = true;
         $result['certificate_id'] = (string)$existingCert;
-    }
-
-    $accStmt = $pdo->prepare('SELECT `id` FROM `student_accounts` WHERE `student_id` = :sid LIMIT 1');
-    $accStmt->execute([':sid' => $studentId]);
-    $accountId = (int)$accStmt->fetchColumn();
-
-    if ($accountId > 0 && function_exists('getCourseProgressSummary')) {
-        $summary = getCourseProgressSummary($accountId, $courseId);
-        $result['total_required']     = (int)$summary['total_required_lessons'];
-        $result['completed_required'] = (int)$summary['completed_required_lessons'];
-        $result['progress_percent']   = (int)$summary['progress_percent'];
-        $result['has_lms_lessons']    = $result['total_required'] > 0;
-        $result['lms_completed']      = (bool)$summary['is_completed'];
-    } else {
-        $reqStmt = $pdo->prepare('
-            SELECT COUNT(cl.`id`)
-            FROM `course_lessons` cl
-            INNER JOIN `course_modules` cm ON cm.`id` = cl.`module_id`
-            WHERE cm.`course_id` = :cid AND cm.`status` = "published" AND cl.`status` = "published" AND cl.`is_required` = 1
-        ');
-        $reqStmt->execute([':cid' => $courseId]);
-        $reqCount = (int)$reqStmt->fetchColumn();
-        $result['total_required']  = $reqCount;
-        $result['has_lms_lessons'] = $reqCount > 0;
     }
 
     $result['manual_allowed'] = !$result['already_certified'];

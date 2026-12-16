@@ -57,15 +57,6 @@ foreach ($activeCourses as $course) {
         $bullets = array_slice(array_values(array_filter(array_map('trim', $lines), static fn($l) => $l !== '')), 0, 2);
     }
 
-    $modules = [];
-    if (function_exists('getCourseOutlineTree')) {
-        foreach (getCourseOutlineTree($cid, true) as $mod) {
-            if (!empty($mod['title'])) {
-                $modules[] = (string)$mod['title'];
-            }
-        }
-    }
-
     $searchParts = [
         (string)($course['title'] ?? ''),
         (string)($course['course_code'] ?? ''),
@@ -74,7 +65,6 @@ foreach ($activeCourses as $course) {
         (string)($course['duration'] ?? ''),
         (string)($course['eligibility'] ?? ''),
         implode(' ', $rawIncludes),
-        implode(' ', $modules),
     ];
 
     $courseViewItems[] = [
@@ -596,17 +586,8 @@ foreach ($activeCourses as $course) {
                 <span class="truncate pl-2"><?= e($item['start_date'] !== '' ? $item['start_date'] : 'Active Course') ?></span>
               </div>
 
-              <?php $showCardFees = !empty($item['pricing']['show_fees']); ?>
-              <div class="mt-2.5 flex items-center <?= $showCardFees ? 'justify-between' : 'justify-end' ?> gap-2">
-                <?php if ($showCardFees): ?>
-                <div class="leading-none">
-                  <span class="text-base font-semibold tracking-tight text-[#171717] sm:text-lg"><?= e($item['pricing']['payable_formatted']) ?></span>
-                  <?php if (!empty($item['pricing']['has_valid_discount']) && $item['pricing']['original_formatted'] !== ''): ?>
-                    <span class="ml-1 text-[11px] text-[#74716c] line-through"><?= e($item['pricing']['original_formatted']) ?></span>
-                  <?php endif; ?>
-                </div>
-                <?php endif; ?>
-                <div class="flex items-center gap-1.5 <?= $showCardFees ? '' : 'w-full [&>a]:flex-1' ?>">
+              <div class="mt-2.5 flex items-center justify-end gap-2">
+                <div class="flex items-center gap-1.5 w-full [&>a]:flex-1">
                   <a
                     href="<?= e(appUrl('syllabus.php?id=' . $item['id'])) ?>"
                     class="inline-flex min-h-[34px] items-center justify-center rounded-full border border-[#d9d6d0] px-3 py-1.5 text-[11px] font-medium text-[#171717] transition-colors hover:border-[#171717]"

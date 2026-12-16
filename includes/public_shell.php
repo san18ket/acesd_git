@@ -53,14 +53,12 @@ function getPublicShellState(?int $enrollCourseId = null): array
                 'mobile'       => (string)($currentStudent['mobile'] ?? ''),
                 'status'       => (string)($currentStudent['status'] ?? 'active'),
             ],
-            'enrollments' => array_map(static function ($eRow) use ($aid) {
-                $cid  = (int)($eRow['course_id'] ?? 0);
-                $prog = ($cid > 0 && function_exists('getCourseProgressSummary')) ? getCourseProgressSummary($aid, $cid) : null;
+            'enrollments' => array_map(static function ($eRow) {
+                $cid = (int)($eRow['course_id'] ?? 0);
                 return [
-                    'course_id'        => $cid,
-                    'course_name'      => (string)($eRow['course_name'] ?? ''),
-                    'sc_status'        => (string)($eRow['sc_status'] ?? 'active'),
-                    'progress_percent' => $prog ? (int)($prog['progress_percent'] ?? 0) : 0,
+                    'course_id'   => $cid,
+                    'course_name' => (string)($eRow['course_name'] ?? ''),
+                    'sc_status'   => (string)($eRow['sc_status'] ?? 'active'),
                 ];
             }, $enrollments),
             'certificates' => array_map(static fn($cRow) => [

@@ -15,13 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $reqId  = (int)($_POST['request_id'] ?? 0);
         $action = (string)($_POST['action'] ?? '');
-        if ($reqId > 0 && in_array($action, ['under_review', 'correction_required', 'reject', 'waive_fee', 'approve', 'issue'], true)) {
+        if ($reqId > 0 && in_array($action, ['correction_required', 'reject', 'authorize_and_issue', 'issue'], true)) {
             $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
             flashSet(!empty($res['success']) ? 'cert_req_ok' : 'cert_req_err', (string)($res['message'] ?? 'Updated.'));
-            if (!empty($res['success']) && $action === 'approve') {
-                $currentQuery['status'] = 'approved';
-                unset($currentQuery['filter'], $currentQuery['page']);
-            }
         }
     }
     $redir = 'requests.php' . (!empty($currentQuery) ? '?' . http_build_query($currentQuery) : '');
@@ -455,62 +451,82 @@ $paginationBase = array_filter([
         </div>
     </div>
 
-    <!-- 2. Authorize Fee Waiver Confirmation Modal -->
-    <div class="modal fade" id="waiveFeeModal" tabindex="-1" aria-hidden="true">
+    <!-- 2. Special Certificate Authorization (Two-Step Modal: Authorize & Issue) -->
+    <div class="modal fade" id="authorizeIssueModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form id="waiveFeeForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
+            <form id="authorizeIssueForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                <input type="hidden" name="action" value="waive_fee" />
-                <input type="hidden" name="request_id" id="waiveReqId" />
+                <input type="hidden" name="action" value="authorize_and_issue" />
+                <input type="hidden" name="request_id" id="authIssueReqId" />
+                <input type="hidden" name="confirm_token" id="authIssueConfirmToken" value="" />
+                <input type="hidden" name="confirm_step2" id="authIssueConfirmStep2" value="0" />
                 <div class="modal-header border-bottom">
-                    <h5 class="modal-title font-bold text-slate-900">
-                        <i class="fas fa-hand-holding-heart text-purple-600 mr-2"></i>Authorize Fee Waiver
-                    </h5>
+                    <div>
+                        <h5 class="modal-title font-bold text-slate-900 mb-0">
+                            <i class="fas fa-shield-halved text-purple-600 mr-2"></i>Special Certificate Authorization
+                        </h5>
+                        <div class="text-[11px] text-slate-500 mt-0.5" id="authIssueStepSubtitle">Step 1 of 2 — Fee Breakdown &amp; Authorization Reason</div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body space-y-3 text-xs">
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                        <div class="creq-kv-row"><span class="text-slate-500">Request Reference</span><strong class="font-mono text-slate-900" id="waiveReqNo"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Student Name</span><strong class="text-slate-900" id="waiveStuName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Institute Name</span><strong class="text-slate-900" id="waiveInstName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Course Name</span><strong class="text-slate-900" id="waiveCourseName"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Original Certification Fee</span><strong class="font-mono" id="waiveOrigFee"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Verified Payment Amount</span><strong class="font-mono text-emerald-700" id="waivePaid"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Current Outstanding Amount</span><strong class="font-mono text-rose-700" id="waiveOutst"></strong></div>
-                        <div class="creq-kv-row"><span class="text-slate-500">Amount to be Waived</span><strong class="font-mono text-purple-700 text-sm" id="waiveTargetAmt"></strong></div>
+                    <!-- Step 1 -->
+                    <div id="authIssueStep1" class="space-y-3">
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                            <div class="creq-kv-row"><span class="text-slate-500">Request / Student</span><strong id="authIssueStu"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Course</span><strong id="authIssueCourse"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Total Certification Charge</span><strong class="font-mono" id="authIssueTotalFee"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Verified Payment Received</span><strong class="font-mono text-emerald-700" id="authIssueVerifiedPaid"></strong></div>
+                            <div class="creq-kv-row"><span class="text-slate-500">Outstanding Amount to Waive</span><strong class="font-mono text-purple-700 text-sm" id="authIssueOutst"></strong></div>
+                        </div>
+
+                        <div>
+                            <label class="form-label font-semibold text-slate-700 mb-1">Authorization Category (Optional Preset)</label>
+                            <select id="authIssuePresetSelect" class="form-select form-select-sm mb-2">
+                                <option value="">-- Select preset or enter custom reason below --</option>
+                                <option value="Scholarship">Scholarship</option>
+                                <option value="Complimentary Certification">Complimentary Certification</option>
+                                <option value="Special Institute Agreement">Special Institute Agreement</option>
+                                <option value="Promotional Certification">Promotional Certification</option>
+                                <option value="Other Authorized Reason">Other Authorized Reason</option>
+                            </select>
+                            <label class="form-label font-semibold text-slate-700 mb-1">Authorization Reason <span class="text-rose-600">*</span></label>
+                            <textarea name="reason" id="authIssueReasonInput" rows="2" required minlength="3" maxlength="255" class="form-control form-control-sm" placeholder="Enter mandatory authorization reason..."></textarea>
+                        </div>
                     </div>
 
-                    <div>
-                        <label class="form-label font-semibold text-slate-700 mb-1">Authorization Category</label>
-                        <select id="waivePresetSelect" class="form-select form-select-sm mb-2">
-                            <option value="">-- Select a waiver category or type custom reason below --</option>
-                            <option value="Scholarship">Scholarship</option>
-                            <option value="Complimentary Certification">Complimentary Certification</option>
-                            <option value="Special Institute Agreement">Special Institute Agreement</option>
-                            <option value="Promotional Certification">Promotional Certification</option>
-                            <option value="Other Authorized Reason">Other Authorized Reason</option>
-                        </select>
-                        <label class="form-label font-semibold text-slate-700 mb-1">Mandatory Waiver Reason <span class="text-rose-600">*</span></label>
-                        <textarea name="reason" id="waiveReasonInput" rows="2" required minlength="3" maxlength="255" class="form-control form-control-sm" placeholder="Enter exact authorized waiver justification..."></textarea>
+                    <!-- Step 2 -->
+                    <div id="authIssueStep2" class="hidden space-y-3">
+                        <div class="rounded-xl bg-purple-50 border border-purple-200 p-3 space-y-2">
+                            <div class="creq-kv-row"><span class="text-purple-800">Waiver / Authorization Reason</span><strong class="text-purple-950" id="authIssueConfirmReason"></strong></div>
+                            <div class="creq-kv-row"><span class="text-purple-800">Exact Amount to be Waived</span><strong class="font-mono text-purple-900 text-sm" id="authIssueConfirmWaive"></strong></div>
+                            <div class="creq-kv-row"><span class="text-purple-800">Actual Revenue Recorded</span><strong class="font-mono text-emerald-700" id="authIssueConfirmRevenue"></strong></div>
+                        </div>
+                        <label class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950 cursor-pointer">
+                            <input type="checkbox" id="authIssueConfirmCheck" class="mt-0.5" />
+                            <span>I confirm special authorization to waive the remaining balance above and immediately issue the official physical certificate.</span>
+                        </label>
                     </div>
 
-                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-                        <i class="fas fa-exclamation-triangle mr-1"></i>
-                        This action will waive the outstanding certification fee and may make this request eligible for approval without further payment. The waived amount will not be recorded as received revenue.
-                    </div>
-                    <div id="waiveModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
+                    <div id="authIssueModalErr" class="hidden alert alert-danger mb-0 py-2 text-xs"></div>
                 </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" id="waiveConfirmBtn" class="btn btn-sm btn-primary font-semibold px-3" style="background:#6d28d9;border-color:#6d28d9;">
-                        <i class="fas fa-hand-holding-heart mr-1"></i> Confirm Fee Waiver
-                    </button>
+                <div class="modal-footer border-top justify-between">
+                    <button type="button" id="authIssueBackBtn" class="btn btn-sm btn-outline-secondary hidden">&larr; Back</button>
+                    <div class="flex gap-2 ms-auto">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" id="authIssueNextBtn" class="btn btn-sm btn-primary font-semibold px-3" style="background:#6d28d9;border-color:#6d28d9;">
+                            Review Confirmation &rarr;
+                        </button>
+                        <button type="submit" id="authIssueSubmitBtn" class="btn btn-sm btn-success font-semibold px-3 hidden">
+                            <i class="fas fa-award mr-1"></i> Authorize &amp; Issue Certificate
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- 3. Issue Official Certificate Modal -->
+    <!-- 3. Verify & Issue Official Certificate Modal -->
     <div class="modal fade" id="issueCertModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form id="issueCertForm" method="POST" data-no-loading-guard="1" class="modal-content rounded-4 border-0 shadow-lg">
@@ -519,7 +535,7 @@ $paginationBase = array_filter([
                 <input type="hidden" name="request_id" id="issueReqId" />
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title font-bold text-slate-900">
-                        <i class="fas fa-award text-emerald-600 mr-2"></i>Issue Official Certificate
+                        <i class="fas fa-award text-emerald-600 mr-2"></i>Verify &amp; Issue Certificate
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -550,7 +566,7 @@ $paginationBase = array_filter([
                 <div class="modal-footer border-top">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" id="issueConfirmBtn" class="btn btn-sm btn-success font-semibold px-3">
-                        <i class="fas fa-award mr-1"></i> Issue Certificate
+                        <i class="fas fa-award mr-1"></i> Verify &amp; Issue Certificate
                     </button>
                 </div>
             </form>
@@ -922,12 +938,12 @@ $paginationBase = array_filter([
                 return;
             }
 
-            const waiveBtn = ev.target.closest('.js-open-waive');
-            if (waiveBtn) {
+            const authIssueBtn = ev.target.closest('.js-open-auth-issue');
+            if (authIssueBtn) {
                 closeAllDropdowns();
                 closeModalById('detailsReqModal');
-                const r = parseReqAttr(waiveBtn);
-                openWaiveModalFromData(r);
+                const r = parseReqAttr(authIssueBtn);
+                openAuthorizeIssueModalFromData(r);
                 return;
             }
 
@@ -1002,8 +1018,8 @@ $paginationBase = array_filter([
         window.addEventListener('resize', syncOpenDropdownPosition);
         document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeAllDropdowns(); });
 
-        document.getElementById('waivePresetSelect')?.addEventListener('change', function() {
-            const inp = document.getElementById('waiveReasonInput');
+        document.getElementById('authIssuePresetSelect')?.addEventListener('change', function() {
+            const inp = document.getElementById('authIssueReasonInput');
             if (!inp) return;
             if (this.value && this.value !== 'Other Authorized Reason') {
                 inp.value = this.value;
@@ -1013,21 +1029,114 @@ $paginationBase = array_filter([
             }
         });
 
-        function openWaiveModalFromData(r) {
-            document.getElementById('waiveReqId').value = r.id || '';
-            document.getElementById('waiveReqNo').textContent = r.request_no || '';
-            document.getElementById('waiveStuName').textContent = r.student_name || '';
-            document.getElementById('waiveInstName').textContent = r.centre_name || '';
-            document.getElementById('waiveCourseName').textContent = r.course_name || '';
-            document.getElementById('waiveOrigFee').textContent = '₹' + (r.certification_fee || '0.00');
-            document.getElementById('waivePaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
-            document.getElementById('waiveOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
-            document.getElementById('waiveTargetAmt').textContent = '₹' + (r.outstanding_amount || '0.00');
-            document.getElementById('waivePresetSelect').value = '';
-            document.getElementById('waiveReasonInput').value = '';
-            document.getElementById('waiveModalErr').classList.add('hidden');
-            openModalById('waiveFeeModal');
+        function showAuthIssueStep(step) {
+            const s1 = document.getElementById('authIssueStep1');
+            const s2 = document.getElementById('authIssueStep2');
+            const backBtn = document.getElementById('authIssueBackBtn');
+            const nextBtn = document.getElementById('authIssueNextBtn');
+            const subBtn  = document.getElementById('authIssueSubmitBtn');
+            const subTitle = document.getElementById('authIssueStepSubtitle');
+            const errEl = document.getElementById('authIssueModalErr');
+            if (errEl) errEl.classList.add('hidden');
+
+            if (step === 2) {
+                s1?.classList.add('hidden');
+                s2?.classList.remove('hidden');
+                backBtn?.classList.remove('hidden');
+                nextBtn?.classList.add('hidden');
+                subBtn?.classList.remove('hidden');
+                if (subTitle) subTitle.textContent = 'Step 2 of 2 — Final Confirmation';
+            } else {
+                s2?.classList.add('hidden');
+                s1?.classList.remove('hidden');
+                backBtn?.classList.add('hidden');
+                nextBtn?.classList.remove('hidden');
+                subBtn?.classList.add('hidden');
+                if (subTitle) subTitle.textContent = 'Step 1 of 2 — Fee Breakdown & Authorization Reason';
+            }
         }
+
+        function openAuthorizeIssueModalFromData(r) {
+            document.getElementById('authIssueReqId').value = r.id || '';
+            document.getElementById('authIssueConfirmToken').value = '';
+            document.getElementById('authIssueConfirmStep2').value = '0';
+            document.getElementById('authIssueStu').textContent = `${r.request_no || ''} • ${r.student_name || ''}`;
+            document.getElementById('authIssueCourse').textContent = r.course_name || '';
+            document.getElementById('authIssueTotalFee').textContent = '₹' + (r.certification_fee || '0.00');
+            document.getElementById('authIssueVerifiedPaid').textContent = '₹' + (r.verified_paid_amount || '0.00');
+            document.getElementById('authIssueOutst').textContent = '₹' + (r.outstanding_amount || '0.00');
+            document.getElementById('authIssueConfirmWaive').textContent = '₹' + (r.outstanding_amount || '0.00');
+            document.getElementById('authIssueConfirmRevenue').textContent = '₹' + (r.verified_paid_amount || '0.00');
+            document.getElementById('authIssuePresetSelect').value = '';
+            document.getElementById('authIssueReasonInput').value = '';
+            document.getElementById('authIssueConfirmCheck').checked = false;
+            showAuthIssueStep(1);
+            openModalById('authorizeIssueModal');
+        }
+
+        document.getElementById('authIssueNextBtn')?.addEventListener('click', async () => {
+            const reqId   = (document.getElementById('authIssueReqId')?.value || '').trim();
+            const rVal    = (document.getElementById('authIssueReasonInput')?.value || '').trim();
+            const errEl   = document.getElementById('authIssueModalErr');
+            const nextBtn = document.getElementById('authIssueNextBtn');
+            if (rVal.length < 3) {
+                if (errEl) {
+                    errEl.textContent = 'Please enter a mandatory authorization reason (at least 3 characters).';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+            if (errEl) errEl.classList.add('hidden');
+            const origNextHtml = nextBtn ? nextBtn.innerHTML : '';
+            if (nextBtn) {
+                nextBtn.disabled = true;
+                nextBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Validating...';
+            }
+            try {
+                const fd = new FormData();
+                fd.append('csrf_token', CSRF_TOKEN);
+                fd.append('action', 'prepare_authorize_issue');
+                fd.append('request_id', reqId);
+                fd.append('reason', rVal);
+                const resp = await fetch(ACTION_URL, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: fd
+                });
+                const d = await resp.json();
+                if (!resp.ok || !d.success || !d.prepare || !d.prepare.confirm_token) {
+                    if (errEl) {
+                        errEl.textContent = d.message || 'Unable to validate authorization details.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                const p = d.prepare;
+                document.getElementById('authIssueConfirmToken').value = p.confirm_token;
+                document.getElementById('authIssueConfirmStep2').value = '1';
+                document.getElementById('authIssueConfirmReason').textContent = p.reason || rVal;
+                document.getElementById('authIssueConfirmWaive').textContent = '₹' + (p.waive_amount || '0.00');
+                document.getElementById('authIssueConfirmRevenue').textContent = '₹' + (p.verified_paid_amount || '0.00');
+                document.getElementById('authIssueConfirmCheck').checked = false;
+                showAuthIssueStep(2);
+            } catch {
+                if (errEl) {
+                    errEl.textContent = 'Network error while preparing confirmation. Please try again.';
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (nextBtn) {
+                    nextBtn.disabled = false;
+                    nextBtn.innerHTML = origNextHtml;
+                }
+            }
+        });
+
+        document.getElementById('authIssueBackBtn')?.addEventListener('click', () => {
+            document.getElementById('authIssueConfirmToken').value = '';
+            document.getElementById('authIssueConfirmStep2').value = '0';
+            showAuthIssueStep(1);
+        });
 
         async function openVerifyPayModal(r) {
             const reqId = r.id || '';
@@ -1086,16 +1195,23 @@ $paginationBase = array_filter([
             submitActionPost(new FormData(this), document.getElementById('vpayModalErr'), document.getElementById('vpayConfirmBtn'), 'verifyPayModal');
         });
 
-        document.getElementById('waiveFeeForm')?.addEventListener('submit', function(ev) {
+        document.getElementById('authorizeIssueForm')?.addEventListener('submit', function(ev) {
             ev.preventDefault();
-            const rVal = (document.getElementById('waiveReasonInput')?.value || '').trim();
-            const errEl = document.getElementById('waiveModalErr');
+            const rVal = (document.getElementById('authIssueReasonInput')?.value || '').trim();
+            const chk  = document.getElementById('authIssueConfirmCheck')?.checked;
+            const errEl = document.getElementById('authIssueModalErr');
             if (rVal.length < 3) {
-                errEl.textContent = 'Please provide a mandatory waiver authorization reason (at least 3 characters).';
+                showAuthIssueStep(1);
+                errEl.textContent = 'Please provide a mandatory authorization reason (at least 3 characters).';
                 errEl.classList.remove('hidden');
                 return;
             }
-            submitActionPost(new FormData(this), errEl, document.getElementById('waiveConfirmBtn'), 'waiveFeeModal');
+            if (!chk) {
+                errEl.textContent = 'Please check the final confirmation box to authorize and issue.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            submitActionPost(new FormData(this), errEl, document.getElementById('authIssueSubmitBtn'), 'authorizeIssueModal');
         });
 
         document.getElementById('issueCertForm')?.addEventListener('submit', function(ev) {
@@ -1194,11 +1310,11 @@ $paginationBase = array_filter([
                     <div class="mt-3 flex flex-wrap justify-between items-center gap-2 pt-2.5 border-t border-slate-100">
                         <div class="flex flex-wrap gap-1.5">
                             <a href="../students/view.php?id=${encodeURIComponent(r.student_id || '')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-user mr-1"></i> Student Profile</a>
-                            ${r.official_cert_code ? `<a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-certificate mr-1"></i> View Certificate</a><a href="view.php?certificate_id=${encodeURIComponent(r.official_cert_code)}&download=1" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download mr-1"></i> Download</a>` : ''}
-                            ${el.can_issue ? `<button type="button" class="btn btn-sm btn-success js-open-issue" data-req="${reqAttrJson}"><i class="fas fa-award mr-1"></i> Issue Certificate</button>` : ''}
+                            ${r.official_cert_code ? `<a href="<?= e(appUrl('verify-certificate.php?id=')) ?>${encodeURIComponent(r.official_cert_code)}" target="_blank" class="btn btn-sm btn-outline-success"><i class="fas fa-shield-check mr-1"></i> Public Verification</a>` : ''}
+                            ${el.can_issue ? `<button type="button" class="btn btn-sm btn-success js-open-issue" data-req="${reqAttrJson}"><i class="fas fa-award mr-1"></i> Verify &amp; Issue</button>` : ''}
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            ${el.can_waive_fee ? `<button type="button" class="btn btn-sm btn-outline-primary js-open-waive" data-req="${reqAttrJson}" style="border-color:#7e22ce;color:#7e22ce;"><i class="fas fa-hand-holding-heart mr-1"></i> Authorize Fee Waiver</button>` : ''}
+                            ${el.can_authorize_issue ? `<button type="button" class="btn btn-sm btn-outline-primary js-open-auth-issue" data-req="${reqAttrJson}" style="border-color:#7e22ce;color:#7e22ce;"><i class="fas fa-shield-halved mr-1"></i> Authorize &amp; Issue</button>` : ''}
                             ${el.can_request_correction ? `<button type="button" class="btn btn-sm btn-outline-warning js-open-correction" data-req="${reqAttrJson}"><i class="fas fa-edit mr-1"></i> Request Correction</button>` : ''}
                             ${el.can_reject ? `<button type="button" class="btn btn-sm btn-outline-danger js-open-reject" data-req="${reqAttrJson}"><i class="fas fa-times-circle mr-1"></i> Reject Request</button>` : ''}
                         </div>

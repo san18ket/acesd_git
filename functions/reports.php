@@ -64,24 +64,6 @@ function getAdminDashboardMetrics(): array
         FROM `student_courses`
     ');
 
-    $lms = $row('
-        SELECT
-            (SELECT COUNT(*) FROM `course_modules` WHERE `status` = "published") AS modules_published,
-            (SELECT COUNT(*) FROM `course_lessons` WHERE `status` = "published") AS lessons_published,
-            (SELECT COUNT(*) FROM `course_resources` WHERE `status` = "active") AS resources_active,
-            (SELECT COUNT(*) FROM `student_lesson_progress` WHERE `status` = "completed") AS lessons_completed_events
-    ');
-
-    $orders = $row('
-        SELECT
-            SUM(CASE WHEN `is_sandbox` = 1 THEN 1 ELSE 0 END) AS sandbox_total,
-            SUM(CASE WHEN `is_sandbox` = 1 AND `status` = "paid" THEN 1 ELSE 0 END) AS sandbox_paid,
-            COALESCE(SUM(CASE WHEN `is_sandbox` = 1 AND `status` = "paid" THEN `total_amount` ELSE 0 END), 0) AS sandbox_amount_total,
-            SUM(CASE WHEN `is_sandbox` = 0 AND `status` = "paid" THEN 1 ELSE 0 END) AS real_paid,
-            COALESCE(SUM(CASE WHEN `is_sandbox` = 0 AND `status` = "paid" THEN `total_amount` ELSE 0 END), 0) AS real_amount_total
-        FROM `orders`
-    ');
-
     $recentLogs = [];
     if (function_exists('listAdminActivityLogs')) {
         $logsRes = listAdminActivityLogs([], 1, 6);
@@ -109,15 +91,6 @@ function getAdminDashboardMetrics(): array
         'enrollments_active'       => (int)($enrollments['active_count'] ?? 0),
         'enrollments_suspended'    => (int)($enrollments['suspended_count'] ?? 0),
         'enrollments_revoked'      => (int)($enrollments['revoked_count'] ?? 0),
-        'lms_modules_published'    => (int)($lms['modules_published'] ?? 0),
-        'lms_lessons_published'    => (int)($lms['lessons_published'] ?? 0),
-        'lms_resources_active'     => (int)($lms['resources_active'] ?? 0),
-        'lessons_completed_events' => (int)($lms['lessons_completed_events'] ?? 0),
-        'sandbox_orders_total'     => (int)($orders['sandbox_total'] ?? 0),
-        'sandbox_orders_paid'      => (int)($orders['sandbox_paid'] ?? 0),
-        'sandbox_amount_total'     => number_format((float)($orders['sandbox_amount_total'] ?? 0), 2, '.', ''),
-        'real_orders_paid'         => (int)($orders['real_paid'] ?? 0),
-        'real_amount_total'        => number_format((float)($orders['real_amount_total'] ?? 0), 2, '.', ''),
         'recent_activity_logs'     => $recentLogs,
     ];
 }
@@ -136,9 +109,6 @@ function getAllowedReportTypes(): array
         'outstanding_fees'     => 'Outstanding Fee Report',
         'monthly_growth'       => 'Monthly Growth Report',
         'students'             => 'Students Directory',
-        'orders'               => 'Purchase Orders (Sandbox & Live)',
-        'payments'             => 'LMS Payment Attempts (Sandbox & Live)',
-        'progress'             => 'Learning Progress',
         'courses'              => 'Courses Catalogue',
         'centres'              => 'Authorized Centres',
     ];
@@ -470,12 +440,11 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
             break;
 
         case 'enrollments':
-            $columns = ['Student Code', 'Student Name', 'Course Code', 'Course Title', 'Source', 'Status', 'Certification', 'Order Ref', 'Created'];
+            $columns = ['Student Code', 'Student Name', 'Course Code', 'Course Title', 'Source', 'Status', 'Certification', 'Created'];
             $fromSql = '
                 FROM `student_courses` sc
                 INNER JOIN `students` s ON s.`id` = sc.`student_id`
                 INNER JOIN `courses` co ON co.`id` = sc.`course_id`
-                LEFT JOIN `orders` o ON o.`id` = sc.`order_id`
             ';
             if ($search !== '') {
                 $where[] = '(s.`full_name` LIKE :s1 OR s.`name` LIKE :s2 OR s.`student_id` LIKE :s3 OR co.`title` LIKE :s4 OR co.`name` LIKE :s5 OR co.`course_code` LIKE :s6)';
@@ -497,7 +466,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 $where[] = 'DATE(sc.`created_at`) <= :dt';
                 $params[':dt'] = $dateTo;
             }
-            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_title, sc.`enrollment_source`, sc.`status`, sc.`certification_status`, COALESCE(o.`order_ref`, "-") AS order_ref, DATE_FORMAT(sc.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
+            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_title, sc.`enrollment_source`, sc.`status`, sc.`certification_status`, DATE_FORMAT(sc.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
             $orderSql = 'sc.`id` DESC';
             break;
 
@@ -542,111 +511,10 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
             $orderSql  = 'c.`id` DESC';
             break;
 
-        case 'orders':
-            $columns = ['Order Ref', 'Student Account', 'Student Name', 'Currency', 'Total', 'Mode', 'Status', 'Fulfilled At', 'Created'];
-            $fromSql = '
-                FROM `orders` o
-                INNER JOIN `student_accounts` sa ON sa.`id` = o.`account_id`
-                LEFT JOIN `students` s ON s.`id` = o.`student_id`
-            ';
-            if ($search !== '') {
-                $where[] = '(o.`order_ref` LIKE :s1 OR sa.`full_name` LIKE :s2 OR sa.`email` LIKE :s3 OR COALESCE(s.`student_id`, "") LIKE :s4)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = '%' . $search . '%';
-            }
-            if ($status !== '' && $status !== 'all') {
-                $where[] = 'o.`status` = :st';
-                $params[':st'] = $status;
-            }
-            if ($scope === 'sandbox') {
-                $where[] = 'o.`is_sandbox` = 1';
-            } elseif ($scope === 'real') {
-                $where[] = 'o.`is_sandbox` = 0';
-            }
-            if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
-                $where[] = 'DATE(o.`created_at`) >= :df';
-                $params[':df'] = $dateFrom;
-            }
-            if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
-                $where[] = 'DATE(o.`created_at`) <= :dt';
-                $params[':dt'] = $dateTo;
-            }
-            $selectSql = 'o.`order_ref`, sa.`account_code`, sa.`full_name`, o.`currency`, o.`total_amount`, CASE WHEN o.`is_sandbox` = 1 THEN "SANDBOX TEST" ELSE "LIVE" END AS environment_mode, o.`status`, COALESCE(DATE_FORMAT(o.`fulfilled_at`, "%Y-%m-%d %H:%i"), "-") AS fulfilled_at, DATE_FORMAT(o.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
-            $orderSql = 'o.`id` DESC';
-            break;
-
-        case 'payments':
-            $columns = ['Transaction Ref', 'Order Ref', 'Student Name', 'Provider', 'Mode', 'Currency', 'Amount', 'Status', 'Created'];
-            $fromSql = '
-                FROM `payments` p
-                INNER JOIN `orders` o ON o.`id` = p.`order_id`
-                INNER JOIN `student_accounts` sa ON sa.`id` = p.`account_id`
-            ';
-            if ($search !== '') {
-                $where[] = '(p.`transaction_ref` LIKE :s1 OR o.`order_ref` LIKE :s2 OR sa.`full_name` LIKE :s3 OR sa.`email` LIKE :s4)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = '%' . $search . '%';
-            }
-            if ($status !== '' && $status !== 'all') {
-                $where[] = 'p.`status` = :st';
-                $params[':st'] = $status;
-            }
-            if ($scope === 'sandbox') {
-                $where[] = 'p.`is_sandbox` = 1';
-            } elseif ($scope === 'real') {
-                $where[] = 'p.`is_sandbox` = 0';
-            }
-            if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
-                $where[] = 'DATE(p.`created_at`) >= :df';
-                $params[':df'] = $dateFrom;
-            }
-            if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
-                $where[] = 'DATE(p.`created_at`) <= :dt';
-                $params[':dt'] = $dateTo;
-            }
-            $selectSql = 'p.`transaction_ref`, o.`order_ref`, sa.`full_name`, p.`provider`, CASE WHEN p.`is_sandbox` = 1 THEN "SANDBOX TEST" ELSE p.`payment_mode` END AS env_mode, p.`currency`, p.`amount`, p.`status`, DATE_FORMAT(p.`created_at`, "%Y-%m-%d %H:%i") AS created_at';
-            $orderSql = 'p.`id` DESC';
-            break;
-
-        case 'progress':
-            $columns = ['Student Code', 'Student Name', 'Account Code', 'Course Code', 'Course Title', 'Completed Req', 'Total Req', 'Progress %', 'Last Activity'];
-            $fromSql = '
-                FROM `student_courses` sc
-                INNER JOIN `students` s ON s.`id` = sc.`student_id`
-                INNER JOIN `courses` co ON co.`id` = sc.`course_id`
-                LEFT JOIN `student_accounts` sa ON sa.`student_id` = s.`id`
-                LEFT JOIN (
-                    SELECT cm.`course_id`, COUNT(cl.`id`) AS required_count
-                    FROM `course_modules` cm
-                    INNER JOIN `course_lessons` cl ON cl.`module_id` = cm.`id`
-                    WHERE cm.`status` = "published" AND cl.`status` = "published" AND cl.`is_required` = 1
-                    GROUP BY cm.`course_id`
-                ) req_agg ON req_agg.`course_id` = sc.`course_id`
-                LEFT JOIN (
-                    SELECT slp.`account_id`, slp.`course_id`,
-                           SUM(CASE WHEN slp.`status` = "completed" AND cm.`status` = "published" AND cl.`status` = "published" AND cl.`is_required` = 1 THEN 1 ELSE 0 END) AS completed_count,
-                           MAX(slp.`last_accessed_at`) AS last_activity_at
-                    FROM `student_lesson_progress` slp
-                    INNER JOIN `course_lessons` cl ON cl.`id` = slp.`lesson_id`
-                    INNER JOIN `course_modules` cm ON cm.`id` = cl.`module_id`
-                    GROUP BY slp.`account_id`, slp.`course_id`
-                ) prog_agg ON prog_agg.`account_id` = sa.`id` AND prog_agg.`course_id` = sc.`course_id`
-            ';
-            if ($search !== '') {
-                $where[] = '(s.`full_name` LIKE :s1 OR s.`name` LIKE :s2 OR s.`student_id` LIKE :s3 OR co.`title` LIKE :s4 OR co.`name` LIKE :s5)';
-                $params[':s1'] = $params[':s2'] = $params[':s3'] = $params[':s4'] = $params[':s5'] = '%' . $search . '%';
-            }
-            if ($courseId > 0) {
-                $where[] = 'sc.`course_id` = :cid';
-                $params[':cid'] = $courseId;
-            }
-            $selectSql = 's.`student_id`, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name, COALESCE(sa.`account_code`, "-") AS account_code, COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, COALESCE(prog_agg.`completed_count`, 0) AS completed_required, COALESCE(req_agg.`required_count`, 0) AS total_required, CASE WHEN COALESCE(req_agg.`required_count`, 0) > 0 THEN ROUND(LEAST(100, (COALESCE(prog_agg.`completed_count`, 0) / req_agg.`required_count`) * 100)) ELSE 0 END AS progress_pct, COALESCE(DATE_FORMAT(prog_agg.`last_activity_at`, "%Y-%m-%d %H:%i"), "-") AS last_activity_at';
-            $orderSql = 'sc.`id` DESC';
-            break;
-
         case 'courses':
-            $columns = ['Course Code', 'Title', 'Duration', 'Original Fee', 'Discount Fee', 'Modules', 'Enrolled Students', 'Status'];
+            $columns = ['Course Code', 'Title', 'Duration', 'Original Fee', 'Discount Fee', 'Enrolled Students', 'Status'];
             $fromSql = '
                 FROM `courses` co
-                LEFT JOIN (SELECT `course_id`, COUNT(*) AS mod_count FROM `course_modules` WHERE `status` != "archived" GROUP BY `course_id`) m_agg ON m_agg.`course_id` = co.`id`
                 LEFT JOIN (SELECT `course_id`, COUNT(*) AS stu_count FROM `student_courses` WHERE `status` = "active" GROUP BY `course_id`) e_agg ON e_agg.`course_id` = co.`id`
             ';
             if ($search !== '') {
@@ -657,7 +525,7 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
                 $where[] = 'co.`status` = :st';
                 $params[':st'] = (int)$status;
             }
-            $selectSql = 'COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, co.`duration`, co.`original_price`, co.`discount_price`, COALESCE(m_agg.`mod_count`, 0) AS modules_count, COALESCE(e_agg.`stu_count`, 0) AS enrolled_count, CASE WHEN co.`status` = 1 THEN "Published" ELSE "Draft/Hidden" END AS status_label';
+            $selectSql = 'COALESCE(co.`course_code`, CONCAT("ACESD-", LPAD(co.`id`, 3, "0"))) AS course_code, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title, co.`duration`, co.`original_price`, co.`discount_price`, COALESCE(e_agg.`stu_count`, 0) AS enrolled_count, CASE WHEN co.`status` = 1 THEN "Published" ELSE "Draft/Hidden" END AS status_label';
             $orderSql = 'co.`display_order` ASC, co.`id` DESC';
             break;
 
@@ -714,32 +582,6 @@ function getReportDataset(string $reportType, array $filters = [], int $page = 1
     $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     $stmt->execute();
     $rows = $stmt->fetchAll();
-
-    // Provide accurate separated revenue & status breakdown for financial reports
-    if ($reportType === 'orders' || $reportType === 'payments') {
-        $col   = $reportType === 'payments' ? 'amount' : 'total_amount';
-        $tbl   = $reportType === 'payments' ? 'payments' : 'orders';
-        $okSt  = $reportType === 'payments' ? 'succeeded' : 'paid';
-        $finStmt = $pdo->query("
-            SELECT
-                COALESCE(SUM(CASE WHEN `is_sandbox` = 1 AND `status` = '{$okSt}' THEN `{$col}` ELSE 0 END), 0) AS sandbox_sum,
-                SUM(CASE WHEN `is_sandbox` = 1 AND `status` = '{$okSt}' THEN 1 ELSE 0 END) AS sbx_ok_cnt,
-                SUM(CASE WHEN `is_sandbox` = 1 AND `status` = 'failed' THEN 1 ELSE 0 END) AS sbx_fail_cnt,
-                SUM(CASE WHEN `is_sandbox` = 1 AND `status` = 'pending' THEN 1 ELSE 0 END) AS sbx_pend_cnt,
-                SUM(CASE WHEN `is_sandbox` = 1 AND `status` = 'cancelled' THEN 1 ELSE 0 END) AS sbx_canc_cnt,
-                COALESCE(SUM(CASE WHEN `is_sandbox` = 0 AND `status` = '{$okSt}' THEN `{$col}` ELSE 0 END), 0) AS real_sum
-            FROM `{$tbl}`
-        ");
-        $fin = $finStmt ? $finStmt->fetch() : [];
-        $summary = [
-            'sandbox_paid_total'    => number_format((float)($fin['sandbox_sum'] ?? 0), 2, '.', ''),
-            'sandbox_ok_count'      => (int)($fin['sbx_ok_cnt'] ?? 0),
-            'sandbox_failed_count'  => (int)($fin['sbx_fail_cnt'] ?? 0),
-            'sandbox_pending_count' => (int)($fin['sbx_pend_cnt'] ?? 0),
-            'sandbox_cancel_count'  => (int)($fin['sbx_canc_cnt'] ?? 0),
-            'real_paid_total'       => number_format((float)($fin['real_sum'] ?? 0), 2, '.', ''),
-        ];
-    }
 
     return [
         'type'    => $reportType,

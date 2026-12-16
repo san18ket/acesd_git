@@ -12,6 +12,8 @@
 @source "../../../setup_admin.php";
 @source "../js/auth.js";
 
+@import "./toast.css";
+
 /* Preserved Auth Visual Architecture (login.php & setup_admin.php) */
 :root {
   --auth-navy-deep: #021424;

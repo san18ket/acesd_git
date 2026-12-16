@@ -11,7 +11,7 @@ if (!$course) {
 
 $isEdit             = true;
 $currentThumbUrl    = !empty($course['thumbnail_path']) ? resolveUploadUrl('courses_thumbnails', (string)$course['thumbnail_path']) : '';
-$existingLmsModules = function_exists('getCourseOutlineTree') ? getCourseOutlineTree($id, false) : [];
+$existingLmsModules = [];
 
 $initialForm = [
     'course_code'       => (string)$course['course_code'],

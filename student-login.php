@@ -96,7 +96,9 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                       <div class="flex items-center justify-between gap-3 rounded-xl border border-[#d9d6d0] bg-white px-3.5 py-3 text-xs">
                         <div class="min-w-0">
                           <p class="truncate font-semibold text-[#171717]"><?= e((string)($enr['course_name'] ?? 'Course')) ?></p>
-                          <p class="mt-0.5 text-[11px] text-[#74716c]">Progress: <?= (int)($enr['progress_percent'] ?? 0) ?>%</p>
+                          <?php if (!empty($enr['enrollment_no'])): ?>
+                            <p class="mt-0.5 font-mono text-[11px] text-[#74716c]">Enroll No: <?= e((string)$enr['enrollment_no']) ?></p>
+                          <?php endif; ?>
                         </div>
                         <span class="shrink-0 rounded-full bg-[#1C5973]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#1C5973]">
                           <?= e(ucfirst((string)($enr['sc_status'] ?? 'active'))) ?>

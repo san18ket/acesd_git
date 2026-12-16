@@ -2,8 +2,10 @@
 declare(strict_types=1);
 
 /**
- * LMS, Student Accounts, Orders, Sandbox Payments, Progress & Admin Activity Schema Builder
- * Shared safely by both fresh installations and migration 004_lms_core_schema.
+ * Student Accounts, Admin Activity Logs & Tokens Schema Builder
+ * Shared safely by both fresh installations and migration.
+ * LMS tables (course_modules, course_lessons, course_resources, orders, order_items, payments, student_lesson_progress)
+ * have been removed in migration 013.
  * Matches existing primary key column signedness dynamically so FKs succeed on all installs.
  */
 return static function (PDO $pdo): void {
@@ -37,7 +39,7 @@ return static function (PDO $pdo): void {
     $coursesIdType  = $resolveIdColumnType($pdo, 'courses');
     $studentsIdType = $resolveIdColumnType($pdo, 'students');
 
-    // 1. Admin Activity Logs (Phase 06)
+    // 1. Admin Activity Logs
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS `admin_activity_logs` (
             `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -57,7 +59,7 @@ return static function (PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // 2. Student Accounts (Phase 07 — strictly separate from admin users)
+    // 2. Student Accounts (strictly separate from admin users)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS `student_accounts` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -78,7 +80,7 @@ return static function (PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // 3. Single-use Hashed Student Account Tokens (Phase 07)
+    // 3. Single-use Hashed Student Account Tokens
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS `student_account_tokens` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -94,174 +96,12 @@ return static function (PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    // 4. Course Modules (Phase 09)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `course_modules` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `course_id` {$coursesIdType} NOT NULL,
-            `title` VARCHAR(255) NOT NULL,
-            `description` TEXT NULL,
-            `sort_order` INT UNSIGNED NOT NULL DEFAULT 1,
-            `status` ENUM('draft','published','archived') NOT NULL DEFAULT 'published',
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            KEY `idx_cm_course_order` (`course_id`, `sort_order`),
-            KEY `idx_cm_status` (`status`),
-            CONSTRAINT `fk_cm_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 5. Course Lessons (Phase 09)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `course_lessons` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `module_id` INT UNSIGNED NOT NULL,
-            `title` VARCHAR(255) NOT NULL,
-            `content_type` ENUM('text','video','document','resource_only') NOT NULL DEFAULT 'text',
-            `summary` TEXT NULL,
-            `lesson_body` MEDIUMTEXT NULL,
-            `duration_minutes` INT UNSIGNED DEFAULT NULL,
-            `sort_order` INT UNSIGNED NOT NULL DEFAULT 1,
-            `is_required` TINYINT(1) NOT NULL DEFAULT 1,
-            `status` ENUM('draft','published','archived') NOT NULL DEFAULT 'published',
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            KEY `idx_cl_module_order` (`module_id`, `sort_order`),
-            KEY `idx_cl_status` (`status`),
-            CONSTRAINT `fk_cl_module` FOREIGN KEY (`module_id`) REFERENCES `course_modules` (`id`) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 6. Private Course Learning Resources (Phase 09)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `course_resources` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `lesson_id` INT UNSIGNED NOT NULL,
-            `title` VARCHAR(255) NOT NULL,
-            `resource_type` ENUM('pdf','document','image','video','archive','code','external_link') NOT NULL,
-            `stored_filename` VARCHAR(255) DEFAULT NULL,
-            `original_filename` VARCHAR(255) DEFAULT NULL,
-            `mime_type` VARCHAR(120) DEFAULT NULL,
-            `file_size` BIGINT UNSIGNED DEFAULT NULL,
-            `external_url` VARCHAR(500) DEFAULT NULL,
-            `sort_order` INT UNSIGNED NOT NULL DEFAULT 1,
-            `status` ENUM('active','archived') NOT NULL DEFAULT 'active',
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            KEY `idx_cr_lesson_order` (`lesson_id`, `sort_order`),
-            KEY `idx_cr_status` (`status`),
-            CONSTRAINT `fk_cr_lesson` FOREIGN KEY (`lesson_id`) REFERENCES `course_lessons` (`id`) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 7. Purchase Orders (Phase 10 — immutable financial history)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `orders` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `order_ref` VARCHAR(40) NOT NULL UNIQUE,
-            `account_id` INT UNSIGNED NOT NULL,
-            `student_id` {$studentsIdType} DEFAULT NULL,
-            `currency` CHAR(3) NOT NULL DEFAULT 'INR',
-            `subtotal_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `discount_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `total_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `status` ENUM('pending','paid','failed','cancelled','expired','refunded') NOT NULL DEFAULT 'pending',
-            `is_sandbox` TINYINT(1) NOT NULL DEFAULT 1,
-            `fulfilled_at` DATETIME DEFAULT NULL,
-            `notes` VARCHAR(500) NOT NULL DEFAULT '',
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            KEY `idx_ord_account` (`account_id`),
-            KEY `idx_ord_acc_status` (`account_id`, `status`),
-            KEY `idx_ord_student` (`student_id`),
-            KEY `idx_ord_status_sandbox` (`status`, `is_sandbox`),
-            KEY `idx_ord_created` (`created_at`),
-            CONSTRAINT `fk_ord_account` FOREIGN KEY (`account_id`) REFERENCES `student_accounts` (`id`) ON DELETE RESTRICT,
-            CONSTRAINT `fk_ord_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE SET NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 8. Order Items with Immutable Price Snapshots (Phase 08 / 10)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `order_items` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `order_id` INT UNSIGNED NOT NULL,
-            `course_id` {$coursesIdType} NOT NULL,
-            `course_title_snapshot` VARCHAR(255) NOT NULL,
-            `course_code_snapshot` VARCHAR(60) NOT NULL DEFAULT '',
-            `original_price_snapshot` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `unit_price_snapshot` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE KEY `uniq_order_course` (`order_id`, `course_id`),
-            KEY `idx_oi_course` (`course_id`),
-            CONSTRAINT `fk_oi_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
-            CONSTRAINT `fk_oi_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE RESTRICT
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 9. Payments & Sandbox Transaction Attempts (Phase 10)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `payments` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `transaction_ref` VARCHAR(64) NOT NULL UNIQUE,
-            `idempotency_key` VARCHAR(64) DEFAULT NULL UNIQUE,
-            `request_fingerprint` CHAR(64) DEFAULT NULL,
-            `order_id` INT UNSIGNED NOT NULL,
-            `account_id` INT UNSIGNED NOT NULL,
-            `provider` VARCHAR(40) NOT NULL DEFAULT 'sandbox',
-            `payment_mode` VARCHAR(30) NOT NULL DEFAULT 'test',
-            `amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            `currency` CHAR(3) NOT NULL DEFAULT 'INR',
-            `status` ENUM('pending','succeeded','failed','cancelled','expired','refunded') NOT NULL DEFAULT 'pending',
-            `is_sandbox` TINYINT(1) NOT NULL DEFAULT 1,
-            `gateway_payload` TEXT NULL,
-            `failure_reason` VARCHAR(255) NOT NULL DEFAULT '',
-            `verified_at` DATETIME DEFAULT NULL,
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            KEY `idx_pay_order` (`order_id`),
-            KEY `idx_pay_account` (`account_id`),
-            KEY `idx_pay_acct_order_idem` (`account_id`, `order_id`, `idempotency_key`),
-            KEY `idx_pay_status_sandbox` (`status`, `is_sandbox`),
-            CONSTRAINT `fk_pay_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE RESTRICT,
-            CONSTRAINT `fk_pay_account` FOREIGN KEY (`account_id`) REFERENCES `student_accounts` (`id`) ON DELETE RESTRICT
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
-    // 10. Student Lesson Progress Tracking (Phase 12)
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `student_lesson_progress` (
-            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            `account_id` INT UNSIGNED NOT NULL,
-            `student_id` {$studentsIdType} DEFAULT NULL,
-            `course_id` {$coursesIdType} NOT NULL,
-            `lesson_id` INT UNSIGNED NOT NULL,
-            `status` ENUM('started','completed') NOT NULL DEFAULT 'started',
-            `started_at` DATETIME DEFAULT NULL,
-            `completed_at` DATETIME DEFAULT NULL,
-            `last_accessed_at` DATETIME DEFAULT NULL,
-            `updated_by_admin_id` {$usersIdType} DEFAULT NULL,
-            UNIQUE KEY `uniq_account_lesson` (`account_id`, `lesson_id`),
-            KEY `idx_slp_student_course` (`student_id`, `course_id`),
-            KEY `idx_slp_course` (`course_id`),
-            CONSTRAINT `fk_slp_account` FOREIGN KEY (`account_id`) REFERENCES `student_accounts` (`id`) ON DELETE CASCADE,
-            CONSTRAINT `fk_slp_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE SET NULL,
-            CONSTRAINT `fk_slp_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
-            CONSTRAINT `fk_slp_lesson` FOREIGN KEY (`lesson_id`) REFERENCES `course_lessons` (`id`) ON DELETE CASCADE,
-            CONSTRAINT `fk_slp_admin` FOREIGN KEY (`updated_by_admin_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-
     // Non-destructive enrichment on existing authoritative `student_courses` enrollment table
+    // enrollment_source values: 'manual', 'inquiry' (LMS 'sandbox_order' and 'order' values removed in migration 013)
     if (!$hasColumn($pdo, 'student_courses', 'enrollment_source')) {
-        $pdo->exec("ALTER TABLE `student_courses` ADD COLUMN `enrollment_source` ENUM('manual','inquiry','sandbox_order','order') NOT NULL DEFAULT 'manual' AFTER `status`");
-    }
-    if (!$hasColumn($pdo, 'student_courses', 'order_id')) {
-        $pdo->exec("ALTER TABLE `student_courses` ADD COLUMN `order_id` INT UNSIGNED DEFAULT NULL AFTER `enrollment_source`");
+        $pdo->exec("ALTER TABLE `student_courses` ADD COLUMN `enrollment_source` ENUM('manual','inquiry') NOT NULL DEFAULT 'manual' AFTER `status`");
     }
     if (!$hasColumn($pdo, 'student_courses', 'updated_at')) {
         $pdo->exec("ALTER TABLE `student_courses` ADD COLUMN `updated_at` TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`");
-    }
-    if (!$hasIndexOrConstraint($pdo, 'student_courses', 'fk_student_courses_order')) {
-        $pdo->exec("ALTER TABLE `student_courses` ADD CONSTRAINT `fk_student_courses_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL");
     }
 };

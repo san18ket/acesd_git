@@ -657,8 +657,8 @@ foreach ($list['rows'] as $row) {
                 <table class="modern-table">
                     <thead>
                         <tr>
+                            <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                             <th>Student</th>
-                            <th class="col-priority-2">Student ID</th>
                             <th class="col-priority-2">Institute</th>
                             <th class="col-priority-2">Course</th>
                             <th class="col-priority-3">Registered</th>
@@ -667,7 +667,8 @@ foreach ($list['rows'] as $row) {
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($list['rows'] as $row):
+                    <?php foreach ($list['rows'] as $idx => $row):
+                        $srNo      = (($page - 1) * $limit) + $idx + 1;
                         $stu       = $row;
                         $sid       = (int)$stu['id'];
                         $stuStatus = $stu['status'] ?? 'Not Certified';
@@ -705,7 +706,7 @@ foreach ($list['rows'] as $row) {
                                 'course_id'      => (int)$c['course_id'],
                                 'course_name'    => $c['course_name'],
                                 'certificate_id' => $c['certificate_id'],
-                                'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
+                                'certUrl'        => appUrl('verify-certificate.php?id=' . urlencode($c['certificate_id'])),
                             ], $certifiedList),
                             'certify1'     => $certify1,
                             'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
@@ -716,10 +717,10 @@ foreach ($list['rows'] as $row) {
                         ]), ENT_QUOTES);
                     ?>
                         <tr>
-                            <td title="<?= htmlspecialchars(($stu['full_name'] ?? 'N/A') . (!empty($stu['email']) ? ' | ' . $stu['email'] : '') . (!empty($stu['mobile']) ? ' | ' . $stu['mobile'] : '')) ?>">
+                            <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
+                            <td title="<?= htmlspecialchars(($stu['full_name'] ?? 'N/A') . (!empty($stu['student_id']) ? ' (' . $stu['student_id'] . ')' : '') . (!empty($stu['email']) ? ' | ' . $stu['email'] : '') . (!empty($stu['mobile']) ? ' | ' . $stu['mobile'] : '')) ?>">
                                 <span class="font-semibold text-[#082038]"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></span>
                             </td>
-                            <td class="col-priority-2 font-mono text-xs text-sky-700" title="<?= htmlspecialchars($stu['student_id'] ?? '') ?>"><?= htmlspecialchars($stu['student_id'] ?? '') ?></td>
                             <td class="col-priority-2" title="<?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct') . (!empty($stu['centre_codes']) ? ' (' . implode(', ', (array)$stu['centre_codes']) . ')' : '')) ?>"><?= htmlspecialchars((string)($stu['institute_label'] ?? 'ACESD / Direct')) ?></td>
                             <td class="col-priority-2" id="stu-courses-cell-<?= $sid ?>">
                                 <?php if (empty($certData)): ?>
@@ -774,12 +775,10 @@ foreach ($list['rows'] as $row) {
                                     <div class="action-dropdown-divider"></div>
                                     <?php if (!empty($certifiedList)): ?>
                                         <?php foreach ($certifiedList as $cl): ?>
-                                            <a href="<?= e(adminUrl('certificates/view.php?certificate_id=' . urlencode((string)$cl['certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
-                                                <i class="fas fa-award"></i> <span><?= count($certifiedList) > 1 ? 'Cert: ' . htmlspecialchars($cl['course_name']) : 'View Certificate' ?></span>
+                                            <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$cl['certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
+                                                <i class="fas fa-shield-check"></i> <span><?= count($certifiedList) > 1 ? 'Verify: ' . htmlspecialchars($cl['course_name']) : 'Verify Certificate' ?></span>
                                             </a>
                                         <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <a href="<?= e(adminUrl('certificates/view.php?student_id=' . $sid)) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 <?php if (!$isCert && !$isPartial && userCanAccess('students_manage')): ?>
@@ -796,7 +795,8 @@ foreach ($list['rows'] as $row) {
 
             <!-- Mobile App-Like Cards (<= 768px) -->
             <div class="cards-grid">
-                <?php foreach ($list['rows'] as $row):
+                <?php foreach ($list['rows'] as $idx => $row):
+                    $srNo      = (($page - 1) * $limit) + $idx + 1;
                     $stu       = $row;
                     $sid       = (int)$stu['id'];
                     $stuStatus = $stu['status'] ?? 'Not Certified';
@@ -834,7 +834,7 @@ foreach ($list['rows'] as $row) {
                             'course_id'      => (int)$c['course_id'],
                             'course_name'    => $c['course_name'],
                             'certificate_id' => $c['certificate_id'],
-                            'certUrl'        => adminUrl('certificates/view.php?certificate_id=' . urlencode($c['certificate_id'])),
+                            'certUrl'        => appUrl('verify-certificate.php?id=' . urlencode($c['certificate_id'])),
                         ], $certifiedList),
                         'certify1'     => $certify1,
                         'certify1CId'  => $certify1 ? (int)$certData[0]['course_id'] : 0,
@@ -854,8 +854,11 @@ foreach ($list['rows'] as $row) {
                                     <div class="stu-avatar"><?= htmlspecialchars($initials) ?></div>
                                 <?php endif; ?>
                                 <div class="min-w-0">
-                                    <div class="mv-card-title truncate"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
-                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($stu['student_id'] ?? '') ?> <?= !empty($stu['email']) ? '· ' . htmlspecialchars($stu['email']) : '' ?></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= htmlspecialchars($stu['full_name'] ?? 'N/A') ?></div>
+                                    </div>
+                                    <div class="mv-card-sub truncate"><?= htmlspecialchars($stu['email'] ?: ($stu['mobile'] ?? '—')) ?></div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill <?= $pillCls ?>">
@@ -978,12 +981,10 @@ foreach ($list['rows'] as $row) {
                                 <div class="action-dropdown-divider"></div>
                                 <?php if (!empty($certifiedList)): ?>
                                     <?php foreach ($certifiedList as $cl): ?>
-                                        <a href="<?= e(adminUrl('certificates/view.php?certificate_id=' . urlencode((string)$cl['certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
-                                            <i class="fas fa-award"></i> <span><?= count($certifiedList) > 1 ? 'Cert: ' . htmlspecialchars($cl['course_name']) : 'View Certificate' ?></span>
+                                        <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$cl['certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
+                                            <i class="fas fa-shield-check"></i> <span><?= count($certifiedList) > 1 ? 'Verify: ' . htmlspecialchars($cl['course_name']) : 'Verify Certificate' ?></span>
                                         </a>
                                     <?php endforeach; ?>
-                                <?php else: ?>
-                                    <a href="<?= e(adminUrl('certificates/view.php?student_id=' . $sid)) ?>" target="_blank" class="action-dropdown-item success"><i class="fas fa-award"></i> <span>View Certificate</span></a>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php if (!$isCert && !$isPartial && userCanAccess('students_manage')): ?>
@@ -1121,7 +1122,7 @@ foreach ($list['rows'] as $row) {
 
 <script>
 const _ajaxHandlerUrl = <?= json_encode(adminUrl('ajax/handler.php')) ?>;
-const _certViewBaseUrl = <?= json_encode(adminUrl('certificates/view.php')) ?>;
+const _certViewBaseUrl = <?= json_encode(appUrl('verify-certificate.php')) ?>;
 // ── Portal state ──────────────────────────────────────────────
 let _courseBtn = null, _actionBtn = null;
 const selectedCourse = {};
@@ -1243,24 +1244,18 @@ function openActionPortal(btn) {
         }
     }
 
-    if (a.showVCert) {
+    if (a.showVCert && a.certList && a.certList.length > 0) {
         html += `<div class="ap-divider"></div>`;
-        if (a.certList && a.certList.length > 0) {
-            if (a.certList.length === 1) {
-                html += `<a href="${a.certList[0].certUrl}" target="_blank" class="ap-item ap-vcert">
-                    <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Certificate
-                </a>`;
-            } else {
-                a.certList.forEach(c => {
-                    html += `<a href="${c.certUrl}" target="_blank" class="ap-item ap-vcert">
-                        <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Cert: ${esc(c.course_name)}
-                    </a>`;
-                });
-            }
-        } else {
-            html += `<a href="${_certViewBaseUrl}?student_id=${a.sid}" target="_blank" class="ap-item ap-vcert">
-                <span class="ap-icon ap-icon-vcert"><i class="fas fa-file-certificate"></i></span> View Certificate
+        if (a.certList.length === 1) {
+            html += `<a href="${a.certList[0].certUrl}" target="_blank" class="ap-item ap-vcert">
+                <span class="ap-icon ap-icon-vcert"><i class="fas fa-shield-alt"></i></span> Verify Certificate
             </a>`;
+        } else {
+            a.certList.forEach(c => {
+                html += `<a href="${c.certUrl}" target="_blank" class="ap-item ap-vcert">
+                    <span class="ap-icon ap-icon-vcert"><i class="fas fa-shield-alt"></i></span> Verify Cert: ${esc(c.course_name)}
+                </a>`;
+            });
         }
     }
 

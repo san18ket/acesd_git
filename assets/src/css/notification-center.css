@@ -1,0 +1,259 @@
+/**
+ * ACESD Compact Notification Center Styles
+ * Shared across Admin and Institute panels
+ * Uses fixed positioning with JS-calculated coordinates
+ */
+
+/* Dropdown Container - Fixed positioning handled by JS */
+.notification-center-dropdown {
+  position: fixed;
+  z-index: 9999;
+  box-sizing: border-box;
+}
+
+/* Hidden state */
+.notification-center-dropdown.hidden,
+.notification-center-dropdown .nc-panel.hidden {
+  display: none;
+}
+
+/* Panel - Relative within fixed container */
+.notification-center-dropdown .nc-panel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 460px;
+  overflow: hidden;
+}
+
+/* Header - Fixed within panel */
+.nc-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.nc-header h3 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nc-unread-badge {
+  flex-shrink: 0;
+}
+
+.nc-mark-all-read {
+  color: #0284c7;
+  background: transparent;
+  border: none;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.nc-mark-all-read:hover:not(:disabled) {
+  background: #e0f2fe;
+}
+
+.nc-mark-all-read:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Category Header */
+.nc-category-header {
+  flex-shrink: 0;
+}
+
+/* List - Scrollable content */
+.nc-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #0284c7 #f1f5f9;
+}
+
+.nc-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.nc-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nc-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #0284c7 0%, #005a9c 100%);
+  border-radius: 10px;
+}
+
+/* Notification Item Row */
+.nc-item-row {
+  border: none;
+  transition: background-color 0.1s ease;
+}
+
+.nc-item-row:hover {
+  background: #f8fafc;
+}
+
+.nc-item-row:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: -2px;
+}
+
+/* Unread state - subtle background + left border */
+.nc-unread {
+  background: var(--unread-bg, #f0f9ff);
+}
+
+/* Read state - normal white background */
+.nc-read {
+  opacity: 0.75;
+}
+
+/* Category icon in row */
+.nc-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nc-icon i {
+  font-size: 10px;
+}
+
+/* Mark as read button */
+.nc-mark-read-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.nc-mark-read-btn:hover {
+  transform: scale(1.05);
+}
+
+.nc-mark-read-btn:active {
+  transform: scale(0.95);
+}
+
+/* Unread dot */
+.nc-unread-dot {
+  flex-shrink: 0;
+  animation: nc-pulse 2s ease-in-out infinite;
+}
+
+@keyframes nc-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.9); }
+}
+
+/* Category Header */
+.nc-category-header {
+  flex-shrink: 0;
+}
+
+/* Footer */
+.nc-view-all {
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.nc-view-all:hover {
+  background: #e0f2fe;
+  border-color: rgba(2, 132, 199, 0.2);
+}
+
+.nc-view-all:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+/* Mobile Styles */
+@media (max-width: 768px) {
+  .notification-center-dropdown .nc-panel {
+    width: 100%;
+    max-width: calc(100vw - 24px);
+    max-height: 70vh;
+    border-radius: 1rem;
+  }
+
+  .notification-center-dropdown .nc-header {
+    padding: 0.75rem 1rem;
+  }
+
+  .notification-center-dropdown .nc-list {
+    max-height: 55vh;
+    padding: 0.5rem 0.5rem;
+  }
+
+  .nc-category-header {
+    padding: 0.75rem 0.75rem 0.5rem;
+  }
+
+  .nc-item-row {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .nc-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .nc-icon i {
+    font-size: 9px;
+  }
+
+  .nc-mark-read-btn {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .notification-center-dropdown .nc-panel {
+    animation: none;
+  }
+
+  .nc-unread-dot {
+    animation: none;
+  }
+}
+
+/* High Contrast */
+@media (prefers-contrast: high) {
+  .nc-unread {
+    border-left-width: 3px;
+  }
+
+  .nc-view-all {
+    border-width: 2px;
+    border-color: currentColor;
+  }
+}
+
+/* Print */
+@media print {
+  .notification-center-dropdown {
+    display: none !important;
+  }
+}

@@ -7,10 +7,15 @@ if (!isset($form) || !is_array($form)) {
     exit('Direct access forbidden.');
 }
 
+require_once __DIR__ . '/../../includes/photo_upload.php';
+
 $isEdit      = !empty($isEdit);
 $centreId    = (int)($id ?? 0);
 $pageHeading = $isEdit ? ('Edit Location: ' . e((string)($centre['centre_name'] ?? ''))) : 'Add Office / Authorised Centre';
 $submitLabel = $isEdit ? 'Save Changes' : 'Save Location';
+$existingOwnerPhotoUrl = ($isEdit && !empty($centre['owner_photo']))
+    ? adminUrl('centres/photo.php?centre_id=' . $centreId)
+    : '';
 ?>
 <!doctype html>
 <html lang="en">
@@ -42,7 +47,7 @@ $submitLabel = $isEdit ? 'Save Changes' : 'Save Location';
     <?php endif; ?>
 
     <div class="glass-card admin-form-card">
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
             <?= csrfField() ?>
             <?php if ($isEdit): ?>
                 <input type="hidden" name="id" value="<?= $centreId ?>" />
@@ -105,6 +110,19 @@ $submitLabel = $isEdit ? 'Save Changes' : 'Save Location';
                         <option value="1" <?= (string)$form['status'] === '1' ? 'selected' : '' ?>>Active</option>
                         <option value="0" <?= (string)$form['status'] === '0' ? 'selected' : '' ?>>Inactive</option>
                     </select>
+                </div>
+
+                <div class="md:col-span-12">
+                    <?= renderPhotoUploadComponent([
+                        'input_name'   => 'owner_photo',
+                        'remove_name'  => 'remove_owner_photo',
+                        'id_prefix'    => 'centre_owner_photo',
+                        'label'        => 'Institute Owner Photograph',
+                        'sub_label'    => 'Passport-size photograph of institute owner or nodal head',
+                        'existing_url' => $existingOwnerPhotoUrl,
+                        'required'     => false,
+                        'is_owner'     => true,
+                    ]) ?>
                 </div>
 
                 <div class="md:col-span-12">

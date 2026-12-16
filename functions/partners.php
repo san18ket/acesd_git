@@ -124,7 +124,7 @@ function generateSuggestedInstituteUsername(string $instituteName, string $centr
 // 1. PARTNER / INSTITUTE APPLICATIONS (`institute_inquiries`)
 // =============================================================================
 
-function createInstituteInquiry(array $data): array
+function createInstituteInquiry(array $data, ?string $ownerPhoto = null): array
 {
     $instituteName  = normalizeText($data['institute_name'] ?? '', 200);
     $instituteType  = normalizeText($data['institute_type'] ?? '', 80);
@@ -145,6 +145,7 @@ function createInstituteInquiry(array $data): array
     $website = trim((string)($data['website'] ?? ''));
     $message = normalizeText($data['message'] ?? '', 2000);
     $consent = !empty($data['consent_given']) || !empty($data['declaration_consent']);
+    $photo   = $ownerPhoto !== null ? trim($ownerPhoto) : trim((string)($data['owner_photo'] ?? ''));
     $idemRaw = trim((string)($data['idempotency_key'] ?? ''));
     $idemKey = ($idemRaw !== '' && preg_match('/^[A-Za-z0-9_\-]{16,64}$/', $idemRaw)) ? $idemRaw : null;
 
@@ -240,9 +241,9 @@ function createInstituteInquiry(array $data): array
         $inquiryNo = generateInstituteInquiryNo(null, $pdo);
         $ins       = $pdo->prepare('
             INSERT INTO `institute_inquiries`
-            (`inquiry_no`, `idempotency_key`, `institute_name`, `institute_type`, `registration_no`, `contact_person`, `mobile`, `email`, `address`, `city`, `state`, `pincode`, `website`, `message`, `consent_given`, `status`)
+            (`inquiry_no`, `idempotency_key`, `institute_name`, `institute_type`, `registration_no`, `contact_person`, `owner_photo`, `mobile`, `email`, `address`, `city`, `state`, `pincode`, `website`, `message`, `consent_given`, `status`)
             VALUES
-            (:inq_no, :idem, :iname, :itype, :regno, :cp, :mob, :email, :addr, :city, :state, :pin, :web, :msg, 1, "pending")
+            (:inq_no, :idem, :iname, :itype, :regno, :cp, :photo, :mob, :email, :addr, :city, :state, :pin, :web, :msg, 1, "pending")
         ');
         $ins->execute([
             ':inq_no' => $inquiryNo,
@@ -251,6 +252,7 @@ function createInstituteInquiry(array $data): array
             ':itype'  => $instituteType,
             ':regno'  => $regNo !== '' ? $regNo : null,
             ':cp'     => $contactPerson,
+            ':photo'  => $photo !== '' ? $photo : null,
             ':mob'    => $mobile,
             ':email'  => $email,
             ':addr'   => $address,
@@ -347,6 +349,13 @@ function listInstituteInquiries(array $filters = [], int $page = 1, int $limit =
 
     $where  = ['1=1'];
     $params = [];
+
+    // By default exclude approved applications unless explicitly requested
+    $excludeApproved = !isset($filters['include_approved']) || !$filters['include_approved'];
+    if ($excludeApproved && (empty($filters['status']) || $filters['status'] === 'all')) {
+        $where[] = 'ii.`status` != :excluded_status';
+        $params[':excluded_status'] = 'approved';
+    }
 
     if (!empty($filters['status']) && $filters['status'] !== 'all') {
         $where[] = 'ii.`status` = :status';
@@ -570,9 +579,9 @@ function approveInstituteInquiry(int $inquiryId, int $adminId, array $payload): 
 
         $insCentre = $pdo->prepare("
             INSERT INTO `centres`
-            (`centre_type`, `ownership_type`, `centre_code`, `centre_name`, `institute_type`, `registration_no`, `contact_person`, `address_line`, `city`, `state`, `pincode`, `phone`, `email`, `website`, `display_order`, `status`, `auth_status`, `authorization_ref`, `authorized_at`, `authorized_by`, `is_public_listed`)
+            (`centre_type`, `ownership_type`, `centre_code`, `centre_name`, `institute_type`, `registration_no`, `contact_person`, `owner_photo`, `address_line`, `city`, `state`, `pincode`, `phone`, `email`, `website`, `display_order`, `status`, `auth_status`, `authorization_ref`, `authorized_at`, `authorized_by`, `is_public_listed`)
             VALUES
-            ('authorised_centre', 'external_partner', :code, :cname, :itype, :regno, :cp, :addr, :city, :state, :pin, :phone, :email, :web, 0, :status, :auth_status, :auth_ref, :auth_at, :auth_by, 1)
+            ('authorised_centre', 'external_partner', :code, :cname, :itype, :regno, :cp, :ophoto, :addr, :city, :state, :pin, :phone, :email, :web, 0, :status, :auth_status, :auth_ref, :auth_at, :auth_by, 1)
         ");
         $insCentre->execute([
             ':code'        => $centreCode,
@@ -580,6 +589,7 @@ function approveInstituteInquiry(int $inquiryId, int $adminId, array $payload): 
             ':itype'       => (string)$inq['institute_type'],
             ':regno'       => $inq['registration_no'] ?: null,
             ':cp'          => (string)$inq['contact_person'],
+            ':ophoto'      => !empty($inq['owner_photo']) ? (string)$inq['owner_photo'] : null,
             ':addr'        => (string)$inq['address'],
             ':city'        => (string)$inq['city'],
             ':state'       => (string)$inq['state'],

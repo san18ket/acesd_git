@@ -1,6 +1,21 @@
 {
+  "_shared-forms-BxF1T_8p.js": {
+    "file": "assets/shared-forms-BxF1T_8p.js",
+    "name": "shared-forms"
+  },
+  "_toast-Ddiov2zY.css": {
+    "file": "assets/toast-Ddiov2zY.css",
+    "src": "_toast-Ddiov2zY.css"
+  },
+  "_toast-Dvi8zS_u.js": {
+    "file": "assets/toast-Dvi8zS_u.js",
+    "name": "toast",
+    "css": [
+      "assets/toast-Ddiov2zY.css"
+    ]
+  },
   "assets/src/css/admin.css": {
-    "file": "assets/adminCss-DvmOHOzW.css",
+    "file": "assets/adminCss-DcxL6coE.css",
     "name": "adminCss",
     "names": [
       "adminCss.css"
@@ -95,7 +110,7 @@
     ]
   },
   "assets/src/css/auth.css": {
-    "file": "assets/authCss-Dd5Q-gBD.css",
+    "file": "assets/authCss-CAi-6oXX.css",
     "name": "authCss",
     "names": [
       "authCss.css"
@@ -305,7 +320,7 @@
     ]
   },
   "assets/src/css/public.css": {
-    "file": "assets/publicCss-BvgfUZ3m.css",
+    "file": "assets/publicCss-BVKZ9DaO.css",
     "name": "publicCss",
     "names": [
       "publicCss.css"
@@ -314,22 +329,36 @@
     "isEntry": true
   },
   "assets/src/js/admin.js": {
-    "file": "assets/adminJs-ylMqqGVD.js",
+    "file": "assets/adminJs-CCfA_w9d.js",
     "name": "adminJs",
     "src": "assets/src/js/admin.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_shared-forms-BxF1T_8p.js",
+      "_toast-Dvi8zS_u.js"
+    ],
+    "css": [
+      "assets/adminJs-BucwwJWP.css"
+    ]
   },
   "assets/src/js/auth.js": {
-    "file": "assets/authJs-B1F00Oru.js",
+    "file": "assets/authJs-BFLV3Nsf.js",
     "name": "authJs",
     "src": "assets/src/js/auth.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_toast-Dvi8zS_u.js"
+    ]
   },
   "assets/src/js/public.js": {
-    "file": "assets/publicJs-Blh_-9qG.js",
+    "file": "assets/publicJs-BpFCQT2c.js",
     "name": "publicJs",
     "src": "assets/src/js/public.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_shared-forms-BxF1T_8p.js",
+      "_toast-Dvi8zS_u.js"
+    ]
   },
   "node_modules/@fontsource/inter/files/inter-cyrillic-400-normal.woff": {
     "file": "assets/inter-cyrillic-400-normal-HOLc17fK.woff",

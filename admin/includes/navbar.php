@@ -12,6 +12,8 @@ if (!isset($__company)) {
 $__navLogoUrl = !empty($__company['logo']) ? resolveUploadUrl('company', (string)$__company['logo']) : '';
 $__navName    = !empty($__company['name']) ? e($__company['name']) : 'Admin Portal';
 $__navLogoSrc = $__navLogoUrl;
+$__adminUnread = function_exists('getUnreadNotificationCount') ? getUnreadNotificationCount('admin', 0) : 0;
+$__csrfToken   = ensureCsrfToken();
 include __DIR__ . '/mobile_topbar.php';
 ?>
 <div class="luxury-navbar flex flex-wrap items-center justify-between">
@@ -33,14 +35,20 @@ include __DIR__ . '/mobile_topbar.php';
             <span class="gradient-text"><?= $__navName ?></span>
         </h5>
     </div>
-    <?php $__adminUnread = function_exists('getUnreadNotificationCount') ? getUnreadNotificationCount('admin', 0) : 0; ?>
     <div class="flex gap-3 items-center mt-2 sm:mt-0">
-        <a href="<?= e(adminUrl('notifications/index.php')) ?>" class="relative inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-sky-50 text-[#082038] transition" style="width:40px;height:40px;" title="Notifications" aria-label="Notifications">
+        <button type="button"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-sky-50 text-[#082038] transition"
+                style="width:40px;height:40px;"
+                title="Notifications"
+                aria-label="Notifications"
+                data-notification-bell="true"
+                data-notification-api="<?= e(adminUrl('notifications/api/api.php')) ?>"
+                data-notification-csrf="<?= e($__csrfToken) ?>">
             <i class="fas fa-bell text-sm"></i>
             <?php if ($__adminUnread > 0): ?>
             <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px]"><?= $__adminUnread > 99 ? '99+' : $__adminUnread ?></span>
             <?php endif; ?>
-        </a>
+        </button>
         <div class="flex gap-3 items-center profile-dropdown-wrap" id="profileWrap">
         <div class="rounded-full flex items-center justify-center"
             style="width:44px;height:44px;background:linear-gradient(135deg,#002d54,#0284c7);border:2px solid rgba(255,255,255,0.5);box-shadow:0 4px 12px rgba(0,45,84,0.25);cursor:pointer;">

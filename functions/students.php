@@ -408,7 +408,13 @@ function updateStudent(int $studentId, array $data, ?string $photoFile = null): 
 
     $pdo->beginTransaction();
     try {
-        $photoSql = $photoFile ? ', `profile_photo` = :profile_photo, `pfp` = :pfp' : '';
+        $removePhoto = !empty($data['remove_photo']);
+        $photoSql = '';
+        if ($photoFile) {
+            $photoSql = ', `profile_photo` = :profile_photo, `pfp` = :pfp';
+        } elseif ($removePhoto) {
+            $photoSql = ', `profile_photo` = "", `pfp` = ""';
+        }
         $sql = 'UPDATE `students` SET `full_name` = :full_name, `name` = :name, `email` = :email, `mobile` = :mobile, `date_of_birth` = :dob, `gender` = :gender, `address` = :address, `registration_date` = :reg_date, `registration_no` = :reg_no, `enrollment_no` = :enr_no' . $photoSql . ' WHERE `id` = :id';
         $stmt = $pdo->prepare($sql);
         $params = [
@@ -481,7 +487,7 @@ function updateStudent(int $studentId, array $data, ?string $photoFile = null): 
         recalculateStudentStatus($studentId);
         $pdo->commit();
 
-        if ($photoFile && $oldPhoto !== '' && $oldPhoto !== $photoFile) {
+        if (($photoFile || $removePhoto) && $oldPhoto !== '' && $oldPhoto !== $photoFile) {
             safeUnlinkUpload('students', $oldPhoto);
         }
         return ['success' => true];
@@ -688,12 +694,13 @@ function registerInstituteStudentDirect(
             $studentDbId = (int)$pdo->lastInsertId();
         }
 
+        $assignedCharge = function_exists('getGlobalCertificationCharge') ? getGlobalCertificationCharge($pdo) : '500.00';
         $chkEnr = $pdo->prepare('SELECT `id` FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1');
         $insSc  = $pdo->prepare('
             INSERT INTO `student_courses`
-            (`student_id`, `course_id`, `centre_id`, `registration_no`, `enrollment_no`, `batch_code`, `expected_completion_date`, `status`, `enrollment_source`, `registration_source`, `registered_by_institute_id`)
+            (`student_id`, `course_id`, `centre_id`, `registration_no`, `enrollment_no`, `batch_code`, `expected_completion_date`, `status`, `enrollment_source`, `registration_source`, `registered_by_institute_id`, `certification_charge`)
             VALUES
-            (:sid, :cid, :centre_id, :reg, :enr, :batch, :exp, "active", "manual", "institute", :inst_id)
+            (:sid, :cid, :centre_id, :reg, :enr, :batch, :exp, "active", "manual", "institute", :inst_id, :cert_charge)
         ');
         foreach ($courseIds as $cid) {
             $chkEnr->execute([':sid' => $studentDbId, ':cid' => $cid]);
@@ -702,14 +709,15 @@ function registerInstituteStudentDirect(
                 return ['success' => false, 'message' => 'Student is already enrolled in one of the selected courses.'];
             }
             $insSc->execute([
-                ':sid'       => $studentDbId,
-                ':cid'       => $cid,
-                ':centre_id' => $centreId,
-                ':reg'       => $regNo,
-                ':enr'       => $enrollNo,
-                ':batch'     => $batchCode !== '' ? $batchCode : null,
-                ':exp'       => $expComp !== '' ? $expComp : null,
-                ':inst_id'   => $instAccountId,
+                ':sid'         => $studentDbId,
+                ':cid'         => $cid,
+                ':centre_id'   => $centreId,
+                ':reg'         => $regNo,
+                ':enr'         => $enrollNo,
+                ':batch'       => $batchCode !== '' ? $batchCode : null,
+                ':exp'         => $expComp !== '' ? $expComp : null,
+                ':inst_id'     => $instAccountId,
+                ':cert_charge' => $assignedCharge,
             ]);
         }
 

@@ -10,6 +10,7 @@
 
 @source "../../../admin/**/*.php";
 @source "../../../institute/**/*.php";
+@source "../../../includes/**/*.php";
 @source "../../../admin/assets/js/**/*.js";
 @source "../js/admin.js";
 @source "../../js/image-preview.js";

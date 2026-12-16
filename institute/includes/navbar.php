@@ -14,6 +14,7 @@ $__instUnread = function_exists('getUnreadNotificationCount') ? getUnreadNotific
 $__userLabel  = (string)($__instUser['full_name'] ?? 'Institute');
 $__centreName = (string)($__instCentre['centre_name'] ?? 'Authorized Institute');
 $__centreCode = (string)($__instCentre['centre_code'] ?? '');
+$__csrfToken  = ensureCsrfToken();
 ?>
 <header class="mv-dash-topbar no-print" id="mvDashTopbar">
     <a href="<?= e(instituteUrl('index.php')) ?>" class="mv-dash-logo">
@@ -28,12 +29,18 @@ $__centreCode = (string)($__instCentre['centre_code'] ?? '');
         </div>
     </a>
     <div class="mv-dash-top-actions">
-        <a href="<?= e(instituteUrl('notifications.php')) ?>" class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1" style="width:36px;height:36px;" aria-label="Notifications">
+        <button type="button"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1"
+                style="width:36px;height:36px;"
+                aria-label="Notifications"
+                data-notification-bell="true"
+                data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
+                data-notification-csrf="<?= e($__csrfToken) ?>">
             <i class="fas fa-bell text-xs"></i>
             <?php if ($__instUnread > 0): ?>
-            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px]"><?= $__instUnread ?></span>
+            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px]"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
             <?php endif; ?>
-        </a>
+        </button>
         <div class="mv-dash-dropdown mv-dash-profile-dropdown" id="mvProfileDropdown">
             <button type="button" id="mvProfileBtn" class="mv-dash-avatar-btn" aria-expanded="false">
                 <span class="mv-dash-avatar-img"><?= e(strtoupper(mb_substr($__userLabel, 0, 1))) ?></span>
@@ -72,12 +79,19 @@ $__centreCode = (string)($__instCentre['centre_code'] ?? '');
         </div>
     </div>
     <div class="flex gap-3 items-center mt-2 sm:mt-0">
-        <a href="<?= e(instituteUrl('notifications.php')) ?>" class="relative inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-sky-50 text-[#082038] transition" style="width:40px;height:40px;" title="Notifications">
+        <button type="button"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-sky-50 text-[#082038] transition"
+                style="width:40px;height:40px;"
+                title="Notifications"
+                aria-label="Notifications"
+                data-notification-bell="true"
+                data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
+                data-notification-csrf="<?= e($__csrfToken) ?>">
             <i class="fas fa-bell text-sm"></i>
             <?php if ($__instUnread > 0): ?>
             <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px]"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
             <?php endif; ?>
-        </a>
+        </button>
         <div class="flex gap-3 items-center profile-dropdown-wrap" id="profileWrap">
             <div class="rounded-full flex items-center justify-center" style="width:40px;height:40px;background:linear-gradient(135deg,#002d54,#0284c7);cursor:pointer;">
                 <i class="fas fa-building text-white text-sm"></i>
