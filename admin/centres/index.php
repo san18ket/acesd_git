@@ -8,15 +8,29 @@ $limit      = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw :
 $type       = trim((string)($_GET['type'] ?? 'all'));
 $status     = trim((string)($_GET['status'] ?? 'all'));
 $authStatus = trim((string)($_GET['auth_status'] ?? 'all'));
+$state      = trim((string)($_GET['state'] ?? ''));
 $search     = trim((string)($_GET['search'] ?? ''));
 
 $isAuthCentresView = ($type === 'authorised_centre');
 $counts = getCentreCountsByType();
 
+$pdo = getPdo();
+if ($isAuthCentresView) {
+    $availableStates = $pdo->query("SELECT DISTINCT `state` FROM `centres` WHERE `centre_type` = 'authorised_centre' AND `state` IS NOT NULL AND `state` != '' ORDER BY `state` ASC")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+} elseif (in_array($type, VALID_CENTRE_TYPES, true)) {
+    $stStmt = $pdo->prepare("SELECT DISTINCT `state` FROM `centres` WHERE `centre_type` = :ct AND `state` IS NOT NULL AND `state` != '' ORDER BY `state` ASC");
+    $stStmt->execute([':ct' => $type]);
+    $availableStates = $stStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+} else {
+    $availableStates = $pdo->query("SELECT DISTINCT `state` FROM `centres` WHERE `state` IS NOT NULL AND `state` != '' ORDER BY `state` ASC")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+}
+
 if ($isAuthCentresView) {
     $list       = listAuthorisedCentresWithStats([
         'search'      => $search,
         'auth_status' => $authStatus,
+        'status'      => $status,
+        'state'       => $state,
     ], $page, $limit);
     $locations  = $list['rows'];
     $total      = $list['total'];
@@ -91,6 +105,7 @@ if ($isAuthCentresView) {
     $filters = [
         'centre_type' => in_array($type, VALID_CENTRE_TYPES, true) ? $type : '',
         'status'      => $status,
+        'state'       => $state,
         'search'      => $search,
     ];
     $list       = listCentresAdmin($filters, $page, $limit);
@@ -154,13 +169,15 @@ if ($isAuthCentresView) {
 
 $activeFilterCount = 0;
 if ($search !== '') $activeFilterCount++;
-if ($isAuthCentresView && $authStatus !== 'all') $activeFilterCount++;
-if (!$isAuthCentresView && $status !== 'all') $activeFilterCount++;
+if ($isAuthCentresView && $authStatus !== 'all' && $authStatus !== '') $activeFilterCount++;
+if ($status !== 'all' && $status !== '') $activeFilterCount++;
+if ($state !== '' && $state !== 'all') $activeFilterCount++;
 
 $centreQueryParams = [
     'type'        => $type,
     'status'      => $status,
     'auth_status' => $authStatus,
+    'state'       => $state,
     'search'      => $search,
     'limit'       => $limit,
 ];
@@ -199,6 +216,12 @@ $csrf         = ensureCsrfToken();
 
     <!-- Mobile App Bar Header (<= 768px) -->
     <?php
+    $stateOptionsHtml = '<option value="">All States</option>';
+    foreach ($availableStates as $stOpt) {
+        $stStr = (string)$stOpt;
+        $stateOptionsHtml .= '<option value="' . e($stStr) . '"' . ($state === $stStr ? ' selected' : '') . '>' . e($stStr) . '</option>';
+    }
+
     $mobFilterHtml = '
         <div class="mv-filter-grid">
             <div class="mv-filter-field">
@@ -213,18 +236,26 @@ $csrf         = ensureCsrfToken();
         $mobFilterHtml .= '
             <div class="mv-filter-field">
                 <label>Auth Status</label>
-                <select id="mvFilterAuthStatus">
+                <select name="auth_status" id="mvFilterAuthStatus" data-default="all">
                     <option value="all"' . ($authStatus === 'all' ? ' selected' : '') . '>All Auth Statuses</option>
                     <option value="active"' . ($authStatus === 'active' ? ' selected' : '') . '>Active</option>
                     <option value="suspended"' . ($authStatus === 'suspended' ? ' selected' : '') . '>Suspended</option>
                     <option value="inactive"' . ($authStatus === 'inactive' ? ' selected' : '') . '>Inactive</option>
+                </select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Listing Toggle</label>
+                <select name="status" id="mvFilterListingStatus" data-default="all">
+                    <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All Statuses</option>
+                    <option value="1"' . ($status === '1' ? ' selected' : '') . '>Active</option>
+                    <option value="0"' . ($status === '0' ? ' selected' : '') . '>Inactive</option>
                 </select>
             </div>';
     } else {
         $mobFilterHtml .= '
             <div class="mv-filter-field">
                 <label>Status</label>
-                <select id="mvFilterStatus">
+                <select name="status" id="mvFilterStatus" data-default="all">
                     <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All Statuses</option>
                     <option value="1"' . ($status === '1' ? ' selected' : '') . '>Active (Public)</option>
                     <option value="0"' . ($status === '0' ? ' selected' : '') . '>Inactive (Hidden)</option>
@@ -232,6 +263,12 @@ $csrf         = ensureCsrfToken();
             </div>';
     }
     $mobFilterHtml .= '
+            <div class="mv-filter-field">
+                <label>State</label>
+                <select name="state" id="mvFilterState" data-default="">
+                    ' . $stateOptionsHtml . '
+                </select>
+            </div>
         </div>
         <div class="mv-filter-actions">
             <button type="button" id="mvFilterClearBtn" class="mv-btn-reset">Reset Filters</button>
@@ -243,8 +280,9 @@ $csrf         = ensureCsrfToken();
         'back_url'            => adminUrl('index.php'),
         'action_html'         => '<a href="add.php' . (in_array($type, VALID_CENTRE_TYPES, true) ? '?type=' . urlencode($type) : '') . '" class="mv-add-btn"><i class="fa-solid fa-plus"></i><span>Add</span></a>',
         'form_action'         => 'index.php',
+        'hidden_inputs'       => '<input type="hidden" name="type" value="' . e($type) . '">',
         'search'              => $search,
-        'search_placeholder'  => 'Search code, name, contact, city…',
+        'search_placeholder'  => 'Search code, name, contact, phone, city…',
         'filter_panel_html'   => $mobFilterHtml,
         'active_filter_count' => $activeFilterCount,
         'pills'               => $centresMvPills,
@@ -289,27 +327,36 @@ $csrf         = ensureCsrfToken();
     <form method="GET" action="index.php" id="listingFilterForm" class="filter-bar-compact">
         <input type="hidden" name="type" value="<?= e($type) ?>" data-preserve="1" />
         <div class="fbc-search">
-            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
-            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search by code, name, contact person, city, state, or pincode…" autocomplete="off">
-            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon" id="fbcSearchIcon"></i>
+            <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search by code, name, contact person, phone, city, state, or pincode…" autocomplete="off">
+            <button type="button" id="searchClearBtn" class="fbc-search-clear" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
         <?php if ($isAuthCentresView): ?>
-            <select name="auth_status" class="fbc-select" data-mobile-sync="mvFilterAuthStatus" title="Authorization Status">
+            <select name="auth_status" class="fbc-select" data-default="all" data-mobile-sync="mvFilterAuthStatus" title="Authorization Status">
                 <option value="all" <?= $authStatus === 'all' ? 'selected' : '' ?>>All Auth Statuses</option>
                 <option value="active" <?= $authStatus === 'active' ? 'selected' : '' ?>>Active</option>
                 <option value="suspended" <?= $authStatus === 'suspended' ? 'selected' : '' ?>>Suspended</option>
                 <option value="inactive" <?= $authStatus === 'inactive' ? 'selected' : '' ?>>Inactive</option>
             </select>
+            <select name="status" class="fbc-select" data-default="all" data-mobile-sync="mvFilterListingStatus" title="Toggle Status">
+                <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Visibility</option>
+                <option value="1" <?= $status === '1' ? 'selected' : '' ?>>Active Toggle</option>
+                <option value="0" <?= $status === '0' ? 'selected' : '' ?>>Inactive Toggle</option>
+            </select>
         <?php else: ?>
-            <select name="status" class="fbc-select" data-mobile-sync="mvFilterStatus" title="Public Status">
+            <select name="status" class="fbc-select" data-default="all" data-mobile-sync="mvFilterStatus" title="Public Status">
                 <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="1" <?= $status === '1' ? 'selected' : '' ?>>Active (Public)</option>
                 <option value="0" <?= $status === '0' ? 'selected' : '' ?>>Inactive (Hidden)</option>
             </select>
         <?php endif; ?>
+
+        <select name="state" class="fbc-select" data-default="" data-mobile-sync="mvFilterState" title="Filter by State">
+            <?= $stateOptionsHtml ?>
+        </select>
 
         <select name="limit" class="fbc-select fbc-select--limit" data-default="15" title="Records per page">
             <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
@@ -335,8 +382,10 @@ $csrf         = ensureCsrfToken();
         <?php if (empty($locations)): ?>
             <?= renderListingEmptyState(
                 'No Authorised Centres Found',
-                'No Authorised Centres match your search or status filter.',
-                '<a href="applications.php" class="btn btn-primary">Review Institute Applications</a>',
+                'No Authorised Centres match your search or filter criteria.',
+                $activeFilterCount > 0
+                    ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>'
+                    : '<a href="applications.php" class="btn btn-primary">Review Institute Applications</a>',
                 'fas fa-building'
             ) ?>
         <?php else: ?>
@@ -497,7 +546,9 @@ $csrf         = ensureCsrfToken();
             <?= renderListingEmptyState(
                 'No Offices or Centres Found',
                 'No locations match your search or status filter criteria.',
-                '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i> Add Institute</a>',
+                $activeFilterCount > 0
+                    ? '<button type="button" class="btn btn-outline" id="filterClearBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>'
+                    : '<a href="add.php" class="btn btn-primary"><i class="fas fa-plus"></i> Add Institute</a>',
                 'fas fa-map-marked-alt'
             ) ?>
         <?php else: ?>

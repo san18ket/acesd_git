@@ -350,14 +350,20 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
             SELECT cr.*,
                    ce.`centre_type`, ce.`centre_code`, ce.`centre_name`, ce.`auth_status` AS centre_auth_status, ce.`status` AS centre_active_flag,
                    s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS student_name,
+                   s.`registration_no` AS stu_reg_no, s.`enrollment_no` AS stu_enr_no,
                    sc.`centre_id` AS sc_centre_id, sc.`status` AS sc_status, sc.`completed_at` AS sc_completed_at,
                    sc.`certification_status` AS sc_certification_status,
-                   COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`
+                   sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no,
+                   COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`,
+                   cert.`id` AS official_cert_db_id, cert.`certificate_id` AS official_cert_code,
+                   cert.`status` AS cert_status, cert.`preview_reviewed` AS cert_preview_reviewed,
+                   cert.`shared_with_institute` AS cert_shared_with_institute
             FROM `certificate_requests` cr
             INNER JOIN `centres` ce ON ce.`id` = cr.`centre_id`
             INNER JOIN `students` s ON s.`id` = cr.`student_id`
             INNER JOIN `student_courses` sc ON sc.`id` = cr.`student_course_id`
             INNER JOIN `courses` co ON co.`id` = cr.`course_id`
+            LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id`
             WHERE cr.`id` = :id
             LIMIT 1
         ');
@@ -369,10 +375,16 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
                 'can_approve'              => false,
                 'can_waive_fee'            => false,
                 'can_authorize_issue'      => false,
+                'can_verify_student'       => false,
+                'can_generate_numbers'     => false,
                 'can_issue'                => false,
                 'can_mark_under_review'    => false,
                 'can_request_correction'   => false,
                 'can_reject'               => false,
+                'student_verified'         => false,
+                'numbers_generated'        => false,
+                'certificate_stage_key'    => 'not_available',
+                'certificate_stage_label'  => 'Not Available',
                 'approve_blockers'         => ['Certificate request not found.'],
                 'primary_action_key'       => 'view_details',
                 'fee_minor'                => 0,
@@ -441,35 +453,43 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         $validCertCount = (int)($row['valid_cert_count'] ?? 0);
     }
 
-    $st           = (string)($row['status'] ?? '');
-    $isFullyPaid  = !$isWaived && $verifiedMinor >= $feeMinor && $outstandingMinor === 0;
-    $paySettled   = ($isWaived && $outstandingMinor === 0) || $isFullyPaid;
-    $scCompleted  = ((string)($row['sc_status'] ?? '') === 'completed') && !empty($row['sc_completed_at']);
-    $scUncertified = ((string)($row['sc_certification_status'] ?? '') !== 'certified');
-    $scOwnerOk    = ((int)($row['sc_centre_id'] ?? 0) === (int)($row['centre_id'] ?? 0));
-    $centreOk     = ((string)($row['centre_type'] ?? 'authorised_centre') === 'authorised_centre')
+    $st               = (string)($row['status'] ?? '');
+    $isFullyPaid      = !$isWaived && $verifiedMinor >= $feeMinor && $outstandingMinor === 0;
+    $paySettled       = ($isWaived && $outstandingMinor === 0) || $isFullyPaid;
+    $scCompleted      = ((string)($row['sc_status'] ?? '') === 'completed' || (string)($row['sc_status'] ?? '') === 'certified') && !empty($row['sc_completed_at']);
+    $scUncertified    = ((string)($row['sc_certification_status'] ?? '') !== 'certified');
+    $scOwnerOk        = ((int)($row['sc_centre_id'] ?? 0) === (int)($row['centre_id'] ?? 0));
+    $centreOk         = ((string)($row['centre_type'] ?? 'authorised_centre') === 'authorised_centre')
         && ((string)($row['centre_auth_status'] ?? 'active') === 'active')
         && ((int)($row['centre_active_flag'] ?? 1) === 1);
-    $studentOk    = trim((string)($row['student_name'] ?? '')) !== '' && trim((string)($row['student_code'] ?? '')) !== '';
-    $noDupCert    = empty($row['certificate_id']) && $validCertCount === 0;
+    $studentOk        = trim((string)($row['student_name'] ?? '')) !== '' && trim((string)($row['student_code'] ?? '')) !== '';
+    $gradeVal         = strtoupper(trim((string)($row['grade'] ?? '')));
+    $gradeValid       = ($gradeVal === '' || in_array($gradeVal, VALID_COMPLETION_GRADES, true));
+    $noDupCert        = empty($row['certificate_id']) && $validCertCount === 0;
+
+    $isStudentVerified = ((int)($row['student_verified'] ?? 0) === 1) || ($st === 'issued');
+    $effRegNo          = trim((string)($row['generated_registration_no'] ?? $row['effective_reg_no'] ?? $row['sc_reg_no'] ?? $row['stu_reg_no'] ?? ''));
+    $effEnrNo          = trim((string)($row['generated_enrollment_no'] ?? $row['effective_enroll_no'] ?? $row['sc_enr_no'] ?? $row['stu_enr_no'] ?? ''));
+    $hasNumbers        = (((int)($row['numbers_generated'] ?? 0) === 1) && $effRegNo !== '' && $effEnrNo !== '') || ($st === 'issued' && $effRegNo !== '' && $effEnrNo !== '');
 
     $blockers = [];
     if ($st === 'correction_required') {
-        $blockers[] = 'Correction Required: institute must submit corrections before this request can be issued or granted a waiver.';
-    } elseif ($st === 'approved') {
-        $blockers[] = 'This request is already approved.';
+        $blockers[] = 'Correction Required: institute must submit corrections before this request can proceed.';
     } elseif ($st === 'issued') {
         $blockers[] = 'An official certificate has already been issued for this request.';
     } elseif ($st === 'rejected') {
-        $blockers[] = 'Rejected requests cannot be approved directly.';
-    } elseif (!in_array($st, ['pending', 'under_review'], true)) {
-        $blockers[] = 'Only pending or under-review requests can be approved.';
+        $blockers[] = 'Rejected requests cannot proceed.';
+    } elseif (!in_array($st, ['pending', 'under_review', 'approved'], true)) {
+        $blockers[] = 'Only open certificate requests can be processed.';
     }
     if (!$scOwnerOk || !$centreOk) {
         $blockers[] = 'Authorized institute ownership or active institute authorization check failed.';
     }
     if (!$scCompleted) {
-        $blockers[] = 'Student enrollment must be marked course-completed before approval.';
+        $blockers[] = 'Student enrollment must be marked course-completed before verification.';
+    }
+    if (!$gradeValid) {
+        $blockers[] = 'Grade is invalid.';
     }
     if (!$scUncertified || !$noDupCert) {
         $blockers[] = 'A valid certificate has already been issued for this student enrollment.';
@@ -480,19 +500,60 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
     if (!$paySettled) {
         $blockers[] = 'Certification fee must be fully paid and verified (or authorized fee waiver applied) — remaining due: ₹' . minorUnitsToDecimal($outstandingMinor) . '.';
     }
+    if ($paySettled && !$isStudentVerified) {
+        $blockers[] = 'Student & course verification pending by Main Admin.';
+    }
+    if ($paySettled && $isStudentVerified && !$hasNumbers) {
+        $blockers[] = 'Registration & Enrollment Numbers must be generated before certificate issuance.';
+    }
 
-    $canApprove           = false; // Manual two-step approval removed from standard UI flow; issue directly once eligible
-    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0
-                            && in_array($st, ['pending', 'under_review', 'approved'], true)
-                            && $noDupCert && $scUncertified && $scCompleted && $scOwnerOk && $centreOk && $studentOk;
+    $openStageEligible    = in_array($st, ['pending', 'under_review', 'approved'], true) && $noDupCert && $scUncertified && $scCompleted && $scOwnerOk && $centreOk && $studentOk && $gradeValid;
+    $canApprove           = false;
+    $canWaiveFee          = !$isWaived && $outstandingMinor > 0 && $pendingMinor === 0 && $openStageEligible;
     $canAuthorizeIssue    = $canWaiveFee;
     $canMarkUnderReview   = false;
     $canRequestCorrection = in_array($st, ['pending', 'under_review', 'approved'], true);
     $canReject            = in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
-    $canIssue             = in_array($st, ['pending', 'under_review', 'approved'], true)
-                            && $noDupCert && $scUncertified && $paySettled && $scCompleted && $scOwnerOk && $centreOk && $studentOk;
+    $canVerifyStudent     = $openStageEligible && $paySettled && !$isStudentVerified;
+    $canGenerateNumbers   = $openStageEligible && $paySettled && $isStudentVerified && !$hasNumbers;
+    $canIssue             = $openStageEligible && $paySettled && $isStudentVerified && $hasNumbers;
 
     $submittedFullCover = ($pendingMinor > 0) && (($verifiedMinor + $waivedMinor + $pendingMinor) >= $feeMinor);
+
+    $certStatusDb   = strtolower((string)($row['cert_status'] ?? ''));
+    $certReviewed   = (int)($row['cert_preview_reviewed'] ?? 0) === 1;
+    $certShared     = (int)($row['cert_shared_with_institute'] ?? 0) === 1;
+
+    if ($certStatusDb === 'revoked') {
+        $certStageKey   = 'revoked';
+        $certStageLabel = 'Revoked';
+    } elseif ($st === 'issued' && !empty($row['official_cert_code'])) {
+        if ($certShared) {
+            $certStageKey   = 'shared';
+            $certStageLabel = 'Shared / View';
+        } elseif ($certReviewed) {
+            $certStageKey   = 'reviewed';
+            $certStageLabel = 'Preview / Send';
+        } else {
+            $certStageKey   = 'generated';
+            $certStageLabel = 'Preview';
+        }
+    } elseif ($st === 'rejected') {
+        $certStageKey   = 'not_available';
+        $certStageLabel = 'Not Available';
+    } elseif (!$paySettled || $st === 'correction_required') {
+        $certStageKey   = 'payment_pending';
+        $certStageLabel = 'Not Available';
+    } elseif (!$isStudentVerified) {
+        $certStageKey   = 'verification_pending';
+        $certStageLabel = 'Awaiting Verification';
+    } elseif (!$hasNumbers) {
+        $certStageKey   = 'numbers_pending';
+        $certStageLabel = 'Numbers Pending';
+    } else {
+        $certStageKey   = 'ready_to_generate';
+        $certStageLabel = 'Generate Certificate';
+    }
 
     if ($st === 'issued') {
         $primaryKey = 'view_certificate';
@@ -502,6 +563,10 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         $primaryKey = 'awaiting_correction';
     } elseif ($canIssue) {
         $primaryKey = 'issue';
+    } elseif ($canGenerateNumbers) {
+        $primaryKey = 'generate_numbers';
+    } elseif ($canVerifyStudent) {
+        $primaryKey = 'verify_student';
     } elseif ($submittedFullCover) {
         $primaryKey = 'verify_payment';
     } elseif ($verifiedMinor > 0 || $pendingMinor > 0) {
@@ -526,14 +591,20 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
         'is_fully_paid'            => $isFullyPaid,
         'is_payment_settled'       => $paySettled,
         'sc_completed'             => $scCompleted,
+        'student_verified'         => $isStudentVerified,
+        'numbers_generated'        => $hasNumbers,
         'effective_payment_status' => $effPayStatus,
         'can_approve'              => $canApprove,
         'can_waive_fee'            => $canWaiveFee,
         'can_authorize_issue'      => $canAuthorizeIssue,
+        'can_verify_student'       => $canVerifyStudent,
+        'can_generate_numbers'     => $canGenerateNumbers,
         'can_issue'                => $canIssue,
         'can_mark_under_review'    => $canMarkUnderReview,
         'can_request_correction'   => $canRequestCorrection,
         'can_reject'               => $canReject,
+        'certificate_stage_key'    => $certStageKey,
+        'certificate_stage_label'  => $certStageLabel,
         'approve_blockers'         => $blockers,
         'primary_action_key'       => $primaryKey,
     ];
@@ -554,9 +625,15 @@ function getCertificateRequestById(int $requestId, ?int $scopeCentreId = null): 
                sc.`centre_id` AS sc_centre_id, sc.`status` AS sc_status, sc.`completed_at` AS sc_completed_at, sc.`certification_status` AS sc_certification_status,
                sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no, sc.`batch_code`, sc.`registration_source`,
                COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`,
-               cert.`certificate_id` AS official_cert_code, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status, COALESCE(cert.`delivery_status`, "issued") AS cert_delivery_status, cert.`delivered_at` AS cert_delivered_at,
+               cert.`id` AS official_cert_db_id,
+               cert.`certificate_id` AS official_cert_code, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status,
+               COALESCE(cert.`delivery_status`, "issued") AS cert_delivery_status, cert.`delivered_at` AS cert_delivered_at,
+               cert.`preview_reviewed` AS cert_preview_reviewed, cert.`preview_reviewed_at` AS cert_preview_reviewed_at,
+               cert.`shared_with_institute` AS cert_shared_with_institute, cert.`shared_at` AS cert_shared_at, cert.`shared_centre_id` AS cert_shared_centre_id,
                u.`name` AS reviewer_name,
                wu.`name` AS fee_waived_by_name,
+               svu.`name` AS verified_by_name,
+               ngu.`name` AS numbers_generated_by_name,
                ia.`username` AS requested_by_username
         FROM `certificate_requests` cr
         INNER JOIN `centres` ce ON ce.`id` = cr.`centre_id`
@@ -566,6 +643,8 @@ function getCertificateRequestById(int $requestId, ?int $scopeCentreId = null): 
         LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id`
         LEFT JOIN `users` u ON u.`id` = cr.`reviewed_by`
         LEFT JOIN `users` wu ON wu.`id` = cr.`fee_waived_by`
+        LEFT JOIN `users` svu ON svu.`id` = cr.`student_verified_by`
+        LEFT JOIN `users` ngu ON ngu.`id` = cr.`numbers_generated_by`
         LEFT JOIN `institute_accounts` ia ON ia.`id` = cr.`requested_by`
         WHERE cr.`id` = :id
         LIMIT 1
@@ -656,6 +735,9 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
     }
     if (!empty($filters['exclude_issued'])) {
         $where[] = "cr.`status` != 'issued'";
+    }
+    if (!empty($filters['exclude_verified_issued'])) {
+        $where[] = "NOT (cr.`status` = 'issued' AND (COALESCE(cert.`preview_reviewed`, 0) = 1 OR COALESCE(cert.`shared_with_institute`, 0) = 1 OR LOWER(COALESCE(cert.`status`, '')) = 'revoked'))";
     }
     if (!empty($filters['payment_pending'])) {
         $where[] = "cr.`status` IN ('pending','under_review','correction_required','approved') AND cr.`fee_waived` = 0 AND COALESCE(vp.`verified_paid`, 0) < cr.`certification_fee`";
@@ -780,12 +862,21 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                sc.`centre_id` AS sc_centre_id, sc.`status` AS sc_status, sc.`completed_at` AS sc_completed_at, sc.`certification_status` AS sc_certification_status,
                COALESCE(NULLIF(sc.`registration_no`, ''), s.`registration_no`) AS effective_reg_no,
                COALESCE(NULLIF(sc.`enrollment_no`, ''), s.`enrollment_no`) AS effective_enroll_no,
+               sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no,
+               s.`registration_no` AS stu_reg_no, s.`enrollment_no` AS stu_enr_no,
                COALESCE(NULLIF(co.`title`, ''), co.`name`) AS course_name,
                COALESCE(NULLIF(co.`title`, ''), co.`name`) AS course_title,
                co.`course_code`,
+               cert.`id` AS official_cert_db_id,
                cert.`certificate_id` AS official_cert_code,
                cert.`certificate_id` AS official_certificate_id,
                cert.`issue_date` AS cert_issue_date,
+               cert.`status` AS cert_status,
+               cert.`preview_reviewed` AS cert_preview_reviewed,
+               cert.`preview_reviewed_at` AS cert_preview_reviewed_at,
+               cert.`shared_with_institute` AS cert_shared_with_institute,
+               cert.`shared_at` AS cert_shared_at,
+               cert.`shared_centre_id` AS cert_shared_centre_id,
                COALESCE(cert.`delivery_status`, 'issued') AS cert_delivery_status,
                cert.`delivered_at` AS cert_delivered_at,
                wu.`name` AS fee_waived_by_name,
@@ -835,6 +926,7 @@ function getCertificateRequestStats(?int $centreId = null): array
         SELECT
             COUNT(*) AS total,
             SUM(CASE WHEN cr.`status` != 'issued' THEN 1 ELSE 0 END) AS open_total,
+            SUM(CASE WHEN NOT (cr.`status` = 'issued' AND (COALESCE(cert.`preview_reviewed`, 0) = 1 OR COALESCE(cert.`shared_with_institute`, 0) = 1 OR LOWER(COALESCE(cert.`status`, '')) = 'revoked')) THEN 1 ELSE 0 END) AS open_admin_queue,
             SUM(CASE WHEN cr.`status` = 'pending' THEN 1 ELSE 0 END) AS pending,
             SUM(CASE WHEN cr.`status` = 'under_review' THEN 1 ELSE 0 END) AS under_review,
             SUM(CASE WHEN cr.`status` = 'correction_required' THEN 1 ELSE 0 END) AS correction_required,
@@ -863,6 +955,7 @@ function getCertificateRequestStats(?int $centreId = null): array
         INNER JOIN `centres` ce ON ce.`id` = cr.`centre_id`
         INNER JOIN `students` s ON s.`id` = cr.`student_id`
         INNER JOIN `student_courses` sc ON sc.`id` = cr.`student_course_id`
+        LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id`
         LEFT JOIN (
             SELECT ipa.`certificate_request_id`, SUM(ipa.`allocated_amount`) AS verified_paid
             FROM `institute_payment_allocations` ipa
@@ -888,6 +981,7 @@ function getCertificateRequestStats(?int $centreId = null): array
     return [
         'total'               => (int)($r['total'] ?? 0),
         'open_total'          => (int)($r['open_total'] ?? 0),
+        'open_admin_queue'    => (int)($r['open_admin_queue'] ?? 0),
         'pending'             => (int)($r['pending'] ?? 0),
         'under_review'        => (int)($r['under_review'] ?? 0),
         'correction_required' => (int)($r['correction_required'] ?? 0),
@@ -1014,10 +1108,10 @@ function prepareSpecialCertificateAuthorization(int $requestId, int $adminId, st
         ];
     }
     if (empty($elig['can_authorize_issue'])) {
-        if ((string)($req['status'] ?? '') === 'correction_required') {
+        if ((string)($row['status'] ?? '') === 'correction_required') {
             return ['success' => false, 'message' => 'Correction Required: institute must submit corrections before special authorization or issuance.'];
         }
-        if ((string)($req['status'] ?? '') === 'rejected') {
+        if ((string)($row['status'] ?? '') === 'rejected') {
             return ['success' => false, 'message' => 'Rejected requests cannot be authorized or issued.'];
         }
         if (empty($elig['sc_completed'])) {
@@ -1112,7 +1206,7 @@ function consumeSpecialCertificateAuthorizationToken(
  */
 function reviewCertificateRequest(int $requestId, string $action, int $adminId, array $payload = []): array
 {
-    $allowed = ['under_review', 'correction_required', 'reject', 'waive_fee', 'authorize_and_issue', 'approve', 'issue'];
+    $allowed = ['under_review', 'verify_student', 'generate_numbers', 'correction_required', 'reject', 'waive_fee', 'authorize_and_issue', 'approve', 'issue'];
     if ($requestId <= 0 || !in_array($action, $allowed, true)) {
         return ['success' => false, 'message' => 'Invalid certificate request action.'];
     }
@@ -1156,6 +1250,108 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 logAdminActivity('certificate_request_under_review', 'certificate_request', $requestId, "Marked request {$reqNo} as Under Review.", $adminId);
             }
             return ['success' => true, 'message' => 'Request marked Under Review.'];
+        }
+
+        if ($action === 'verify_student') {
+            $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
+            if (!empty($elig['student_verified'])) {
+                $pdo->commit();
+                return ['success' => true, 'message' => 'Student & course details are already verified for this request.'];
+            }
+            if (empty($elig['is_payment_settled'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Certification payment must be fully verified (or authorized fee waiver applied) before verifying student details.'];
+            }
+            if (empty($elig['can_verify_student'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($elig['approve_blockers'][0] ?? 'Student verification eligibility check failed.')];
+            }
+            $notes = mb_substr(trim((string)($payload['notes'] ?? $payload['verification_notes'] ?? '')), 0, 500);
+            $newSt = ($req['status'] === 'pending') ? 'under_review' : (string)$req['status'];
+            $pdo->prepare("
+                UPDATE `certificate_requests`
+                SET `student_verified` = 1,
+                    `student_verified_by` = :aid1,
+                    `student_verified_at` = NOW(),
+                    `student_verification_notes` = :notes,
+                    `status` = :st,
+                    `reviewed_by` = COALESCE(`reviewed_by`, :aid2),
+                    `reviewed_at` = COALESCE(`reviewed_at`, NOW())
+                WHERE `id` = :id
+            ")->execute([
+                ':aid1'  => $adminId > 0 ? $adminId : null,
+                ':notes' => $notes !== '' ? $notes : null,
+                ':st'    => $newSt,
+                ':aid2'  => $adminId > 0 ? $adminId : null,
+                ':id'    => $requestId,
+            ]);
+            $pdo->commit();
+            if (function_exists('logAdminActivity')) {
+                logAdminActivity('certificate_student_verified', 'certificate_request', $requestId, "Verified student & course details for request {$reqNo}.", $adminId);
+            }
+            return ['success' => true, 'message' => "Student & course verification completed for {$reqNo}. You may now generate Registration & Enrollment Numbers."];
+        }
+
+        if ($action === 'generate_numbers') {
+            $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
+            // Idempotent return if numbers already allocated cleanly for this request
+            if (!empty($elig['numbers_generated']) && !empty($req['generated_registration_no']) && !empty($req['generated_enrollment_no'])) {
+                $pdo->commit();
+                return [
+                    'success'         => true,
+                    'already_existed' => true,
+                    'message'         => "Numbers already allocated — Reg No: {$req['generated_registration_no']}, Enroll No: {$req['generated_enrollment_no']}.",
+                    'registration_no' => $req['generated_registration_no'],
+                    'enrollment_no'   => $req['generated_enrollment_no'],
+                ];
+            }
+            if (empty($elig['is_payment_settled'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Payment incomplete: unpaid or partially paid requests cannot generate Registration or Enrollment Numbers.'];
+            }
+            if (empty($elig['student_verified'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Student details must be verified before generating Registration & Enrollment Numbers.'];
+            }
+            if (empty($elig['can_generate_numbers'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($elig['approve_blockers'][0] ?? 'Request is not eligible for number generation.')];
+            }
+
+            $alloc = allocateStudentAndEnrollmentNumbers($pdo, (int)$req['student_id'], (int)$req['course_id'], (int)$req['student_course_id']);
+            if (empty($alloc['success'])) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($alloc['message'] ?? 'Unable to allocate Registration & Enrollment Numbers.')];
+            }
+
+            $regNo    = (string)$alloc['registration_no'];
+            $enrollNo = (string)$alloc['enrollment_no'];
+            $pdo->prepare("
+                UPDATE `certificate_requests`
+                SET `numbers_generated` = 1,
+                    `numbers_generated_by` = :aid,
+                    `numbers_generated_at` = NOW(),
+                    `generated_registration_no` = :reg,
+                    `generated_enrollment_no` = :enr,
+                    `status` = CASE WHEN `status` IN ('pending','under_review') THEN 'approved' ELSE `status` END
+                WHERE `id` = :id
+            ")->execute([
+                ':aid' => $adminId > 0 ? $adminId : null,
+                ':reg' => $regNo,
+                ':enr' => $enrollNo,
+                ':id'  => $requestId,
+            ]);
+            $pdo->commit();
+            if (function_exists('logAdminActivity')) {
+                logAdminActivity('certificate_numbers_generated', 'certificate_request', $requestId, "Allocated Reg No. {$regNo} & Enroll No. {$enrollNo} for request {$reqNo}.", $adminId);
+            }
+            return [
+                'success'         => true,
+                'already_existed' => false,
+                'message'         => "Generated Reg No: {$regNo} & Enroll No: {$enrollNo}. You can now click Generate Certificate.",
+                'registration_no' => $regNo,
+                'enrollment_no'   => $enrollNo,
+            ];
         }
 
         if ($action === 'correction_required') {
@@ -1364,8 +1560,13 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 ':id'         => $requestId,
             ]);
 
-            $regNo    = trim((string)($payload['registration_no'] ?? $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
-            $enrollNo = trim((string)($payload['enrollment_no'] ?? $req['sc_enr_no'] ?: ($req['stu_enr_no'] ?? '')));
+            $alloc = allocateStudentAndEnrollmentNumbers($pdo, (int)$req['student_id'], (int)$req['course_id'], (int)$req['student_course_id']);
+            if (empty($alloc['success'])) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($alloc['message'] ?? 'Unable to allocate registration and enrollment numbers.')];
+            }
+            $regNo    = (string)$alloc['registration_no'];
+            $enrollNo = (string)$alloc['enrollment_no'];
             $grade    = trim((string)($payload['grade'] ?? ($req['grade'] ?? '')));
 
             $certRes = certifyStudentCourse(
@@ -1374,7 +1575,10 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 $adminId > 0 ? $adminId : null,
                 $grade,
                 $regNo,
-                $enrollNo
+                $enrollNo,
+                $centreId,
+                (int)$req['student_course_id'],
+                $requestId
             );
             if (empty($certRes['success'])) {
                 $pdo->rollBack();
@@ -1392,14 +1596,26 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
                 UPDATE `certificate_requests`
                 SET `status` = 'issued',
                     `payment_status` = 'fee_waived',
+                    `student_verified` = 1,
+                    `student_verified_by` = COALESCE(`student_verified_by`, :aid1),
+                    `student_verified_at` = COALESCE(`student_verified_at`, NOW()),
+                    `numbers_generated` = 1,
+                    `numbers_generated_by` = COALESCE(`numbers_generated_by`, :aid2),
+                    `numbers_generated_at` = COALESCE(`numbers_generated_at`, NOW()),
+                    `generated_registration_no` = :reg,
+                    `generated_enrollment_no` = :enr,
                     `certificate_id` = :cert_id,
                     `issued_at` = NOW(),
-                    `reviewed_by` = COALESCE(`reviewed_by`, :aid),
+                    `reviewed_by` = COALESCE(`reviewed_by`, :aid3),
                     `reviewed_at` = COALESCE(`reviewed_at`, NOW())
                 WHERE `id` = :id
             ")->execute([
+                ':aid1'    => $adminId > 0 ? $adminId : null,
+                ':aid2'    => $adminId > 0 ? $adminId : null,
+                ':reg'     => $regNo,
+                ':enr'     => $enrollNo,
                 ':cert_id' => $certDbId > 0 ? $certDbId : null,
-                ':aid'     => $adminId > 0 ? $adminId : null,
+                ':aid3'    => $adminId > 0 ? $adminId : null,
                 ':id'      => $requestId,
             ]);
 
@@ -1461,7 +1677,7 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
             return ['success' => true, 'message' => 'Certificate request approved. Ready for official certificate issuance.'];
         }
 
-        // action === 'issue' (Direct Issuance: safely combines internal approval + official certificate issuance)
+        // action === 'issue' (Final Official Certificate Generation stage AFTER payment, verification & number allocation)
         $elig = evaluateCertificateRequestEligibility($requestId, $pdo);
         if (empty($elig['can_issue'])) {
             $pdo->rollBack();
@@ -1477,11 +1693,17 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
             if (empty($elig['is_payment_settled'])) {
                 return ['success' => false, 'message' => 'Certification fee must be fully paid and verified (or fee waived) before issuing certificate.'];
             }
+            if (empty($elig['student_verified'])) {
+                return ['success' => false, 'message' => 'Please complete Verify Student Details before generating the certificate.'];
+            }
+            if (empty($elig['numbers_generated'])) {
+                return ['success' => false, 'message' => 'Please generate Registration & Enrollment Numbers before generating the certificate.'];
+            }
             return ['success' => false, 'message' => 'Student / institute eligibility check failed before issuance.'];
         }
 
-        $regNo    = trim((string)($payload['registration_no'] ?? $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
-        $enrollNo = trim((string)($payload['enrollment_no'] ?? $req['sc_enr_no'] ?: ($req['stu_enr_no'] ?? '')));
+        $regNo    = trim((string)($req['generated_registration_no'] ?: $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
+        $enrollNo = trim((string)($req['generated_enrollment_no'] ?: $req['sc_enr_no'] ?: ($req['stu_enr_no'] ?? '')));
         $grade    = trim((string)($payload['grade'] ?? ($req['grade'] ?? '')));
 
         $certRes = certifyStudentCourse(
@@ -1490,7 +1712,10 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
             $adminId > 0 ? $adminId : null,
             $grade,
             $regNo,
-            $enrollNo
+            $enrollNo,
+            $centreId,
+            (int)$req['student_course_id'],
+            $requestId
         );
         if (empty($certRes['success'])) {
             $pdo->rollBack();

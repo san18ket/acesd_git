@@ -661,23 +661,23 @@ document.addEventListener('DOMContentLoaded', () => {
           dl.appendChild(buildInfoCell('Registration No.', escapeText(vc.registration_no), true));
         }
         dl.appendChild(buildInfoCell('Issue Date', formatIssueDate(vc.issue_date), false));
+        dl.appendChild(buildInfoCell('Grade', escapeText(vc.grade || 'Certified'), false));
         dl.appendChild(buildInfoCell('Issued By', escapeText(vc.issued_by || 'ACESD'), false));
 
         const foot = document.createElement('div');
         foot.className = 'mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#74716c]';
         const statusWrap = document.createElement('span');
-        statusWrap.textContent = 'Status: ';
+        statusWrap.textContent = 'Current Validity: ';
         const statusStrong = document.createElement('strong');
         statusStrong.className = 'text-emerald-700';
         statusStrong.textContent = escapeText(vc.status || 'Valid');
         statusWrap.appendChild(statusStrong);
 
-        const printLink = document.createElement('a');
-        printLink.href = `${appConfig.verifyUrl}?certificate_id=${encodeURIComponent(String(vc.certificate_id || ''))}`;
-        printLink.className = 'font-semibold text-[#1C5973] hover:underline';
-        printLink.textContent = 'Printable Verification Record →';
+        const regBadge = document.createElement('span');
+        regBadge.className = 'font-medium text-[#1C5973]';
+        regBadge.textContent = 'Official Registry Record';
 
-        foot.append(statusWrap, printLink);
+        foot.append(statusWrap, regBadge);
         article.append(header, dl, foot);
         cardsWrap.appendChild(article);
       });

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+$requiredPermission = 'institute_payments_manage';
 require_once __DIR__ . '/../../includes/auth_check.php';
 require_once __DIR__ . '/../../../functions/institute_payments.php';
 

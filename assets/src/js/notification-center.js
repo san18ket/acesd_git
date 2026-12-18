@@ -24,7 +24,7 @@
       label: 'CERTIFICATE REQUESTS',
       icon: 'fa-certificate',
       color: 'text-sky-600',
-      types: ['certificate_request', 'certificate_request_correction', 'certificate_request_rejected', 'certificate_request_approved', 'certificate_issued', 'certificate_fee_waived', 'certificate_delivered'],
+      types: ['certificate_request', 'certificate_request_correction', 'certificate_request_rejected', 'certificate_request_approved', 'certificate_issued', 'certificate_shared', 'certificate_revoked', 'certificate_fee_waived', 'certificate_delivered'],
     },
     payment_verification: {
       label: 'PAYMENT VERIFICATION',
@@ -57,7 +57,7 @@
       label: 'CERTIFICATE UPDATES',
       icon: 'fa-certificate',
       color: 'text-sky-600',
-      types: ['certificate_request', 'certificate_request_correction', 'certificate_request_rejected', 'certificate_request_approved', 'certificate_issued', 'certificate_fee_waived', 'certificate_delivered'],
+      types: ['certificate_request', 'certificate_request_correction', 'certificate_request_rejected', 'certificate_request_approved', 'certificate_issued', 'certificate_shared', 'certificate_revoked', 'certificate_fee_waived', 'certificate_delivered'],
     },
     payment_updates: {
       label: 'PAYMENT UPDATES',
@@ -236,12 +236,12 @@
       bellBtn.style.cursor = 'pointer';
     });
 
-    // Set view all link
+    // Set view all link using data attribute from active bell (or first bell as fallback)
     const viewAllLink = notificationCenter.querySelector('.nc-view-all');
-    if (viewAllLink) {
-      viewAllLink.href = currentRecipientType === 'admin'
-        ? './notifications/index.php'
-        : './notifications.php';
+    const firstBellWithHistoryUrl = Array.from(allBells).find(b => b.getAttribute('data-notification-history-url'));
+    const historyUrl = firstBellWithHistoryUrl?.getAttribute('data-notification-history-url');
+    if (viewAllLink && historyUrl) {
+      viewAllLink.href = historyUrl;
     }
   }
 
@@ -312,6 +312,13 @@
     const markAllReadBtn = notificationCenter.querySelector('.nc-mark-all-read');
     const list = notificationCenter.querySelector('.nc-list');
 
+    // Mark all read button
+    markAllReadBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      markAllAsRead();
+    });
+
     // Toggle dropdown on ANY bell click
     allBells.forEach(bellBtn => {
       bellBtn.addEventListener('click', (e) => {
@@ -323,7 +330,7 @@
     });
 
     // Notification item click (mark as read + navigate)
-    list?.addEventListener('click', (e) => {
+    list?.addEventListener('click', async (e) => {
       const item = e.target.closest('.nc-item-row');
       if (!item) return;
 
@@ -335,13 +342,13 @@
       if (markReadBtn) {
         e.preventDefault();
         e.stopPropagation();
-        markAsRead(notificationId, item);
+        await markAsRead(notificationId, item);
         return;
       }
 
-      // Mark as read if unread
+      // Mark as read if unread, then navigate
       if (!item.classList.contains('nc-read')) {
-        markAsRead(notificationId, item);
+        await markAsRead(notificationId, item);
       }
 
       // Navigate if link exists
@@ -740,10 +747,10 @@
     if (apiUrl && csrf) {
       init({
         recipientType: isInstitute ? 'institute' : 'admin',
-        recipientId: isInstitute ? 0 : 0, // Institute ID comes from session
+        recipientId: 0,
         apiBase: {
-          admin: apiUrl.replace(/\/api\/api\.php.*/, '/notifications/api/api.php'),
-          institute: apiUrl.replace(/\/api\/api\.php.*/, '/notifications/api/api.php'),
+          admin: apiUrl,
+          institute: apiUrl,
         },
         csrfToken: csrf,
       });

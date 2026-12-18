@@ -437,12 +437,18 @@
         .then((html) => {
           const doc = new DOMParser().parseFromString(html, 'text/html');
 
-          ['listingSection', 'listingPaginationWrapper', 'listingKpiGrid', 'listingMvStatusScroll', 'fbcClearWrapper'].forEach(
+          ['listingSection', 'listingPaginationWrapper', 'listingKpiGrid', 'listingMvStatusScroll', 'fbcClearWrapper', 'mvFilterToggleBtn'].forEach(
             (id) => {
               const next = doc.getElementById(id);
               const curr = document.getElementById(id);
               if (next && curr) {
                 curr.innerHTML = next.innerHTML;
+                if (id === 'fbcClearWrapper') {
+                  curr.style.display = next.style.display || '';
+                }
+                if (id === 'mvFilterToggleBtn') {
+                  curr.className = next.className;
+                }
               }
             }
           );

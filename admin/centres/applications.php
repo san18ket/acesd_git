@@ -126,19 +126,6 @@ $appKpiCards = [
         'filter_val' => 'pending',
     ],
     [
-        'kpi_key'    => 'under_review',
-        'label'      => 'Under Review',
-        'value'      => (int)($stats['under_review'] ?? 0),
-        'sub'        => 'In evaluation',
-        'icon'       => 'fa-solid fa-magnifying-glass',
-        'icon_class' => 'icon-sky',
-        'tone'       => 'sky',
-        'selected'   => ($status === 'under_review'),
-        'clickable'  => true,
-        'filter_key' => 'status',
-        'filter_val' => 'under_review',
-    ],
-    [
         'kpi_key'    => 'approved',
         'label'      => 'Approved',
         'value'      => (int)($stats['approved'] ?? 0),
@@ -169,7 +156,6 @@ $appKpiCards = [
 $appMvPills = [
     ['label' => 'Active', 'count' => (int)(($stats['pending'] ?? 0) + ($stats['under_review'] ?? 0) + ($stats['rejected'] ?? 0)), 'active' => ($status === 'all' || $status === ''), 'filter_key' => 'status', 'filter_val' => 'all'],
     ['label' => 'Pending', 'count' => (int)($stats['pending'] ?? 0), 'active' => ($status === 'pending'), 'filter_key' => 'status', 'filter_val' => 'pending'],
-    ['label' => 'Review', 'count' => (int)($stats['under_review'] ?? 0), 'active' => ($status === 'under_review'), 'filter_key' => 'status', 'filter_val' => 'under_review'],
     ['label' => 'Approved', 'count' => (int)($stats['approved'] ?? 0), 'active' => ($status === 'approved'), 'filter_key' => 'status', 'filter_val' => 'approved'],
     ['label' => 'Rejected', 'count' => (int)($stats['rejected'] ?? 0), 'active' => ($status === 'rejected'), 'filter_key' => 'status', 'filter_val' => 'rejected'],
 ];
@@ -301,7 +287,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
     <?php endif; ?>
 
     <!-- KPI Summary Cards -->
-    <?= renderListingKpiGrid($appKpiCards, 'listingKpiGrid', 'booking-kpi-grid--5') ?>
+    <?= renderListingKpiGrid($appKpiCards, 'listingKpiGrid') ?>
 
     <!-- Desktop Compact Filter Bar -->
     <form method="GET" action="applications.php" id="listingFilterForm" class="filter-bar-compact">
@@ -393,14 +379,6 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                                 <a href="view_application.php?id=<?= (int)$r['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>
                                 <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <?php if ($st === 'pending'): ?>
-                                    <form method="POST">
-                                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                                        <input type="hidden" name="action" value="mark_review" />
-                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                        <button type="submit" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Mark Under Review</span></button>
-                                    </form>
-                                    <?php endif; ?>
                                     <button type="button" class="action-dropdown-item success"
                                         data-bs-toggle="modal" data-bs-target="#approveAppModal"
                                         data-id="<?= (int)$r['id'] ?>"
@@ -460,14 +438,6 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                             <a href="view_application.php?id=<?= (int)$r['id'] ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>
                             <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <?php if ($st === 'pending'): ?>
-                                <form method="POST">
-                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                                    <input type="hidden" name="action" value="mark_review" />
-                                    <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
-                                    <button type="submit" class="action-dropdown-item view"><i class="fas fa-search"></i> <span>Mark Under Review</span></button>
-                                </form>
-                                <?php endif; ?>
                                 <button type="button" class="action-dropdown-item success" data-bs-toggle="modal" data-bs-target="#approveAppModal"
                                     data-id="<?= (int)$r['id'] ?>" data-inquiry-no="<?= e($r['inquiry_no']) ?>"
                                     data-name="<?= e($r['institute_name']) ?>" data-email="<?= e($r['email']) ?>"

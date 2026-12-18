@@ -95,23 +95,37 @@ function listCentresAdmin(array $filters = [], int $page = 1, int $limit = 15): 
         $where[] = '`centre_type` = :centre_type';
         $params[':centre_type'] = $filters['centre_type'];
     }
+    if (isset($filters['auth_status']) && $filters['auth_status'] !== '' && $filters['auth_status'] !== 'all') {
+        $authSt = trim((string)$filters['auth_status']);
+        if (in_array($authSt, ['active', 'suspended', 'inactive'], true)) {
+            if ($authSt === 'active') {
+                $where[] = "COALESCE(`auth_status`, 'active') = 'active'";
+            } else {
+                $where[] = '`auth_status` = :auth_status';
+                $params[':auth_status'] = $authSt;
+            }
+        }
+    }
     if (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== 'all') {
         $where[] = '`status` = :status';
         $params[':status'] = ((string)$filters['status'] === '1' || $filters['status'] === 'active') ? 1 : 0;
     }
-    if (!empty($filters['state'])) {
+    if (!empty($filters['state']) && $filters['state'] !== 'all') {
         $where[] = '`state` = :state';
         $params[':state'] = trim((string)$filters['state']);
     }
     if (!empty($filters['search'])) {
         $q = '%' . trim((string)$filters['search']) . '%';
-        $where[] = '(`centre_code` LIKE :q1 OR `centre_name` LIKE :q2 OR `contact_person` LIKE :q3 OR `city` LIKE :q4 OR `state` LIKE :q5 OR `pincode` LIKE :q6)';
+        $where[] = '(`centre_code` LIKE :q1 OR `centre_name` LIKE :q2 OR `contact_person` LIKE :q3 OR `city` LIKE :q4 OR `state` LIKE :q5 OR `pincode` LIKE :q6 OR `phone` LIKE :q7 OR `email` LIKE :q8 OR COALESCE(`authorization_ref`, \'\') LIKE :q9)';
         $params[':q1'] = $q;
         $params[':q2'] = $q;
         $params[':q3'] = $q;
         $params[':q4'] = $q;
         $params[':q5'] = $q;
         $params[':q6'] = $q;
+        $params[':q7'] = $q;
+        $params[':q8'] = $q;
+        $params[':q9'] = $q;
     }
 
     $whereSql = implode(' AND ', $where);

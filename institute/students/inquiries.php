@@ -206,7 +206,9 @@ $flashErr = flashGet('inst_inq_err');
                         ?>
                         <tr>
                             <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
-                            <td class="font-semibold text-[#082038]" title="<?= e($r['full_name'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>"><?= e($r['full_name']) ?></td>
+                            <td class="font-semibold text-[#082038]" title="<?= e($r['full_name'] . ' | ' . $r['mobile'] . ' | ' . $r['email']) ?>">
+                                <a href="<?= e(instituteUrl('students/inquiry_view.php?id=' . (int)$r['id'])) ?>" class="text-[#082038] hover:text-sky-700 no-underline hover:underline"><?= e($r['full_name']) ?></a>
+                            </td>
                             <td class="col-priority-2 text-xs font-medium" title="<?= e(implode(', ', $cNames)) ?>"><?= e(implode(', ', $cNames) ?: '—') ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e($r['registration_date']) ?></td>
@@ -215,7 +217,9 @@ $flashErr = flashGet('inst_inq_err');
                             </td>
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
+                                <a href="<?= e(instituteUrl('students/inquiry_view.php?id=' . (int)$r['id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Inquiry</span></a>
                                 <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                                    <div class="action-dropdown-divider"></div>
                                     <form method="POST">
                                         <?= instituteCsrfField() ?>
                                         <input type="hidden" name="action" value="accept" />
@@ -254,7 +258,7 @@ $flashErr = flashGet('inst_inq_err');
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
                                     <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
-                                    <div class="mv-card-title truncate"><?= e($r['full_name']) ?></div>
+                                    <a href="<?= e(instituteUrl('students/inquiry_view.php?id=' . (int)$r['id'])) ?>" class="mv-card-title truncate no-underline block"><?= e($r['full_name']) ?></a>
                                 </div>
                                 <div class="mv-card-sub"><?= e($r['mobile']) ?></div>
                             </div>
@@ -266,10 +270,11 @@ $flashErr = flashGet('inst_inq_err');
                                 <span class="mv-meta-val"><?= e(implode(', ', $cNames) ?: '—') ?></span>
                             </div>
                         </div>
-                        <?php if (($st === 'Pending' && !instituteIsReadOnly()) || ($st === 'Accepted' && !empty($r['approved_student_id']))): ?>
                         <div class="mv-card-actions justify-end">
                             <?php ob_start(); ?>
+                            <a href="<?= e(instituteUrl('students/inquiry_view.php?id=' . (int)$r['id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Inquiry</span></a>
                             <?php if ($st === 'Pending' && !instituteIsReadOnly()): ?>
+                                <div class="action-dropdown-divider"></div>
                                 <form method="POST">
                                     <?= instituteCsrfField() ?>
                                     <input type="hidden" name="action" value="accept" />
@@ -288,7 +293,6 @@ $flashErr = flashGet('inst_inq_err');
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
-                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

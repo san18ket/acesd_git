@@ -21,6 +21,168 @@ function generateCertificateId(?string $year = null, ?PDO $pdo = null): string
     return sprintf('ACESD-CERT-%s-%04d', $yr, $seq);
 }
 
+/**
+ * Concurrency-safe permanent Registration Number generator: E-{sequence}.
+ * One permanent registration number per student across multiple courses.
+ */
+function allocateStudentAndEnrollmentNumbers(PDO $pdo, int $studentId, int $courseId, int $studentCourseId = 0): array
+{
+    if ($studentId <= 0 || $courseId <= 0) {
+        return ['success' => false, 'message' => 'Invalid student or course reference.'];
+    }
+
+    $startedTxn = !$pdo->inTransaction();
+    if ($startedTxn) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $stuStmt = $pdo->prepare("SELECT `id`, `student_id`, `registration_no`, `enrollment_no`, COALESCE(NULLIF(`full_name`, ''), `name`) AS full_name FROM `students` WHERE `id` = :sid LIMIT 1 FOR UPDATE");
+        $stuStmt->execute([':sid' => $studentId]);
+        $student = $stuStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$student) {
+            if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Student record not found.'];
+        }
+
+        if ($studentCourseId > 0) {
+            $scStmt = $pdo->prepare("SELECT * FROM `student_courses` WHERE `id` = :scid AND `student_id` = :sid AND `course_id` = :cid LIMIT 1 FOR UPDATE");
+            $scStmt->execute([':scid' => $studentCourseId, ':sid' => $studentId, ':cid' => $courseId]);
+        } else {
+            $scStmt = $pdo->prepare("SELECT * FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1 FOR UPDATE");
+            $scStmt->execute([':sid' => $studentId, ':cid' => $courseId]);
+        }
+        $sc = $scStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$sc) {
+            if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Student is not enrolled in this course.'];
+        }
+        $studentCourseId = (int)$sc['id'];
+
+        $coStmt = $pdo->prepare("SELECT `id`, `course_code`, COALESCE(NULLIF(`title`, ''), `name`) AS course_name FROM `courses` WHERE `id` = :cid LIMIT 1");
+        $coStmt->execute([':cid' => $courseId]);
+        $course = $coStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$course) {
+            if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Course record not found.'];
+        }
+
+        // 1. Permanent Registration No. (Reuse existing valid student registration number if present)
+        $regNo = trim((string)($student['registration_no'] ?? ''));
+        if ($regNo === '') {
+            // Check if student already received a registration number on another course row
+            $altRegStmt = $pdo->prepare("SELECT `registration_no` FROM `student_courses` WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) != '' ORDER BY `id` ASC LIMIT 1");
+            $altRegStmt->execute([':sid' => $studentId]);
+            $regNo = trim((string)($altRegStmt->fetchColumn() ?: ''));
+        }
+        $regReused = ($regNo !== '');
+
+        if ($regNo === '') {
+            do {
+                $regSeq = nextAtomicSequence(
+                    $pdo,
+                    'student_reg_no:E',
+                    static function (PDO $db): int {
+                        $q1 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `students` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
+                        $q2 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `student_courses` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
+                        $q3 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `certificates` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
+                        return max($q1, $q2, $q3);
+                    }
+                );
+                $cand = sprintf('E-%04d', $regSeq);
+                $dupChk = $pdo->prepare("SELECT `id` FROM `students` WHERE `registration_no` = :r AND `id` != :sid LIMIT 1");
+                $dupChk->execute([':r' => $cand, ':sid' => $studentId]);
+            } while ($dupChk->fetchColumn());
+            $regNo = $cand;
+        }
+
+        // 2. Course Enrollment No.: ACE/{enrollment_year}/{course_code}/{sequence}
+        $enrollNo = trim((string)($sc['enrollment_no'] ?? ''));
+        $enrollReused = ($enrollNo !== '');
+
+        if ($enrollNo === '') {
+            $rawCode = strtoupper(trim((string)($course['course_code'] ?? '')));
+            $cleanCode = (string)preg_replace('/[^A-Z0-9\-]/', '', $rawCode);
+            if ($cleanCode === '' || preg_match('/^AC-[A-F0-9]{12}$/', $cleanCode)) {
+                if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
+                return [
+                    'success' => false,
+                    'message' => "Course Code is missing or unconfigured for course '{$course['course_name']}'. Please configure a valid short Course Code (e.g., PY, C, CPP, JAVA) before generating Enrollment Numbers.",
+                ];
+            }
+
+            $enrolledRaw = trim((string)($sc['enrolled_at'] ?? $sc['created_at'] ?? ''));
+            $enrTs = $enrolledRaw !== '' ? strtotime($enrolledRaw) : false;
+            $enrYear = ($enrTs !== false) ? date('Y', $enrTs) : date('Y');
+            $seqKey  = "course_enroll_no:{$enrYear}:{$cleanCode}";
+            $prefix  = "ACE/{$enrYear}/{$cleanCode}/";
+
+            do {
+                $enrSeq = nextAtomicSequence(
+                    $pdo,
+                    $seqKey,
+                    static function (PDO $db) use ($prefix): int {
+                        $like = $prefix . '%';
+                        $s1 = $db->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `student_courses` WHERE `enrollment_no` LIKE :p AND `enrollment_no` REGEXP '^ACE/[0-9]{4}/[^/]+/[0-9]+$'");
+                        $s1->execute([':p' => $like]);
+                        $s2 = $db->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `certificates` WHERE `enrollment_no` LIKE :p AND `enrollment_no` REGEXP '^ACE/[0-9]{4}/[^/]+/[0-9]+$'");
+                        $s2->execute([':p' => $like]);
+                        return max((int)$s1->fetchColumn(), (int)$s2->fetchColumn());
+                    }
+                );
+                $candEnr = sprintf('ACE/%s/%s/%02d', $enrYear, $cleanCode, $enrSeq);
+                $dupE = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE `enrollment_no` = :e AND `id` != :scid LIMIT 1");
+                $dupE->execute([':e' => $candEnr, ':scid' => $studentCourseId]);
+            } while ($dupE->fetchColumn());
+            $enrollNo = $candEnr;
+        }
+
+        // Persist safely onto students & student_courses (checking unique guard cols without breaking legacy duplicate rows)
+        $stuUpdSql = "UPDATE `students` SET `registration_no` = :reg";
+        $stuParams = [':reg' => $regNo, ':sid' => $studentId];
+        $dupRegUniq = $pdo->prepare("SELECT `id` FROM `students` WHERE (`registration_no` = :r1 OR `reg_no_unique` = :r2) AND `id` != :sid LIMIT 1");
+        $dupRegUniq->execute([':r1' => $regNo, ':r2' => $regNo, ':sid' => $studentId]);
+        if (!$dupRegUniq->fetchColumn()) {
+            $stuUpdSql .= ", `reg_no_unique` = :reg_u";
+            $stuParams[':reg_u'] = $regNo;
+        }
+        if (trim((string)($student['enrollment_no'] ?? '')) === '') {
+            $stuUpdSql .= ", `enrollment_no` = :enr";
+            $stuParams[':enr'] = $enrollNo;
+        }
+        $stuUpdSql .= " WHERE `id` = :sid";
+        $pdo->prepare($stuUpdSql)->execute($stuParams);
+
+        $scUpdSql = "UPDATE `student_courses` SET `registration_no` = :reg, `enrollment_no` = :enr";
+        $scParams = [':reg' => $regNo, ':enr' => $enrollNo, ':scid' => $studentCourseId];
+        $dupEnrUniq = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE (`enrollment_no` = :e1 OR `enr_no_unique` = :e2) AND `id` != :scid LIMIT 1");
+        $dupEnrUniq->execute([':e1' => $enrollNo, ':e2' => $enrollNo, ':scid' => $studentCourseId]);
+        if (!$dupEnrUniq->fetchColumn()) {
+            $scUpdSql .= ", `enr_no_unique` = :enr_u";
+            $scParams[':enr_u'] = $enrollNo;
+        }
+        $scUpdSql .= " WHERE `id` = :scid";
+        $pdo->prepare($scUpdSql)->execute($scParams);
+
+        if ($startedTxn) {
+            $pdo->commit();
+        }
+        return [
+            'success'            => true,
+            'student_course_id'  => $studentCourseId,
+            'registration_no'    => $regNo,
+            'enrollment_no'      => $enrollNo,
+            'registration_reused' => $regReused,
+            'enrollment_reused'  => $enrollReused,
+        ];
+    } catch (Throwable $e) {
+        if ($startedTxn && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('allocateStudentAndEnrollmentNumbers failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to generate Registration & Enrollment Numbers.'];
+    }
+}
+
 function recalculateStudentStatus(int $studentId): string
 {
     $pdo       = getPdo();
@@ -157,7 +319,10 @@ function certifyStudentCourse(
     ?int $issuedBy = null,
     string $grade = '',
     ?string $registrationNo = null,
-    ?string $enrollmentNo = null
+    ?string $enrollmentNo = null,
+    ?int $centreId = null,
+    ?int $studentCourseId = null,
+    ?int $certificateRequestId = null
 ): array {
     if ($studentId <= 0) {
         return ['success' => false, 'message' => 'Invalid student.'];
@@ -175,34 +340,44 @@ function certifyStudentCourse(
         return ['success' => false, 'message' => 'Course not found.'];
     }
 
-    $pdo         = getPdo();
-    $enrollCheck = $pdo->prepare('SELECT `id` FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1');
-    $enrollCheck->execute([':sid' => $studentId, ':cid' => $courseId]);
-    if (!$enrollCheck->fetch()) {
-        return ['success' => false, 'message' => 'Student is not enrolled in this course.'];
-    }
-
-    $existCheck = $pdo->prepare('
-        SELECT c.`id`
-        FROM `certificates` c
-        LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
-        WHERE c.`student_id` = :sid AND COALESCE(cc.`course_id`, c.`course_id`) = :cid AND c.`status` = "valid"
-        LIMIT 1
-    ');
-    $existCheck->execute([':sid' => $studentId, ':cid' => $courseId]);
-    if ($existCheck->fetch()) {
-        return ['success' => false, 'message' => 'This course is already certified for this student.'];
-    }
-
+    $pdo = getPdo();
     $startedTxn = !$pdo->inTransaction();
     if ($startedTxn) {
         $pdo->beginTransaction();
     }
     try {
-        $regVal = mb_substr(trim((string)($registrationNo ?? '')), 0, 100);
-        $enrVal = mb_substr(trim((string)($enrollmentNo ?? '')), 0, 100);
+        $enrollCheck = $pdo->prepare('SELECT `id`, `centre_id`, `registration_no`, `enrollment_no`, `status` FROM `student_courses` WHERE `student_id` = :sid AND `course_id` = :cid LIMIT 1 FOR UPDATE');
+        $enrollCheck->execute([':sid' => $studentId, ':cid' => $courseId]);
+        $scRow = $enrollCheck->fetch(PDO::FETCH_ASSOC);
+        if (!$scRow) {
+            if ($startedTxn) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Student is not enrolled in this course.'];
+        }
+        $studentCourseId = $studentCourseId ?: (int)$scRow['id'];
+        $centreId        = $centreId ?: (!empty($scRow['centre_id']) ? (int)$scRow['centre_id'] : null);
 
-        $updSC = $pdo->prepare('UPDATE `student_courses` SET `registration_no` = :reg, `enrollment_no` = :enr, `certification_status` = "certified" WHERE `student_id` = :sid AND `course_id` = :cid');
+        $existCheck = $pdo->prepare('
+            SELECT c.`id`
+            FROM `certificates` c
+            LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
+            WHERE c.`student_id` = :sid AND COALESCE(cc.`course_id`, c.`course_id`) = :cid AND c.`status` = "valid"
+            LIMIT 1
+            FOR UPDATE
+        ');
+        $existCheck->execute([':sid' => $studentId, ':cid' => $courseId]);
+        if ($existCheck->fetch()) {
+            if ($startedTxn) $pdo->rollBack();
+            return ['success' => false, 'message' => 'This course is already certified for this student.'];
+        }
+
+        $regVal = mb_substr(trim((string)($registrationNo ?: $scRow['registration_no'] ?: ($student['registration_no'] ?? ''))), 0, 100);
+        $enrVal = mb_substr(trim((string)($enrollmentNo ?: $scRow['enrollment_no'] ?: ($student['enrollment_no'] ?? ''))), 0, 100);
+        if ($regVal === '' || $enrVal === '') {
+            if ($startedTxn) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Both Registration No. and Enrollment No. must be generated before issuing a certificate.'];
+        }
+
+        $updSC = $pdo->prepare('UPDATE `student_courses` SET `registration_no` = :reg, `enrollment_no` = :enr, `certification_status` = "certified", `status` = CASE WHEN `status` = "active" THEN "certified" WHEN `status` = "completed" THEN "certified" ELSE `status` END WHERE `student_id` = :sid AND `course_id` = :cid');
         $updSC->execute([':reg' => $regVal, ':enr' => $enrVal, ':sid' => $studentId, ':cid' => $courseId]);
 
         if (empty($student['registration_no']) || empty($student['enrollment_no'])) {
@@ -216,16 +391,67 @@ function certifyStudentCourse(
         $issueDate     = date('Y-m-d');
         $gradeVal      = normalizeText($grade, 10);
 
+        // Load active PUBLISHED template (never draft!) and freeze immutable snapshots
+        $pubTpl      = function_exists('getPublishedCertificateTemplate') ? getPublishedCertificateTemplate($pdo) : ['id' => 0, 'version_number' => 1, 'settings' => []];
+        $tplVerId    = !empty($pubTpl['id']) ? (int)$pubTpl['id'] : null;
+        $tplVerNo    = (int)($pubTpl['version_number'] ?? 1);
+        $tplSettings = is_array($pubTpl['settings'] ?? null) ? $pubTpl['settings'] : [];
+
+        $centreName = 'ACESD';
+        if ($centreId !== null && $centreId > 0) {
+            $ceStmt = $pdo->prepare('SELECT `centre_name` FROM `centres` WHERE `id` = :cid LIMIT 1');
+            $ceStmt->execute([':cid' => $centreId]);
+            $cName = trim((string)($ceStmt->fetchColumn() ?: ''));
+            if ($cName !== '') {
+                $centreName = $cName;
+            }
+        }
+
+        $verifyUrl = $enrVal !== ''
+            ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrVal))
+            : appFullUrl('verify-certificate.php?id=' . rawurlencode($certificateId));
+        $contentSnapshot = [
+            'certificate_id'   => $certificateId,
+            'student_id'       => $studentId,
+            'student_code'     => (string)($student['student_id'] ?? ''),
+            'student_name'     => (string)($student['full_name'] ?? $student['name'] ?? ''),
+            'course_id'        => $courseId,
+            'course_name'      => (string)($course['title'] ?? $course['name'] ?? ''),
+            'course_code'      => (string)($course['course_code'] ?? ''),
+            'grade'            => $gradeVal,
+            'registration_no'  => $regVal,
+            'enrollment_no'    => $enrVal,
+            'issue_date'       => $issueDate,
+            'place'            => (string)($tplSettings['default_place'] ?? 'Nagpur, Maharashtra'),
+            'centre_id'        => $centreId,
+            'institute_name'   => $centreName,
+            'verification_url' => $verifyUrl,
+            'template_version' => $tplVerNo,
+        ];
+
+        $contentJson  = json_encode($contentSnapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $templateJson = json_encode($tplSettings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
         $stmt = $pdo->prepare('
             INSERT INTO `certificates`
-            (`certificate_id`, `student_id`, `course_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`, `grade`)
+            (`certificate_id`, `student_id`, `course_id`, `student_course_id`, `certificate_request_id`,
+             `template_version_id`, `template_version_no`, `content_snapshot_json`, `template_snapshot_json`,
+             `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`, `grade`)
             VALUES
-            (:cert_id, :sid, :course_id, :reg, :enr, :idate, "valid", :issued_by, :grade)
+            (:cert_id, :sid, :course_id, :sc_id, :creq_id,
+             :tpl_vid, :tpl_vno, :csnap, :tsnap,
+             :reg, :enr, :idate, "valid", :issued_by, :grade)
         ');
         $stmt->execute([
             ':cert_id'   => $certificateId,
             ':sid'       => $studentId,
             ':course_id' => $courseId,
+            ':sc_id'     => $studentCourseId,
+            ':creq_id'   => $certificateRequestId,
+            ':tpl_vid'   => $tplVerId,
+            ':tpl_vno'   => $tplVerNo,
+            ':csnap'     => $contentJson,
+            ':tsnap'     => $templateJson,
             ':reg'       => $regVal,
             ':enr'       => $enrVal,
             ':idate'     => $issueDate,
@@ -294,36 +520,49 @@ function markCertificateDelivered(int $certDbId, int $adminId): array
         }
         $pdo->prepare("UPDATE `certificates` SET `delivery_status` = 'delivered', `delivered_at` = NOW(), `delivered_by` = :uid WHERE `id` = :id")
             ->execute([':uid' => $adminId > 0 ? $adminId : null, ':id' => $certDbId]);
-        $pdo->commit();
+        
+        // Log admin activity before commit (part of transaction)
         if (function_exists('logAdminActivity')) {
             logAdminActivity('certificate_delivered', 'certificate', $certDbId, "Marked physical certificate {$row['certificate_id']} as Delivered.", $adminId > 0 ? $adminId : null);
         }
+        
+        $pdo->commit();
+        
+        // Create notification AFTER commit - if it fails, delivery status is still updated
         if (function_exists('createNotification')) {
-            // Get institute and student info for notification
-            $certInfo = $pdo->prepare('
-                SELECT c.`centre_id`, c.`student_id`, cr.`request_no`, s.`student_id` AS student_code, s.`full_name`, s.`name`
-                FROM `certificates` c
-                LEFT JOIN `certificate_requests` cr ON cr.`certificate_id` = c.`id`
-                LEFT JOIN `students` s ON s.`id` = c.`student_id`
-                WHERE c.`id` = :id
-                LIMIT 1
-            ');
-            $certInfo->execute([':id' => $certDbId]);
-            $cinfo = $certInfo->fetch();
-            if ($cinfo && $cinfo['centre_id']) {
-                $studentName = $cinfo['full_name'] ?: $cinfo['name'];
-                createNotification(
-                    'institute',
-                    (int)$cinfo['centre_id'],
-                    'certificate_delivered',
-                    'Certificate Delivered',
-                    "Physical certificate {$row['certificate_id']} for {$studentName} (Student: {$cinfo['student_code']}) has been marked as delivered.",
-                    instituteUrl('certificates/requests.php?status=issued&search=' . urlencode((string)$cinfo['request_no'])),
-                    'certificate',
-                    (int)$cinfo['id']
-                );
+            try {
+                // Authoritative institute & student lookup without redundant certificates.centre_id column
+                $certInfo = $pdo->prepare('
+                    SELECT c.`id` AS cert_db_id, COALESCE(cr.`centre_id`, sc.`centre_id`) AS centre_id,
+                           c.`student_id`, cr.`request_no`, s.`student_id` AS student_code, s.`full_name`, s.`name`
+                    FROM `certificates` c
+                    LEFT JOIN `certificate_requests` cr ON (cr.`certificate_id` = c.`id` OR cr.`id` = c.`certificate_request_id`)
+                    LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = c.`course_id`))
+                    LEFT JOIN `students` s ON s.`id` = c.`student_id`
+                    WHERE c.`id` = :id
+                    LIMIT 1
+                ');
+                $certInfo->execute([':id' => $certDbId]);
+                $cinfo = $certInfo->fetch();
+                if ($cinfo && !empty($cinfo['centre_id'])) {
+                    $studentName = $cinfo['full_name'] ?: $cinfo['name'];
+                    createNotification(
+                        'institute',
+                        (int)$cinfo['centre_id'],
+                        'certificate_delivered',
+                        'Certificate Delivered',
+                        "Physical certificate {$row['certificate_id']} for {$studentName} (Student: {$cinfo['student_code']}) has been marked as delivered.",
+                        instituteUrl('certificates/requests.php?status=issued&search=' . urlencode((string)($cinfo['request_no'] ?? $row['certificate_id']))),
+                        'certificate',
+                        (int)$cinfo['cert_db_id']
+                    );
+                }
+            } catch (Throwable $e) {
+                // Notification failure should not affect delivery status
+                logAppError('Certificate delivery notification failed: ' . $e->getMessage());
             }
         }
+        
         return ['success' => true, 'message' => "Certificate {$row['certificate_id']} marked as Delivered."];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -334,7 +573,209 @@ function markCertificateDelivered(int $certDbId, int $adminId): array
     }
 }
 
-function revokeCertificateByCode(string $certificateCode): bool
+/**
+ * Explicitly confirm admin visual preview review before sharing digitally with institute.
+ */
+function confirmCertificatePreviewReview(int $certDbId, int $adminId, string $notes = ''): array
+{
+    if ($certDbId <= 0 || $adminId <= 0) {
+        return ['success' => false, 'message' => 'Invalid certificate or administrator reference.'];
+    }
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('
+            SELECT c.`id`, c.`certificate_id`, c.`status`, c.`preview_reviewed`,
+                   COALESCE(cr.`centre_id`, sc.`centre_id`) AS owner_centre_id
+            FROM `certificates` c
+            LEFT JOIN `certificate_requests` cr ON (cr.`certificate_id` = c.`id` OR cr.`id` = c.`certificate_request_id`)
+            LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = c.`course_id`))
+            WHERE c.`id` = :id
+            LIMIT 1
+            FOR UPDATE
+        ');
+        $stmt->execute([':id' => $certDbId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Certificate not found.'];
+        }
+        if (strtolower((string)$row['status']) !== 'valid') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Only valid certificates can be confirmed for sharing.'];
+        }
+        if ((int)($row['preview_reviewed'] ?? 0) !== 1) {
+            $pdo->prepare("UPDATE `certificates` SET `preview_reviewed` = 1, `preview_reviewed_at` = NOW(), `preview_reviewed_by` = :aid WHERE `id` = :id")
+                ->execute([':aid' => $adminId, ':id' => $certDbId]);
+            $pdo->prepare("INSERT INTO `certificate_sharing_logs` (`certificate_id`, `centre_id`, `action`, `acted_by`, `notes`) VALUES (:cid, :ceid, 'preview_reviewed', :aid, :notes)")
+                ->execute([
+                    ':cid'   => $certDbId,
+                    ':ceid'  => !empty($row['owner_centre_id']) ? (int)$row['owner_centre_id'] : null,
+                    ':aid'   => $adminId,
+                    ':notes' => $notes !== '' ? mb_substr($notes, 0, 500) : 'Main admin confirmed visual preview review.',
+                ]);
+        }
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity('certificate_preview_reviewed', 'certificate', $certDbId, "Confirmed preview review for certificate {$row['certificate_id']}.", $adminId);
+        }
+        return ['success' => true, 'message' => 'Certificate preview review confirmed. Ready to send to institute.'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        logAppError('confirmCertificatePreviewReview failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to confirm preview review.'];
+    }
+}
+
+/**
+ * Share an official certificate digitally with its owning institute (idempotent).
+ * When $confirmPreviewOnShare is true (from explicit admin confirmation modal),
+ * confirms preview review alongside sharing and records both actions in the audit log.
+ */
+function shareCertificateWithInstitute(int $certDbId, int $adminId, string $notes = '', bool $confirmPreviewOnShare = false): array
+{
+    if ($certDbId <= 0 || $adminId <= 0) {
+        return ['success' => false, 'message' => 'Invalid certificate or administrator reference.'];
+    }
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('
+            SELECT c.*,
+                   COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS student_name,
+                   COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name,
+                   COALESCE(cr.`centre_id`, sc.`centre_id`) AS owner_centre_id,
+                   ce.`centre_name`, ce.`centre_code`, ce.`centre_type`, ce.`auth_status`, ce.`status` AS centre_active_flag
+            FROM `certificates` c
+            INNER JOIN `students` s ON s.`id` = c.`student_id`
+            LEFT JOIN `courses` co ON co.`id` = c.`course_id`
+            LEFT JOIN `certificate_requests` cr ON (cr.`certificate_id` = c.`id` OR cr.`id` = c.`certificate_request_id`)
+            LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = c.`course_id`))
+            LEFT JOIN `centres` ce ON ce.`id` = COALESCE(cr.`centre_id`, sc.`centre_id`)
+            WHERE c.`id` = :id
+            LIMIT 1
+            FOR UPDATE
+        ');
+        $stmt->execute([':id' => $certDbId]);
+        $cert = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$cert) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Certificate record not found.'];
+        }
+        if (strtolower((string)$cert['status']) !== 'valid') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Revoked certificates cannot be shared with an institute.'];
+        }
+        $centreId = (int)($cert['owner_centre_id'] ?? 0);
+        if ($centreId <= 0 || empty($cert['centre_name']) || ($cert['centre_type'] ?? '') !== 'authorised_centre') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'This certificate belongs to a direct/self-registered student without an authorized training institute.'];
+        }
+        if ((int)($cert['preview_reviewed'] ?? 0) !== 1) {
+            if (!$confirmPreviewOnShare) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Please preview and click "Confirm Preview Review" before sending this certificate to the institute.'];
+            }
+            $pdo->prepare("UPDATE `certificates` SET `preview_reviewed` = 1, `preview_reviewed_at` = NOW(), `preview_reviewed_by` = :aid WHERE `id` = :id")
+                ->execute([':aid' => $adminId, ':id' => $certDbId]);
+            $pdo->prepare("INSERT INTO `certificate_sharing_logs` (`certificate_id`, `centre_id`, `action`, `acted_by`, `notes`) VALUES (:cid, :ceid, 'preview_reviewed', :aid, :notes)")
+                ->execute([
+                    ':cid'   => $certDbId,
+                    ':ceid'  => $centreId,
+                    ':aid'   => $adminId,
+                    ':notes' => 'Preview confirmed while sending digital certificate to institute.',
+                ]);
+        }
+
+        // Idempotent guard: already shared with this institute
+        if ((int)($cert['shared_with_institute'] ?? 0) === 1 && (int)($cert['shared_centre_id'] ?? 0) === $centreId) {
+            $pdo->commit();
+            return [
+                'success'        => true,
+                'already_shared' => true,
+                'message'        => "Certificate {$cert['certificate_id']} is already shared with {$cert['centre_name']}.",
+                'centre_id'      => $centreId,
+                'centre_name'    => $cert['centre_name'],
+            ];
+        }
+
+        $pdo->prepare("
+            UPDATE `certificates`
+            SET `shared_with_institute` = 1,
+                `shared_centre_id` = :cid,
+                `shared_at` = NOW(),
+                `shared_by` = :aid
+            WHERE `id` = :id
+        ")->execute([':cid' => $centreId, ':aid' => $adminId, ':id' => $certDbId]);
+
+        $pdo->prepare("INSERT INTO `certificate_sharing_logs` (`certificate_id`, `centre_id`, `action`, `acted_by`, `notes`) VALUES (:cid, :ceid, 'shared', :aid, :notes)")
+            ->execute([
+                ':cid'   => $certDbId,
+                ':ceid'  => $centreId,
+                ':aid'   => $adminId,
+                ':notes' => $notes !== '' ? mb_substr($notes, 0, 500) : "Shared digitally with {$cert['centre_name']}.",
+            ]);
+
+        $pdo->commit();
+
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity(
+                'certificate_shared_institute',
+                'certificate',
+                $certDbId,
+                "Shared certificate {$cert['certificate_id']} digitally with institute {$cert['centre_name']} ({$cert['centre_code']}).",
+                $adminId
+            );
+        }
+        if (function_exists('createNotification')) {
+            $certCode = (string)$cert['certificate_id'];
+            $stuName  = (string)$cert['student_name'];
+            $cName    = (string)($cert['course_name'] ?? 'Course');
+            createNotification(
+                'institute',
+                $centreId,
+                'certificate_shared',
+                'Digital Certificate Received',
+                "Official certificate {$certCode} for {$stuName} ({$cName}) has been shared by ACESD and is ready to preview & print.",
+                instituteUrl('certificates/view.php?id=' . urlencode($certCode)),
+                'certificate',
+                $certDbId
+            );
+        }
+
+        return [
+            'success'        => true,
+            'already_shared' => false,
+            'message'        => "Certificate {$cert['certificate_id']} shared successfully with {$cert['centre_name']}.",
+            'centre_id'      => $centreId,
+            'centre_name'    => $cert['centre_name'],
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        logAppError('shareCertificateWithInstitute failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to share certificate with institute.'];
+    }
+}
+
+function getCertificateSharingHistory(int $certDbId): array
+{
+    if ($certDbId <= 0) {
+        return [];
+    }
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare("
+        SELECT l.*, ce.`centre_name`, ce.`centre_code`, u.`name` AS admin_name
+        FROM `certificate_sharing_logs` l
+        LEFT JOIN `centres` ce ON ce.`id` = l.`centre_id`
+        LEFT JOIN `users` u ON u.`id` = l.`acted_by`
+        WHERE l.`certificate_id` = :cid
+        ORDER BY l.`id` DESC
+    ");
+    $stmt->execute([':cid' => $certDbId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}
+
+function revokeCertificateByCode(string $certificateCode, int $adminId = 0, string $reason = ''): bool
 {
     $certCode = trim($certificateCode);
     if ($certCode === '') {
@@ -344,9 +785,18 @@ function revokeCertificateByCode(string $certificateCode): bool
     $pdo = getPdo();
     $pdo->beginTransaction();
     try {
-        $find = $pdo->prepare('SELECT `id`, `student_id`, `course_id` FROM `certificates` WHERE `certificate_id` = :cid LIMIT 1');
+        $find = $pdo->prepare('
+            SELECT c.`id`, c.`student_id`, c.`course_id`, c.`shared_with_institute`, c.`shared_centre_id`,
+                   COALESCE(c.`shared_centre_id`, cr.`centre_id`, sc.`centre_id`) AS resolved_centre_id
+            FROM `certificates` c
+            LEFT JOIN `certificate_requests` cr ON (cr.`certificate_id` = c.`id` OR cr.`id` = c.`certificate_request_id`)
+            LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = c.`course_id`))
+            WHERE c.`certificate_id` = :cid
+            LIMIT 1
+            FOR UPDATE
+        ');
         $find->execute([':cid' => $certCode]);
-        $certData = $find->fetch();
+        $certData = $find->fetch(PDO::FETCH_ASSOC);
         if (!$certData) {
             $pdo->rollBack();
             return false;
@@ -366,8 +816,22 @@ function revokeCertificateByCode(string $certificateCode): bool
             }
         }
 
-        $upd = $pdo->prepare('UPDATE `certificates` SET `status` = "revoked" WHERE `certificate_id` = :cid');
-        $upd->execute([':cid' => $certCode]);
+        $cleanReason = trim($reason) !== '' ? mb_substr(trim($reason), 0, 500) : 'Revoked by administration';
+        $upd = $pdo->prepare('UPDATE `certificates` SET `status` = "revoked", `revoked_at` = NOW(), `revoked_by` = :aid, `revocation_reason` = :reason WHERE `certificate_id` = :cid');
+        $upd->execute([
+            ':aid'    => $adminId > 0 ? $adminId : null,
+            ':reason' => $cleanReason,
+            ':cid'    => $certCode,
+        ]);
+
+        $shareCentre = (int)($certData['resolved_centre_id'] ?? $certData['shared_centre_id'] ?? 0);
+        $pdo->prepare("INSERT INTO `certificate_sharing_logs` (`certificate_id`, `centre_id`, `action`, `acted_by`, `notes`) VALUES (:cid, :ceid, 'revoked', :aid, :notes)")
+            ->execute([
+                ':cid'   => (int)$certData['id'],
+                ':ceid'  => $shareCentre > 0 ? $shareCentre : null,
+                ':aid'   => $adminId > 0 ? $adminId : null,
+                ':notes' => $cleanReason,
+            ]);
 
         recalculateStudentStatus((int)$certData['student_id']);
         $pdo->commit();
@@ -377,7 +841,20 @@ function revokeCertificateByCode(string $certificateCode): bool
                 'certificate_revoked',
                 'certificate',
                 (int)$certData['id'],
-                'Revoked certificate ' . $certCode
+                'Revoked certificate ' . $certCode . ($reason !== '' ? " ({$cleanReason})" : ''),
+                $adminId > 0 ? $adminId : null
+            );
+        }
+        if ((int)($certData['shared_with_institute'] ?? 0) === 1 && $shareCentre > 0 && function_exists('createNotification')) {
+            createNotification(
+                'institute',
+                $shareCentre,
+                'certificate_revoked',
+                'Shared Certificate Revoked',
+                "Official certificate {$certCode} has been revoked by ACESD administration and is no longer valid for printing or verification.",
+                instituteUrl('students/completed.php?search=' . urlencode($certCode)),
+                'certificate',
+                (int)$certData['id']
             );
         }
 
@@ -456,6 +933,19 @@ function findCertificateByCode(string $certificateCode): ?array
     $row['course_name']     = implode(', ', $courses);
     $row['registration_no'] = !empty($row['registration_no']) ? $row['registration_no'] : ($scReg !== '' ? $scReg : (string)($row['stu_reg_no'] ?? ''));
     $row['enrollment_no']   = !empty($row['enrollment_no']) ? $row['enrollment_no'] : ($scEnr !== '' ? $scEnr : (string)($row['stu_enr_no'] ?? ''));
+
+    // Preserve immutable snapshot identity for public verification & official display when present
+    if (!empty($row['content_snapshot_json'])) {
+        $snap = json_decode((string)$row['content_snapshot_json'], true);
+        if (is_array($snap)) {
+            if (!empty($snap['student_name'])) $row['full_name'] = (string)$snap['student_name'];
+            if (!empty($snap['course_name'])) $row['course_name'] = (string)$snap['course_name'];
+            if (!empty($snap['registration_no'])) $row['registration_no'] = (string)$snap['registration_no'];
+            if (!empty($snap['enrollment_no'])) $row['enrollment_no'] = (string)$snap['enrollment_no'];
+            if (array_key_exists('grade', $snap) && $snap['grade'] !== '') $row['grade'] = (string)$snap['grade'];
+            if (!empty($snap['issue_date'])) $row['issue_date'] = (string)$snap['issue_date'];
+        }
+    }
     return $row;
 }
 
@@ -493,6 +983,200 @@ function verifyCertificateCode(string $certificateCode): array
     ];
 }
 
+/**
+ * Strict course-wise public certificate verification by Enrollment Number.
+ * Matches exact course enrollment and its issued official certificate without exposing private student data.
+ *
+ * @return array<string, mixed>
+ */
+function verifyCertificateByEnrollmentNo(string $enrollmentNo): array
+{
+    $normalized = trim($enrollmentNo);
+    if ($normalized === '') {
+        return ['valid' => false, 'status' => 'missing', 'message' => 'Missing enrollment number.'];
+    }
+    if (mb_strlen($normalized) > 100 || !preg_match('/^[A-Za-z0-9\/\-\s._]+$/', $normalized)) {
+        return ['valid' => false, 'status' => 'malformed', 'message' => 'Invalid enrollment number format. Use letters, numbers, hyphens, or slashes only.'];
+    }
+
+    $pdo  = getPdo();
+    $stmt = $pdo->prepare('
+        SELECT c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`student_course_id`,
+               c.`registration_no`, c.`enrollment_no`, c.`issue_date`, c.`status`, c.`grade`,
+               c.`delivery_status`, c.`delivered_at`, c.`content_snapshot_json`,
+               COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name,
+               s.`student_id` AS student_code,
+               s.`registration_no` AS stu_reg_no,
+               COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name,
+               sc.`registration_no` AS sc_reg_no,
+               sc.`enrollment_no` AS sc_enr_no
+        FROM `certificates` c
+        INNER JOIN `students` s ON s.`id` = c.`student_id`
+        LEFT JOIN `courses` co ON co.`id` = c.`course_id`
+        LEFT JOIN `student_courses` sc ON sc.`id` = c.`student_course_id`
+        WHERE UPPER(TRIM(COALESCE(c.`enrollment_no`, ""))) = UPPER(:e1)
+           OR UPPER(TRIM(COALESCE(sc.`enrollment_no`, ""))) = UPPER(:e2)
+        ORDER BY c.`id` DESC
+    ');
+    $stmt->execute([':e1' => $normalized, ':e2' => $normalized]);
+    $rawMatches = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Hydrate each match with snapshot & course fallback
+    $matches = [];
+    $seenIds = [];
+    foreach ($rawMatches as $row) {
+        $cidInt = (int)$row['id'];
+        if (isset($seenIds[$cidInt])) {
+            continue;
+        }
+        $seenIds[$cidInt] = true;
+
+        $courseName = trim((string)($row['course_name'] ?? ''));
+        if ($courseName === '') {
+            $ccStmt = $pdo->prepare('
+                SELECT COALESCE(NULLIF(co.`title`, ""), co.`name`) AS title
+                FROM `certificate_courses` cc
+                INNER JOIN `courses` co ON co.`id` = cc.`course_id`
+                WHERE cc.`certificate_id` = :id
+                ORDER BY title ASC
+            ');
+            $ccStmt->execute([':id' => $cidInt]);
+            $titles = array_values(array_filter(array_map('trim', $ccStmt->fetchAll(PDO::FETCH_COLUMN))));
+            $courseName = implode(', ', $titles);
+        }
+
+        $regNo = trim((string)($row['registration_no'] ?? ''));
+        if ($regNo === '') {
+            $regNo = trim((string)($row['sc_reg_no'] ?? '')) ?: trim((string)($row['stu_reg_no'] ?? ''));
+        }
+        $enrNo = trim((string)($row['enrollment_no'] ?? ''));
+        if ($enrNo === '') {
+            $enrNo = trim((string)($row['sc_enr_no'] ?? ''));
+        }
+        $stuName = (string)($row['full_name'] ?? '');
+        $grade   = (string)($row['grade'] ?? '');
+        $issDate = (string)($row['issue_date'] ?? '');
+
+        if (!empty($row['content_snapshot_json'])) {
+            $snap = json_decode((string)$row['content_snapshot_json'], true);
+            if (is_array($snap)) {
+                if (!empty($snap['student_name'])) $stuName = (string)$snap['student_name'];
+                if (!empty($snap['course_name'])) $courseName = (string)$snap['course_name'];
+                if (!empty($snap['registration_no'])) $regNo = (string)$snap['registration_no'];
+                if (!empty($snap['enrollment_no'])) $enrNo = (string)$snap['enrollment_no'];
+                if (array_key_exists('grade', $snap) && $snap['grade'] !== '') $grade = (string)$snap['grade'];
+                if (!empty($snap['issue_date'])) $issDate = (string)$snap['issue_date'];
+            }
+        }
+
+        $matches[] = [
+            'id'              => $cidInt,
+            'certificate_id'  => (string)$row['certificate_id'],
+            'student_id'      => (int)$row['student_id'],
+            'course_id'       => (int)($row['course_id'] ?? 0),
+            'student_name'    => $stuName,
+            'student_code'    => (string)($row['student_code'] ?? ''),
+            'registration_no' => $regNo,
+            'enrollment_no'   => $enrNo,
+            'course_name'     => $courseName !== '' ? $courseName : 'Certified Programme',
+            'grade'           => $grade,
+            'issue_date'      => $issDate,
+            'status_raw'      => strtolower((string)($row['status'] ?? 'valid')),
+            'delivery_status' => (string)($row['delivery_status'] ?? 'issued'),
+            'delivered_at'    => $row['delivered_at'] ?? null,
+        ];
+    }
+
+    if (!empty($matches)) {
+        $validMatches   = array_values(array_filter($matches, static fn(array $m): bool => $m['status_raw'] === 'valid'));
+        $revokedMatches = array_values(array_filter($matches, static fn(array $m): bool => $m['status_raw'] === 'revoked'));
+
+        // Ambiguous legacy duplicate enrollment number check (multiple distinct valid certs or different student/course certs)
+        $distinctSubjects = [];
+        foreach ($matches as $m) {
+            $distinctSubjects[$m['student_id'] . ':' . $m['course_id']] = true;
+        }
+        if (count($validMatches) > 1 || (count($matches) > 1 && count($distinctSubjects) > 1)) {
+            return [
+                'valid'         => false,
+                'status'        => 'ambiguous',
+                'message'       => 'Multiple legacy certificate records share this enrollment number. Please verify using the exact Certificate ID printed on your certificate.',
+                'enrollment_no' => $normalized,
+            ];
+        }
+
+        if (count($validMatches) === 1) {
+            $m = $validMatches[0];
+            return [
+                'valid'           => true,
+                'status'          => 'valid',
+                'message'         => 'Certificate Verified',
+                'certificate_id'  => $m['certificate_id'],
+                'student_name'    => $m['student_name'],
+                'student_id'      => $m['student_code'],
+                'student_code'    => $m['student_code'],
+                'registration_no' => $m['registration_no'],
+                'enrollment_no'   => $m['enrollment_no'],
+                'course_name'     => $m['course_name'],
+                'grade'           => $m['grade'],
+                'issue_date'      => $m['issue_date'],
+                'cert_status'     => 'valid',
+                'delivery_status' => $m['delivery_status'],
+                'delivered_at'    => $m['delivered_at'],
+            ];
+        }
+
+        if (!empty($revokedMatches)) {
+            $m = $revokedMatches[0];
+            return [
+                'valid'           => false,
+                'status'          => 'revoked',
+                'message'         => 'Certificate Revoked',
+                'certificate_id'  => $m['certificate_id'],
+                'student_name'    => $m['student_name'],
+                'student_code'    => $m['student_code'],
+                'registration_no' => $m['registration_no'],
+                'enrollment_no'   => $m['enrollment_no'],
+                'course_name'     => $m['course_name'],
+                'issue_date'      => $m['issue_date'],
+                'cert_status'     => 'revoked',
+            ];
+        }
+    }
+
+    // No matching official certificate row exists — check if an uncertified enrollment exists
+    $enrStmt = $pdo->prepare('
+        SELECT sc.`id`
+        FROM `student_courses` sc
+        WHERE UPPER(TRIM(COALESCE(sc.`enrollment_no`, ""))) = UPPER(:e1)
+        LIMIT 2
+    ');
+    $enrStmt->execute([':e1' => $normalized]);
+    $scMatches = $enrStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    if (empty($scMatches)) {
+        $stuStmt = $pdo->prepare('SELECT `id` FROM `students` WHERE UPPER(TRIM(COALESCE(`enrollment_no`, ""))) = UPPER(:e1) LIMIT 2');
+        $stuStmt->execute([':e1' => $normalized]);
+        $scMatches = $stuStmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    if (!empty($scMatches)) {
+        return [
+            'valid'         => false,
+            'status'        => 'not_issued',
+            'message'       => 'An enrollment record exists for this enrollment number, but an official certificate has not been issued yet.',
+            'enrollment_no' => $normalized,
+        ];
+    }
+
+    return [
+        'valid'         => false,
+        'status'        => 'not_found',
+        'message'       => 'No matching issued certificate was found for this enrollment number.',
+        'enrollment_no' => $normalized,
+    ];
+}
+
 function getCertificateDataForView(string $certificateId = '', int $studentId = 0, int $certDbId = 0): ?array
 {
     if ($certificateId === '' && $studentId <= 0 && $certDbId <= 0) {
@@ -511,19 +1195,30 @@ function getCertificateDataForView(string $certificateId = '', int $studentId = 
         $param = $studentId;
     }
     $stmt   = $pdo->prepare("
-        SELECT c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
+        SELECT c.*,
                COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`student_id` AS student_code, s.`email`, s.`mobile`,
+               COALESCE(cr.`centre_id`, MAX(sc.`centre_id`)) AS resolved_centre_id,
+               ce.`centre_name`, ce.`centre_code`,
+               cr.`request_no` AS request_no, cr.`payment_status` AS req_payment_status, cr.`fee_waived`, cr.`certification_fee`,
+               iu.`name` AS issued_by_name,
+               ru.`name` AS reviewed_by_name,
+               su.`name` AS shared_by_name,
                COALESCE(NULLIF(c.`registration_no`, ''), MAX(NULLIF(sc.`registration_no`, '')), s.`registration_no`) AS registration_no,
                COALESCE(NULLIF(c.`enrollment_no`, ''), MAX(NULLIF(sc.`enrollment_no`, '')), s.`enrollment_no`) AS enrollment_no,
-               COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name
+               COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name,
+               MAX(co.`course_code`) AS course_code
         FROM `certificates` c
         INNER JOIN `students` s ON s.`id` = c.`student_id`
         LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
         LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
-        LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)
+        LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)))
+        LEFT JOIN `certificate_requests` cr ON (cr.`id` = c.`certificate_request_id` OR cr.`certificate_id` = c.`id`)
+        LEFT JOIN `centres` ce ON ce.`id` = COALESCE(cr.`centre_id`, sc.`centre_id`)
+        LEFT JOIN `users` iu ON iu.`id` = c.`issued_by`
+        LEFT JOIN `users` ru ON ru.`id` = c.`preview_reviewed_by`
+        LEFT JOIN `users` su ON su.`id` = c.`shared_by`
         WHERE {$where}
-        GROUP BY c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`registration_no`, c.`enrollment_no`, c.`issue_date`, c.`status`, c.`grade`, c.`issued_by`, c.`created_at`, c.`updated_at`,
-                 s.`full_name`, s.`name`, s.`student_id`, s.`email`, s.`mobile`, s.`registration_no`, s.`enrollment_no`
+        GROUP BY c.`id`
         ORDER BY c.`id` DESC
         LIMIT 1
     ");
@@ -554,7 +1249,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
 {
     $pdo    = getPdo();
     $page   = max(1, $page);
-    $limit  = in_array($limit, [10, 25, 50, 100], true) ? $limit : 25;
+    $limit  = in_array($limit, [10, 15, 20, 25, 50, 100], true) ? $limit : 25;
     $offset = ($page - 1) * $limit;
 
     $where  = ['EXISTS (SELECT 1 FROM `certificates` cx WHERE cx.`student_id` = s.`id`)'];
@@ -587,7 +1282,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
     $sql = "SELECT s.`id` AS student_db_id, s.`student_id` AS student_code, COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS full_name, s.`email`, COALESCE(NULLIF(s.`profile_photo`, ''), s.`pfp`) AS profile_photo, s.`registration_no`, s.`enrollment_no`
             FROM `students` s
             WHERE {$whereSql}
-            ORDER BY s.`id` DESC
+            ORDER BY (SELECT MAX(cx.`id`) FROM `certificates` cx WHERE cx.`student_id` = s.`id`) DESC, s.`id` DESC
             LIMIT :limit OFFSET :offset";
     $stmt = $pdo->prepare($sql);
     foreach ($params as $k => $v) {
@@ -605,6 +1300,14 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $cStmt        = $pdo->prepare("
             SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, COALESCE(c.`delivery_status`, 'issued') AS delivery_status, c.`delivered_at`, c.`grade`,
+                   COALESCE(c.`preview_reviewed`, 0) AS preview_reviewed,
+                   COALESCE(c.`shared_with_institute`, 0) AS shared_with_institute,
+                   c.`shared_centre_id`,
+                   c.`certificate_request_id`,
+                   COALESCE(MAX(cr.`centre_id`), MAX(sc.`centre_id`), 0) AS owner_centre_id,
+                   COALESCE(MAX(ce.`centre_name`), '') AS centre_name,
+                   COALESCE(MAX(ce.`centre_code`), '') AS centre_code,
+                   COALESCE(MAX(ce.`centre_type`), '') AS centre_type,
                    COALESCE(NULLIF(c.`registration_no`, ''), MAX(NULLIF(sc.`registration_no`, '')), s.`registration_no`) AS registration_no,
                    COALESCE(NULLIF(c.`enrollment_no`, ''), MAX(NULLIF(sc.`enrollment_no`, '')), s.`enrollment_no`) AS enrollment_no,
                    COALESCE(GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co.`title`, ''), co.`name`) ORDER BY COALESCE(NULLIF(co.`title`, ''), co.`name`) SEPARATOR ', '), '') AS course_name
@@ -612,9 +1315,11 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
             INNER JOIN `students` s ON s.`id` = c.`student_id`
             LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c.`id`
             LEFT JOIN `courses` co ON co.`id` = COALESCE(cc.`course_id`, c.`course_id`)
-            LEFT JOIN `student_courses` sc ON sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)
+            LEFT JOIN `student_courses` sc ON (sc.`id` = c.`student_course_id` OR (sc.`student_id` = c.`student_id` AND sc.`course_id` = COALESCE(cc.`course_id`, c.`course_id`)))
+            LEFT JOIN `certificate_requests` cr ON (cr.`certificate_id` = c.`id` OR cr.`id` = c.`certificate_request_id`)
+            LEFT JOIN `centres` ce ON ce.`id` = COALESCE(cr.`centre_id`, sc.`centre_id`)
             WHERE c.`student_id` IN ({$placeholders})
-            GROUP BY c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`delivery_status`, c.`delivered_at`, c.`grade`, c.`registration_no`, c.`enrollment_no`, s.`registration_no`, s.`enrollment_no`
+            GROUP BY c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, c.`delivery_status`, c.`delivered_at`, c.`grade`, c.`preview_reviewed`, c.`shared_with_institute`, c.`shared_centre_id`, c.`certificate_request_id`, c.`registration_no`, c.`enrollment_no`, s.`registration_no`, s.`enrollment_no`
             ORDER BY c.`id` ASC
         ");
         $cStmt->execute($ids);

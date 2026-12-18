@@ -35,11 +35,10 @@ $__csrfToken  = ensureCsrfToken();
                 aria-label="Notifications"
                 data-notification-bell="true"
                 data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
-                data-notification-csrf="<?= e($__csrfToken) ?>">
+                data-notification-csrf="<?= e($__csrfToken) ?>"
+                data-notification-history-url="<?= e(instituteUrl('notifications/index.php')) ?>">
             <i class="fas fa-bell text-xs"></i>
-            <?php if ($__instUnread > 0): ?>
-            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px]"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
-            <?php endif; ?>
+            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px] <?= $__instUnread > 0 ? '' : 'hidden' ?>"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
         </button>
         <div class="mv-dash-dropdown mv-dash-profile-dropdown" id="mvProfileDropdown">
             <button type="button" id="mvProfileBtn" class="mv-dash-avatar-btn" aria-expanded="false">
@@ -86,11 +85,10 @@ $__csrfToken  = ensureCsrfToken();
                 aria-label="Notifications"
                 data-notification-bell="true"
                 data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
-                data-notification-csrf="<?= e($__csrfToken) ?>">
+                data-notification-csrf="<?= e($__csrfToken) ?>"
+                data-notification-history-url="<?= e(instituteUrl('notifications/index.php')) ?>">
             <i class="fas fa-bell text-sm"></i>
-            <?php if ($__instUnread > 0): ?>
-            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px]"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
-            <?php endif; ?>
+            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] <?= $__instUnread > 0 ? '' : 'hidden' ?>"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
         </button>
         <div class="flex gap-3 items-center profile-dropdown-wrap" id="profileWrap">
             <div class="rounded-full flex items-center justify-center" style="width:40px;height:40px;background:linear-gradient(135deg,#002d54,#0284c7);cursor:pointer;">

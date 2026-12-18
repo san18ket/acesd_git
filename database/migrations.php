@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 14;
+const LATEST_SCHEMA_VERSION = 15;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -390,9 +390,12 @@ function verifyDatabaseCompatibility(PDO $pdo, bool $checkMigrationRecords = tru
         'centres'         => ['id', 'centre_type', 'ownership_type', 'centre_code', 'centre_name', 'auth_status', 'authorization_ref', 'owner_photo', 'status'],
         'student_courses' => ['id', 'student_id', 'course_id', 'centre_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'registration_source', 'certification_charge', 'created_at', 'updated_at'],
         'student_inquiries' => ['id', 'application_no', 'centre_id', 'registration_source', 'full_name', 'email', 'mobile', 'status'],
-        'certificate_requests' => ['id', 'request_no', 'centre_id', 'student_course_id', 'certification_fee', 'fee_waived', 'waived_amount', 'fee_waived_by', 'fee_waived_at', 'status', 'payment_status'],
+        'certificate_requests' => ['id', 'request_no', 'centre_id', 'student_course_id', 'certification_fee', 'fee_waived', 'waived_amount', 'fee_waived_by', 'fee_waived_at', 'status', 'payment_status', 'student_verified', 'numbers_generated', 'generated_registration_no', 'generated_enrollment_no'],
         'institute_payments' => ['id', 'payment_no', 'centre_id', 'amount', 'payment_method', 'status', 'receipt_no'],
-        'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'delivery_status', 'delivered_at', 'delivered_by', 'grade', 'issued_by', 'created_at', 'updated_at'],
+        'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'delivery_status', 'delivered_at', 'delivered_by', 'grade', 'issued_by', 'template_version_id', 'preview_reviewed', 'shared_with_institute', 'created_at', 'updated_at'],
+        'certificate_template_versions' => ['id', 'version_number', 'status', 'settings_json'],
+        'certificate_template_assets'   => ['id', 'asset_uuid', 'asset_type', 'storage_filename'],
+        'certificate_sharing_logs'      => ['id', 'certificate_id', 'action'],
         'app_settings'    => ['setting_key', 'setting_value'],
         'certificate_courses' => ['id', 'certificate_id', 'course_id', 'created_at'],
         'import_batches'  => ['id', 'batch_id', 'source_system', 'status', 'total_records', 'imported_records', 'failed_records', 'log_summary', 'created_by', 'created_at', 'updated_at'],
@@ -546,6 +549,10 @@ function getAvailableMigrations(): array
         14 => [
             'name' => '014_finalize_lms_schema_cleanup',
             'file' => __DIR__ . '/migrations/014_finalize_lms_schema_cleanup.php',
+        ],
+        15 => [
+            'name' => '015_certificate_management_system',
+            'file' => __DIR__ . '/migrations/015_certificate_management_system.php',
         ],
     ];
 }

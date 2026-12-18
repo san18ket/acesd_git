@@ -124,7 +124,7 @@ function resolveActiveNav() {
   if (path.includes('/certificates/fees.php'))        return { group: 'finance', navId: 'navCertFees' };
   if (path.includes('/institute-payments/'))          return { group: 'finance', navId: 'navInstPayOverview' };
 
-  if (path.includes('/certificates/requests.php'))    return { group: 'certMgmt', navId: 'navCertRequests' };
+  if (path.includes('/certificates/requests.php') || path.includes('/certificates/request_view.php') || path.includes('/certificates/verify_payment.php') || path.includes('/certificates/verify_student.php') || path.includes('/certificates/generate.php'))    return { group: 'certMgmt', navId: 'navCertRequests' };
   if (path.includes('/certificates/'))                return { group: 'certMgmt', navId: 'navCertIssued' };
 
   if (path.includes('/students/inquiries.php'))       return { group: 'student', navId: 'navInquiries' };

@@ -3,16 +3,71 @@ $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $adminId = (int)($_SESSION['admin_id'] ?? 0);
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
+$canManageCerts = userCanAccess('certificate_manage') || userCanAccess('certificate_requests_manage') || userCanAccess('students_certify');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['mark_delivered', 'share_with_institute'], true) && $canManageCerts) {
+    $act = (string)$_POST['action'];
     if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
         flashSet('cert_idx_err', 'Security token invalid or expired.');
     } else {
         $cid = (int)($_POST['cert_db_id'] ?? 0);
-        $res = markCertificateDelivered($cid, $adminId);
+        $confirmOnShare = ((string)($_POST['confirm_review_on_share'] ?? '') === '1');
+        $res = $act === 'share_with_institute'
+            ? shareCertificateWithInstitute($cid, $adminId, trim((string)($_POST['notes'] ?? '')), $confirmOnShare)
+            : markCertificateDelivered($cid, $adminId);
         flashSet(!empty($res['success']) ? 'cert_idx_ok' : 'cert_idx_err', (string)($res['message'] ?? 'Updated.'));
     }
-    header('Location: index.php');
+    $redirQuery = $_GET;
+    $redir = 'index.php' . (!empty($redirQuery) ? '?' . http_build_query($redirQuery) : '');
+    header('Location: ' . $redir);
     exit;
+}
+
+if (!function_exists('renderIssuedCertificateColumnHtml')) {
+    function renderIssuedCertificateColumnHtml(array $row, array $latest, bool $canShareAction = false): string
+    {
+        $certCode     = (string)($latest['certificate_id'] ?? '');
+        $certDbId     = (int)($latest['id'] ?? 0);
+        $isValid      = strtolower((string)($latest['status'] ?? '')) === 'valid';
+        $isReviewed   = (int)($latest['preview_reviewed'] ?? 0) === 1;
+        $isShared     = (int)($latest['shared_with_institute'] ?? 0) === 1;
+        $ownerCid     = (int)($latest['owner_centre_id'] ?? 0);
+        $centreType   = (string)($latest['centre_type'] ?? '');
+        $hasInstitute = ($ownerCid > 0 && $centreType === 'authorised_centre' && !empty($latest['centre_name']));
+        $viewHref     = $certCode !== '' ? adminUrl('certificates/view.php?id=' . urlencode($certCode) . '&from=index') : '#';
+
+        $previewBtn = '<a href="' . e($viewHref) . '" class="cert-col-btn cert-col-btn--preview">'
+                    . '<i class="fas fa-eye"></i><span>Preview</span></a>';
+
+        if (!$isValid) {
+            return '<div class="cert-col-row">'
+                 . renderListingStatusPill('Revoked', 'danger')
+                 . $previewBtn
+                 . '</div>';
+        }
+        if ($isShared) {
+            return '<div class="cert-col-row">'
+                 . renderListingStatusPill('Shared', 'success')
+                 . $previewBtn
+                 . '</div>';
+        }
+        $html = '<div class="cert-col-row">' . $previewBtn;
+        if ($hasInstitute && $canShareAction) {
+            $payload = json_encode([
+                'cert_db_id'     => $certDbId,
+                'certificate_id' => $certCode,
+                'student_name'   => (string)($row['full_name'] ?? ''),
+                'centre_name'    => (string)($latest['centre_name'] ?? ''),
+                'centre_code'    => (string)($latest['centre_code'] ?? ''),
+                'course_name'    => (string)($latest['course_name'] ?? ''),
+                'registration_no'=> (string)($latest['registration_no'] ?? ''),
+                'enrollment_no'  => (string)($latest['enrollment_no'] ?? ''),
+                'reviewed'       => $isReviewed,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $html .= '<button type="button" class="cert-col-btn cert-col-btn--send js-open-share-cert" data-cert="' . e((string)$payload) . '">'
+                   . '<i class="fas fa-paper-plane"></i><span>Send</span></button>';
+        }
+        return $html . '</div>';
+    }
 }
 
 $page       = max(1, (int)($_GET['page'] ?? 1));
@@ -121,12 +176,20 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
         /* ── Course portal ── */
         .course-dropdown-btn { border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:600; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap; }
         .course-dropdown-btn:hover { border-color:#0284c7; color:#002d54; }
-        #coursePortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:min(300px, calc(100vw - 24px)); max-width:min(360px, calc(100vw - 24px)); box-shadow:0 12px 40px rgba(0,0,0,.15),0 2px 8px rgba(0,45,84,.08); display:none; overflow:hidden; }
+        #coursePortal { position:fixed; z-index:99999; background:#fff; border:1px solid #e5e7eb; border-radius:14px; min-width:min(340px, calc(100vw - 24px)); max-width:min(460px, calc(100vw - 24px)); box-shadow:0 12px 40px rgba(0,0,0,.15),0 2px 8px rgba(0,45,84,.08); display:none; overflow:hidden; }
         #coursePortal.open { display:block; animation:portalIn .15s cubic-bezier(.16,1,.3,1); }
         .cp-header { padding:10px 14px 9px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; }
         .cp-header-title { font-size:.62rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#002d54; }
         .cp-header-count { font-size:.65rem; font-weight:700; background:rgba(2,132,199,.1); color:#005a9c; border-radius:999px; padding:1px 8px; }
-        .cp-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid #f8f9fa; transition:background .12s; }
+        .cp-row { display:grid; grid-template-columns:1fr auto auto auto; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid #f8f9fa; transition:background .12s; }
+        .creq-kv-row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px dashed #e2e8f0; font-size:0.82rem; }
+        .creq-kv-row:last-child { border-bottom:0; }
+        .cert-col-row { display:inline-flex; flex-wrap:nowrap; align-items:center; gap:7px; white-space:nowrap; }
+        .cert-col-btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:5px 11px; font-size:0.75rem; font-weight:600; line-height:1.25; border-radius:8px; border:1px solid transparent; text-decoration:none !important; cursor:pointer; white-space:nowrap; transition:all .15s ease; }
+        .cert-col-btn--preview { color:#002d54; background:#f8fbff; border-color:#cbd5e1; }
+        .cert-col-btn--preview:hover { color:#002d54; background:#eff6ff; border-color:#0284c7; }
+        .cert-col-btn--send { color:#ffffff; background:#0B1F3A; border-color:#0B1F3A; box-shadow:0 2px 6px rgba(11,31,58,.18); }
+        .cert-col-btn--send:hover { color:#ffffff; background:#14335c; border-color:#14335c; }
         .cp-row:last-child { border-bottom:0; }
         .cp-row:hover { background:#f0f7ff; }
         .cp-course { font-size:.8rem; font-weight:700; color:#0f172a; }
@@ -293,6 +356,7 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                             <th class="col-priority-2">Course</th>
                             <th class="col-priority-3">Issued</th>
                             <th>Status</th>
+                            <th class="col-priority-1">Certificate</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
@@ -322,10 +386,18 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                                     <span class="cell-ellipsis" title="<?= htmlspecialchars(($certs[0]['course_name'] ?: '—') . ' (' . $certs[0]['certificate_id'] . ')') ?>"><?= htmlspecialchars($certs[0]['course_name'] ?: '—') ?></span>
                                 <?php else:
                                     $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
-                                        'course'  => $c['course_name'] ?: '—',
-                                        'cert_id' => $c['certificate_id'],
-                                        'date'    => $c['issue_date'],
-                                        'status'  => strtolower($c['status'] ?? ''),
+                                        'cert_db_id'   => (int)($c['id'] ?? 0),
+                                        'course'       => $c['course_name'] ?: '—',
+                                        'cert_id'      => $c['certificate_id'],
+                                        'date'         => $c['issue_date'],
+                                        'status'       => strtolower($c['status'] ?? ''),
+                                        'student_name' => (string)($row['full_name'] ?? ''),
+                                        'centre_name'  => (string)($c['centre_name'] ?? ''),
+                                        'centre_code'  => (string)($c['centre_code'] ?? ''),
+                                        'reg_no'       => (string)($c['registration_no'] ?? ''),
+                                        'enroll_no'    => (string)($c['enrollment_no'] ?? ''),
+                                        'shared'       => ((int)($c['shared_with_institute'] ?? 0) === 1),
+                                        'can_share'    => ($canManageCerts && strtolower((string)($c['status'] ?? '')) === 'valid' && (int)($c['shared_with_institute'] ?? 0) !== 1 && (int)($c['owner_centre_id'] ?? 0) > 0 && (string)($c['centre_type'] ?? '') === 'authorised_centre' && !empty($c['centre_name'])),
                                     ], $certs)), ENT_QUOTES);
                                 ?>
                                     <button type="button" class="course-dropdown-btn"
@@ -340,11 +412,34 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                             <td>
                                 <span class="cust-toggle-pill <?= $pillCls ?>"><?= e($statusLbl) ?></span>
                             </td>
+                            <td class="col-priority-1 no-truncate" style="max-width:none;">
+                                <?= renderIssuedCertificateColumnHtml($row, $latest, $canManageCerts) ?>
+                            </td>
                             <td class="table-col-actions text-right">
                                 <?php
-                                $certMenuHtml = '';
-                                if ($latestValid && $latestDeliv !== 'delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
-                                    $certMenuHtml .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Delivered</span></button></form><div class="action-dropdown-divider"></div>';
+                                $isLatestReviewed = (int)($latest['preview_reviewed'] ?? 0) === 1;
+                                $isLatestShared   = (int)($latest['shared_with_institute'] ?? 0) === 1;
+                                $hasInstOwner     = ((int)($latest['owner_centre_id'] ?? 0) > 0 && (string)($latest['centre_type'] ?? '') === 'authorised_centre' && !empty($latest['centre_name']));
+                                $certMenuHtml = '<a href="' . e(adminUrl('certificates/view.php?id=' . urlencode($latestCode) . '&from=index')) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Preview &amp; Share</span></a>';
+                                if ($latestValid) {
+                                    $certMenuHtml .= '<a href="' . e(adminUrl('certificates/print.php?id=' . urlencode($latestCode))) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-print"></i> <span>Print A4 Certificate</span></a>';
+                                    if (!$isLatestShared && $hasInstOwner && $canManageCerts) {
+                                        $shareMenuPayload = json_encode([
+                                            'cert_db_id'     => $latestId,
+                                            'certificate_id' => $latestCode,
+                                            'student_name'   => (string)($row['full_name'] ?? ''),
+                                            'centre_name'    => (string)($latest['centre_name'] ?? ''),
+                                            'centre_code'    => (string)($latest['centre_code'] ?? ''),
+                                            'course_name'    => (string)($latest['course_name'] ?? ''),
+                                            'registration_no'=> (string)($latest['registration_no'] ?? ''),
+                                            'enrollment_no'  => (string)($latest['enrollment_no'] ?? ''),
+                                            'reviewed'       => $isLatestReviewed,
+                                        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                        $certMenuHtml .= '<button type="button" class="action-dropdown-item view js-open-share-cert" data-cert="' . e((string)$shareMenuPayload) . '"><i class="fas fa-paper-plane"></i> <span>Send to Institute</span></button>';
+                                    }
+                                }
+                                if ($latestValid && $latestDeliv !== 'delivered' && $canManageCerts) {
+                                    $certMenuHtml .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Physical Delivered</span></button></form><div class="action-dropdown-divider"></div>';
                                 }
                                 $certMenuHtml .= '<a href="' . e($verifyUrl) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-shield-check"></i> <span>Public Verification</span></a>'
                                               . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
@@ -409,10 +504,18 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                                     <?php else:
                                         $nValid = count(array_filter($certs, fn($c) => strtolower($c['status']) === 'valid'));
                                         $certsJson = htmlspecialchars(json_encode(array_map(fn($c) => [
-                                            'course'  => $c['course_name'] ?: '—',
-                                            'cert_id' => $c['certificate_id'],
-                                            'date'    => $c['issue_date'],
-                                            'status'  => strtolower($c['status'] ?? ''),
+                                            'cert_db_id'   => (int)($c['id'] ?? 0),
+                                            'course'       => $c['course_name'] ?: '—',
+                                            'cert_id'      => $c['certificate_id'],
+                                            'date'         => $c['issue_date'],
+                                            'status'       => strtolower($c['status'] ?? ''),
+                                            'student_name' => (string)($row['full_name'] ?? ''),
+                                            'centre_name'  => (string)($c['centre_name'] ?? ''),
+                                            'centre_code'  => (string)($c['centre_code'] ?? ''),
+                                            'reg_no'       => (string)($c['registration_no'] ?? ''),
+                                            'enroll_no'    => (string)($c['enrollment_no'] ?? ''),
+                                            'shared'       => ((int)($c['shared_with_institute'] ?? 0) === 1),
+                                            'can_share'    => ($canManageCerts && strtolower((string)($c['status'] ?? '')) === 'valid' && (int)($c['shared_with_institute'] ?? 0) !== 1 && (int)($c['owner_centre_id'] ?? 0) > 0 && (string)($c['centre_type'] ?? '') === 'authorised_centre' && !empty($c['centre_name'])),
                                         ], $certs)), ENT_QUOTES);
                                     ?>
                                         <button type="button" class="course-dropdown-btn"
@@ -425,13 +528,23 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                                     <?php endif; ?>
                                 </span>
                             </div>
+                            <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                <span class="mv-meta-label">Certificate</span>
+                                <span class="mv-meta-val"><?= renderIssuedCertificateColumnHtml($row, $latest, $canManageCerts) ?></span>
+                            </div>
                         </div>
 
                         <div class="mv-card-actions justify-end">
                             <?php
-                            $certMenuMob = '';
-                            if ($latestValid && $latestDeliv !== 'delivered' && (userCanAccess('certificate_manage') || userCanAccess('students_certify'))) {
-                                $certMenuMob .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Delivered</span></button></form><div class="action-dropdown-divider"></div>';
+                            $certMenuMob = '<a href="' . e(adminUrl('certificates/view.php?id=' . urlencode($latestCode) . '&from=index')) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Preview &amp; Share</span></a>';
+                            if ($latestValid) {
+                                $certMenuMob .= '<a href="' . e(adminUrl('certificates/print.php?id=' . urlencode($latestCode))) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-print"></i> <span>Print A4 Certificate</span></a>';
+                                if (!empty($hasInstOwner) && empty($isLatestShared) && $canManageCerts) {
+                                    $certMenuMob .= '<button type="button" class="action-dropdown-item view js-open-share-cert" data-cert="' . e((string)$shareMenuPayload) . '"><i class="fas fa-paper-plane"></i> <span>Send to Institute</span></button>';
+                                }
+                            }
+                            if ($latestValid && $latestDeliv !== 'delivered' && $canManageCerts) {
+                                $certMenuMob .= '<form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="' . e($csrf) . '"><input type="hidden" name="action" value="mark_delivered"><input type="hidden" name="cert_db_id" value="' . $latestId . '"><button type="submit" class="action-dropdown-item success"><i class="fas fa-truck"></i> <span>Mark Physical Delivered</span></button></form><div class="action-dropdown-divider"></div>';
                             }
                             $certMenuMob .= '<a href="' . e($verifyUrl) . '" target="_blank" class="action-dropdown-item view"><i class="fas fa-shield-check"></i> <span>Public Verification</span></a>'
                                         . '<a href="' . e($stuUrl) . '" class="action-dropdown-item"><i class="fas fa-user"></i> <span>View Student</span></a>';
@@ -466,7 +579,82 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
     <div id="actionPortalItems"></div>
 </div>
 
+<!-- Send Certificate to Institute Confirmation Modal -->
+<div class="modal fade" id="shareCertModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="shareCertForm" method="POST" class="modal-content rounded-4 border-0 shadow-lg">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+            <input type="hidden" name="action" value="share_with_institute" />
+            <input type="hidden" name="cert_db_id" id="idxShareCertDbId" />
+            <input type="hidden" name="confirm_review_on_share" value="1" />
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title font-bold text-slate-900">
+                    <i class="fas fa-paper-plane text-sky-700 mr-2"></i>Send Certificate to Institute
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="closeIdxShareModal()"></button>
+            </div>
+            <div class="modal-body space-y-3 text-xs">
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                    <div class="creq-kv-row"><span class="text-slate-500">Student Name</span><strong id="idxShareStu"></strong></div>
+                    <div class="creq-kv-row"><span class="text-slate-500">Destination Institute</span><strong id="idxShareInst"></strong></div>
+                    <div class="creq-kv-row"><span class="text-slate-500">Course Name</span><strong id="idxShareCourse"></strong></div>
+                    <div class="creq-kv-row"><span class="text-slate-500">Certificate ID</span><strong class="font-mono text-emerald-700" id="idxShareCertId"></strong></div>
+                    <div class="creq-kv-row"><span class="text-slate-500">Registration No.</span><strong class="font-mono" id="idxShareRegNo"></strong></div>
+                    <div class="creq-kv-row"><span class="text-slate-500">Enrollment No.</span><strong class="font-mono" id="idxShareEnrollNo"></strong></div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+                    <i class="fas fa-bell mr-1"></i> Sharing authorizes preview delivery and makes this official certificate immediately available for <strong>Preview</strong> and <strong>A4 Print</strong> inside the destination Institute Admin Panel (with an institute notification).
+                </div>
+            </div>
+            <div class="modal-footer border-top flex items-center justify-between gap-2">
+                <a href="#" id="idxSharePreviewLink" class="btn btn-sm btn-outline-primary font-semibold">
+                    <i class="fas fa-eye mr-1"></i> Open A4 Preview
+                </a>
+                <div class="flex items-center gap-2 ms-auto">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal" onclick="closeIdxShareModal()">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary font-semibold px-3" style="background:#0B1F3A;border-color:#0B1F3A;">
+                        <i class="fas fa-paper-plane mr-1"></i> Confirm &amp; Send
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+const IDX_VIEW_BASE = <?= json_encode(adminUrl('certificates/view.php')) ?>;
+function closeIdxShareModal() {
+    const m = document.getElementById('shareCertModal');
+    if (!m) return;
+    m.classList.remove('show');
+    m.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+}
+document.addEventListener('click', ev => {
+    const btn = ev.target.closest('.js-open-share-cert');
+    if (!btn) return;
+    closeAllPortals();
+    if (typeof window.closeAllActionMenus === 'function') window.closeAllActionMenus(false);
+    let c = {};
+    try { c = JSON.parse(btn.getAttribute('data-cert') || '{}'); } catch { c = {}; }
+    document.getElementById('idxShareCertDbId').value = c.cert_db_id || '';
+    document.getElementById('idxShareStu').textContent = c.student_name || '';
+    document.getElementById('idxShareInst').textContent = (c.centre_name || '') + (c.centre_code ? ' (' + c.centre_code + ')' : '');
+    document.getElementById('idxShareCourse').textContent = c.course_name || '';
+    document.getElementById('idxShareCertId').textContent = c.certificate_id || '';
+    document.getElementById('idxShareRegNo').textContent = c.registration_no || '—';
+    document.getElementById('idxShareEnrollNo').textContent = c.enrollment_no || '—';
+    const prevA = document.getElementById('idxSharePreviewLink');
+    if (prevA && c.certificate_id) {
+        prevA.href = IDX_VIEW_BASE + '?id=' + encodeURIComponent(c.certificate_id) + '&from=index';
+    }
+    const m = document.getElementById('shareCertModal');
+    if (m) {
+        m.classList.add('show');
+        m.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    }
+});
 let _courseBtn = null, _actionBtn = null;
 
 function positionPortal(portal, trigger) {
@@ -518,7 +706,37 @@ function openCoursePortal(btn) {
         statusIcon.className = isValid ? 'fas fa-check-circle' : 'fas fa-ban';
         statusSpan.append(statusIcon, document.createTextNode(isValid ? ' Valid' : ' Revoked'));
 
-        row.append(left, codeEl, statusSpan);
+        const previewLink = document.createElement('a');
+        previewLink.href = IDX_VIEW_BASE + '?id=' + encodeURIComponent(c.cert_id || '') + '&from=index';
+        previewLink.className = 'cert-col-btn cert-col-btn--preview';
+        const prevIco = document.createElement('i');
+        prevIco.className = 'fas fa-eye';
+        previewLink.append(prevIco, document.createTextNode('Preview'));
+
+        const actWrap = document.createElement('div');
+        actWrap.className = 'cert-col-row';
+        actWrap.append(previewLink);
+        if (c.can_share && !c.shared) {
+            const sendBtn = document.createElement('button');
+            sendBtn.type = 'button';
+            sendBtn.className = 'cert-col-btn cert-col-btn--send js-open-share-cert';
+            sendBtn.setAttribute('data-cert', JSON.stringify({
+                cert_db_id: c.cert_db_id || 0,
+                certificate_id: c.cert_id || '',
+                student_name: c.student_name || label,
+                centre_name: c.centre_name || '',
+                centre_code: c.centre_code || '',
+                course_name: c.course || '',
+                registration_no: c.reg_no || '',
+                enrollment_no: c.enroll_no || ''
+            }));
+            const sendIco = document.createElement('i');
+            sendIco.className = 'fas fa-paper-plane';
+            sendBtn.append(sendIco, document.createTextNode('Send'));
+            actWrap.append(sendBtn);
+        }
+
+        row.append(left, codeEl, statusSpan, actWrap);
         cpItems.appendChild(row);
     });
 

@@ -19,6 +19,7 @@
 @import "../../../admin/assets/css/styles.css";
 @import "../../../admin/assets/css/sidebar_navbar.css";
 @import "./listing-ui.css";
+@import "./view-ui.css";
 
 @layer base {
   body {

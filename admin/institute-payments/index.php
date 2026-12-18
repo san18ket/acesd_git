@@ -307,10 +307,11 @@ $flashErr = flashGet('inst_pay_err');
                                 <div class="text-xs text-slate-500 font-mono"><?= e($r['centre_code']) ?></div>
                             </td>
                             <td class="col-priority-2">
-                                <div class="text-xs font-bold text-emerald-700"><?= (int)($r['paid_students'] ?? 0) ?></div>
+                                <div class="text-xs font-bold text-emerald-700"><?= (int)($r['paid_students'] ?? 0) ?> / <?= (int)($r['total_students'] ?? 0) ?></div>
                                 <div class="text-[10px] text-slate-500">
                                     <?= (int)($r['partial_students'] ?? 0) ?> partial
                                     <?php if (($r['waived_students'] ?? 0) > 0): ?> · <?= (int)$r['waived_students'] ?> waived<?php endif; ?>
+                                    <?php if (($r['settled_waiver_students'] ?? 0) > 0): ?> · <?= (int)$r['settled_waiver_students'] ?> settled<?php endif; ?>
                                 </div>
                             </td>
                             <td class="col-priority-2 font-mono text-xs">&#8377;<?= e($r['total_fees'] ?? '0.00') ?></td>

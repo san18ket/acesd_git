@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+$requiredPermission = 'content_manage';
 require_once __DIR__ . '/../../includes/auth_check.php';
 require_once __DIR__ . '/../../../functions/notifications.php';
 
@@ -86,6 +87,6 @@ try {
             echo json_encode(['success' => false, 'message' => 'Invalid action.']);
     }
 } catch (Throwable $e) {
-    logAppError('Notification API error: ' $e->getMessage());
+    logAppError('Notification API error: ' . $e->getMessage());
     echo json_encode(['success' => false, 'message' => 'Server error.']);
 }

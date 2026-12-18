@@ -316,7 +316,7 @@ function submitInstitutePayment(
     }
 
     $txnRef = normalizeText($data['transaction_reference'] ?? '', 120);
-    if (in_array($method, ['upi', 'bank_transfer'], true) && $txnRef === '') {
+    if (empty($data['allow_empty_txn_ref']) && in_array($method, ['upi', 'bank_transfer'], true) && $txnRef === '') {
         return ['success' => false, 'message' => 'Transaction reference / UTR number is required for UPI and Bank Transfers.'];
     }
 
@@ -910,7 +910,7 @@ function getInstitutePaymentStats(?int $centreId = null): array
 
 /**
  * Institute-wise payment listing with consolidated financials per institute.
- * Uses a single authoritative calculation approach shared with getInstituteFinancialDetails().
+ * Uses the authoritative calculation based on student_courses enrollments.
  */
 function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $limit = 20): array
 {
@@ -942,47 +942,113 @@ function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $
 
     $whereCentreSql = implode(' AND ', $whereCentre);
 
-    // Build the financial aggregation subquery - shared logic
-    // This calculates per-institute financials from certificate_requests
+    // Authoritative financial aggregation subquery based on student_courses (eligible enrollments)
     $financialSubquery = "
         SELECT 
-            cr.`centre_id`,
-            SUM(cr.`certification_fee`) AS total_fees,
+            sc.`centre_id`,
+            -- Total fees from enrollment certification_charge snapshots
+            SUM(sc.`certification_charge`) AS total_fees,
+            -- Verified payments from certificate_requests linked to these enrolments
             COALESCE(SUM(vp.verified_paid), 0) AS total_received,
+            -- Pending verification payments
             COALESCE(SUM(pp.pending_alloc), 0) AS pending_verification,
-            SUM(CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END) AS waived_amount,
-            COALESCE(SUM(GREATEST(0, cr.certification_fee - COALESCE(vp.verified_paid, 0) - CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END)), 0) AS pending_amount,
+            -- Waived amounts from certificate_requests
+            COALESCE(SUM(CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END), 0) AS waived_amount,
+            -- Outstanding after verified payments and waivers
+            COALESCE(SUM(GREATEST(0, sc.`certification_charge` - COALESCE(vp.verified_paid, 0) - CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END)), 0) AS pending_amount,
+            -- First/last verified payment dates
             MIN(vp.first_verified_payment_date) AS first_payment_date,
             MAX(vp.last_verified_payment_date) AS last_payment_date,
-            COUNT(DISTINCT cr.student_id) AS total_students,
-            SUM(CASE WHEN cr.fee_waived = 1 AND COALESCE(cr.waived_amount, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS waived_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS paid_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) > 0 AND COALESCE(vp.verified_paid, 0) < cr.certification_fee THEN 1 ELSE 0 END) AS partial_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) = 0 THEN 1 ELSE 0 END) AS unpaid_students
-        FROM `certificate_requests` cr
+            -- Student-level classifications (count distinct students per category)
+            COUNT(DISTINCT sc.student_id) AS total_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.pending_minor, 0) = 0 
+                 AND COALESCE(student_financial.waived_minor, 0) = 0
+                 AND COALESCE(student_financial.fees_minor, 0) > 0
+                THEN 1 ELSE 0 END) AS paid_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.pending_minor, 0) = 0 
+                 AND COALESCE(student_financial.waived_minor, 0) > 0
+                 AND COALESCE(student_financial.fees_minor, 0) > 0
+                THEN 1 ELSE 0 END) AS settled_waiver_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.paid_minor, 0) > 0
+                 AND COALESCE(student_financial.pending_minor, 0) > 0
+                 AND COALESCE(student_financial.fees_minor, 0) > 0
+                THEN 1 ELSE 0 END) AS partial_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.paid_minor, 0) = 0
+                 AND COALESCE(student_financial.waived_minor, 0) = 0
+                 AND COALESCE(student_financial.fees_minor, 0) > 0
+                THEN 1 ELSE 0 END) AS unpaid_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.paid_minor, 0) = 0
+                 AND COALESCE(student_financial.waived_minor, 0) > 0
+                 AND COALESCE(student_financial.fees_minor, 0) > 0
+                THEN 1 ELSE 0 END) AS waived_students,
+            SUM(CASE 
+                WHEN sc.student_id IS NOT NULL 
+                 AND COALESCE(student_financial.fees_minor, 0) = 0
+                THEN 1 ELSE 0 END) AS no_fee_students
+        FROM `student_courses` sc
+        INNER JOIN `students` s ON s.`id` = sc.`student_id`
+        INNER JOIN `courses` co ON co.`id` = sc.`course_id`
+        LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`status` != 'rejected'
         LEFT JOIN (
-            SELECT ipa.certificate_request_id,
-                   SUM(ipa.allocated_amount) AS verified_paid,
-                   MIN(ip.payment_date) AS first_verified_payment_date,
-                   MAX(ip.payment_date) AS last_verified_payment_date
+            SELECT 
+                ipa.certificate_request_id,
+                SUM(ipa.allocated_amount) AS verified_paid,
+                MIN(ip.payment_date) AS first_verified_payment_date,
+                MAX(ip.payment_date) AS last_verified_payment_date
             FROM institute_payment_allocations ipa
             INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
             WHERE ip.status = 'verified'
             GROUP BY ipa.certificate_request_id
         ) vp ON vp.certificate_request_id = cr.id
         LEFT JOIN (
-            SELECT ipa.certificate_request_id,
-                   SUM(ipa.allocated_amount) AS pending_alloc
+            SELECT 
+                ipa.certificate_request_id,
+                SUM(ipa.allocated_amount) AS pending_alloc
             FROM institute_payment_allocations ipa
             INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
             WHERE ip.status = 'pending_verification'
             GROUP BY ipa.certificate_request_id
         ) pp ON pp.certificate_request_id = cr.id
-        WHERE cr.status != 'rejected'
-        GROUP BY cr.centre_id
+        LEFT JOIN (
+            -- Pre-aggregate per-student financials for classification
+            SELECT 
+                sc2.`student_id` AS student_id,
+                SUM(sc2.`certification_charge`) AS fees_minor,
+                SUM(COALESCE(vp2.verified_paid, 0)) AS paid_minor,
+                SUM(GREATEST(0, sc2.`certification_charge` - COALESCE(vp2.verified_paid, 0) - CASE WHEN cr2.fee_waived = 1 THEN COALESCE(cr2.waived_amount, 0) ELSE 0 END)) AS pending_minor,
+                SUM(CASE WHEN cr2.fee_waived = 1 THEN COALESCE(cr2.waived_amount, 0) ELSE 0 END) AS waived_minor
+            FROM `student_courses` sc2
+            INNER JOIN `students` s2 ON s2.`id` = sc2.`student_id`
+            LEFT JOIN `certificate_requests` cr2 ON cr2.`student_course_id` = sc2.`id` AND cr2.`status` != 'rejected'
+            LEFT JOIN (
+                SELECT ipa.certificate_request_id, SUM(ipa.allocated_amount) AS verified_paid
+                FROM institute_payment_allocations ipa
+                INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
+                WHERE ip.status = 'verified'
+                GROUP BY ipa.certificate_request_id
+            ) vp2 ON vp2.certificate_request_id = cr2.id
+            WHERE sc2.status IN ('active', 'completed', 'certified')
+              AND sc2.certification_charge IS NOT NULL
+              AND sc2.certification_charge > 0
+            GROUP BY sc2.`student_id`
+        ) student_financial ON student_financial.student_id = sc.`student_id`
+        WHERE sc.status IN ('active', 'completed', 'certified')
+          AND sc.certification_charge IS NOT NULL
+          AND sc.certification_charge > 0
+        GROUP BY sc.centre_id
     ";
 
-    // Status HAVING clause
+    // Status HAVING clause - map to new column names
     $statusHaving = '';
     if ($statusFilter === 'fully_paid') {
         $statusHaving = 'HAVING pending_amount = 0 AND pending_verification = 0 AND total_fees > 0';
@@ -1042,9 +1108,11 @@ function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $
                COALESCE(fi.pending_amount, 0) AS pending_amount,
                COALESCE(fi.total_students, 0) AS total_students,
                COALESCE(fi.paid_students, 0) AS paid_students,
+               COALESCE(fi.settled_waiver_students, 0) AS settled_waiver_students,
                COALESCE(fi.partial_students, 0) AS partial_students,
                COALESCE(fi.unpaid_students, 0) AS unpaid_students,
                COALESCE(fi.waived_students, 0) AS waived_students,
+               COALESCE(fi.no_fee_students, 0) AS no_fee_students,
                fi.first_payment_date,
                fi.last_payment_date
         FROM `centres` ce
@@ -1078,9 +1146,11 @@ function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $
         $r['pending_amount_raw']    = (float)($r['pending_amount'] ?? 0);
         $r['pending_verification_raw'] = (float)($r['pending_verification'] ?? 0);
         $r['paid_students']         = (int)($r['paid_students'] ?? 0);
+        $r['settled_waiver_students'] = (int)($r['settled_waiver_students'] ?? 0);
         $r['partial_students']      = (int)($r['partial_students'] ?? 0);
         $r['unpaid_students']       = (int)($r['unpaid_students'] ?? 0);
         $r['waived_students']       = (int)($r['waived_students'] ?? 0);
+        $r['no_fee_students']       = (int)($r['no_fee_students'] ?? 0);
         $r['total_students']        = (int)($r['total_students'] ?? 0);
         $r['first_payment_date']    = $r['first_payment_date'] ?? null;
         $r['last_payment_date']     = $r['last_payment_date'] ?? null;
@@ -1090,219 +1160,301 @@ function listInstitutePaymentSummaries(array $filters = [], int $page = 1, int $
 }
 
 /**
- * Get detailed financial data for a specific institute.
- * Uses the same authoritative calculation as listInstitutePaymentSummaries().
+ * Calculate authoritative financial data for an institute based on eligible student-course enrollments.
+ * This is the single source of truth for all financial calculations.
+ * 
+ * Authoritative source: student_courses where status IN ('active', 'completed', 'certified') 
+ * (enrollments with approved certification_charge snapshots after enrollment approval).
+ * Each enrollment's certification_charge snapshot is the fee basis.
+ * 
+ * @param PDO $pdo
+ * @param int $centreId
+ * @return array|null Returns null if centre not found/invalid
  */
-function getInstituteFinancialDetails(int $centreId): ?array
+function calculateInstituteFinancials(PDO $pdo, int $centreId): ?array
 {
-    $pdo = getPdo();
-
     $centre = getCentreById($centreId);
     if (!$centre || $centre['centre_type'] !== 'authorised_centre') {
         return null;
     }
 
-    // Financial overview - uses same subquery as listInstitutePaymentSummaries
-    $financialSubquery = "
+    // Step 1: Get all eligible enrollments (active, completed, or certified) with their certification charge snapshots
+    // These represent the authoritative fee obligations (including zero-fee enrollments)
+    // Active enrollments are included because they have approved certification_charge snapshots after enrollment approval
+    $enrolStmt = $pdo->prepare("
         SELECT 
-            cr.`centre_id`,
-            SUM(cr.`certification_fee`) AS total_fees,
-            COALESCE(SUM(vp.verified_paid), 0) AS total_received,
-            COALESCE(SUM(pp.pending_alloc), 0) AS pending_verification,
-            SUM(CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END) AS waived_amount,
-            COALESCE(SUM(GREATEST(0, cr.certification_fee - COALESCE(vp.verified_paid, 0) - CASE WHEN cr.fee_waived = 1 THEN COALESCE(cr.waived_amount, 0) ELSE 0 END)), 0) AS pending_amount,
-            MIN(vp.first_verified_payment_date) AS first_payment_date,
-            MAX(vp.last_verified_payment_date) AS last_payment_date,
-            COUNT(DISTINCT cr.student_id) AS total_students,
-            SUM(CASE WHEN cr.fee_waived = 1 AND COALESCE(cr.waived_amount, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS waived_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) >= cr.certification_fee THEN 1 ELSE 0 END) AS paid_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) > 0 AND COALESCE(vp.verified_paid, 0) < cr.certification_fee THEN 1 ELSE 0 END) AS partial_students,
-            SUM(CASE WHEN cr.fee_waived = 0 AND COALESCE(vp.verified_paid, 0) = 0 THEN 1 ELSE 0 END) AS unpaid_students
-        FROM `certificate_requests` cr
-        LEFT JOIN (
-            SELECT ipa.certificate_request_id,
-                   SUM(ipa.allocated_amount) AS verified_paid,
-                   MIN(ip.payment_date) AS first_verified_payment_date,
-                   MAX(ip.payment_date) AS last_verified_payment_date
-            FROM institute_payment_allocations ipa
-            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
-            WHERE ip.status = 'verified'
-            GROUP BY ipa.certificate_request_id
-        ) vp ON vp.certificate_request_id = cr.id
-        LEFT JOIN (
-            SELECT ipa.certificate_request_id,
-                   SUM(ipa.allocated_amount) AS pending_alloc
-            FROM institute_payment_allocations ipa
-            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
-            WHERE ip.status = 'pending_verification'
-            GROUP BY ipa.certificate_request_id
-        ) pp ON pp.certificate_request_id = cr.id
-        WHERE cr.status != 'rejected'
-          AND cr.centre_id = :cid
-        GROUP BY cr.centre_id
-    ";
+            sc.`id` AS enrolment_id,
+            sc.`student_id`,
+            sc.`course_id`,
+            sc.`certification_charge`,
+            sc.`status` AS enrolment_status,
+            sc.`certification_status`,
+            s.`student_id` AS student_code,
+            COALESCE(NULLIF(s.`full_name`, ''), s.`name`) AS student_name,
+            co.`title` AS course_title,
+            co.`course_code`,
+            cr.`id` AS request_id,
+            cr.`certification_fee` AS request_fee,
+            cr.`fee_waived`,
+            cr.`waived_amount`,
+            cr.`payment_status` AS request_payment_status,
+            cr.`status` AS request_status
+        FROM `student_courses` sc
+        INNER JOIN `students` s ON s.`id` = sc.`student_id`
+        INNER JOIN `courses` co ON co.`id` = sc.`course_id`
+        LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`status` != 'rejected'
+        WHERE sc.`centre_id` = :cid
+          AND sc.`status` IN ('active', 'completed', 'certified')
+          AND sc.`certification_charge` IS NOT NULL
+        ORDER BY sc.`student_id`, sc.`id`
+    ");
+    $enrolStmt->execute([':cid' => $centreId]);
+    $enrolments = $enrolStmt->fetchAll();
 
-    $stmt = $pdo->prepare($financialSubquery);
-    $stmt->execute([':cid' => $centreId]);
-    $overview = $stmt->fetch() ?: [];
-
-    // Format overview for display
-    if ($overview) {
-        $overview['total_fees']           = number_format((float)($overview['total_fees'] ?? 0), 2, '.', '');
-        $overview['total_received']       = number_format((float)($overview['total_received'] ?? 0), 2, '.', '');
-        $overview['pending_verification'] = number_format((float)($overview['pending_verification'] ?? 0), 2, '.', '');
-        $overview['waived_amount']        = number_format((float)($overview['waived_amount'] ?? 0), 2, '.', '');
-        $overview['pending_amount']       = number_format((float)($overview['pending_amount'] ?? 0), 2, '.', '');
-        $overview['total_students']       = (int)($overview['total_students'] ?? 0);
-        $overview['paid_students']        = (int)($overview['paid_students'] ?? 0);
-        $overview['partial_students']     = (int)($overview['partial_students'] ?? 0);
-        $overview['unpaid_students']      = (int)($overview['unpaid_students'] ?? 0);
-        $overview['waived_students']      = (int)($overview['waived_students'] ?? 0);
-        $overview['first_payment_date']   = $overview['first_payment_date'] ?? null;
-        $overview['last_payment_date']    = $overview['last_payment_date'] ?? null;
+    if (empty($enrolments)) {
+        // No eligible enrollments
+        return [
+            'overview' => [
+                'total_fees' => '0.00',
+                'total_received' => '0.00',
+                'pending_verification' => '0.00',
+                'waived_amount' => '0.00',
+                'pending_amount' => '0.00',
+                'total_students' => 0,
+                'paid_students' => 0,
+                'partial_students' => 0,
+                'unpaid_students' => 0,
+                'waived_students' => 0,
+                'settled_waiver_students' => 0,
+                'no_fee_students' => 0,
+                'first_payment_date' => null,
+                'last_payment_date' => null,
+            ],
+            'students' => [],
+            'payment_history' => [],
+            'pending_students' => [],
+        ];
     }
 
-    // Student-wise payment details
-    $stmt = $pdo->prepare("
-        SELECT 
-            cr.id AS request_id,
-            cr.student_course_id,
-            cr.certification_fee,
-            cr.fee_waived,
-            cr.waived_amount,
-            cr.payment_status,
-            cr.status AS request_status,
-            cr.completion_date,
-            cr.grade,
-            cr.remarks,
-            s.id AS student_db_id,
-            s.student_id AS student_code,
-            COALESCE(NULLIF(s.full_name, ''), s.name) AS student_name,
-            COALESCE(NULLIF(co.title, ''), co.name) AS course_title,
-            co.course_code,
-            COALESCE(vp.verified_paid, 0) AS verified_paid,
-            COALESCE(pp.pending_alloc, 0) AS pending_alloc,
-            COALESCE(pp.first_pending_payment_date, NULL) AS first_pending_date,
-            COALESCE(pp.first_pending_payment_no, NULL) AS first_pending_no,
-            cert.certificate_id AS official_cert_code,
-            cert.issue_date AS cert_issue_date,
-            COALESCE(cert.delivery_status, 'issued') AS cert_delivery_status,
-            cert.delivered_at AS cert_delivered_at
-        FROM certificate_requests cr
-        INNER JOIN students s ON s.id = cr.student_id
-        INNER JOIN courses co ON co.id = cr.course_id
-        INNER JOIN student_courses sc ON sc.id = cr.student_course_id
-        LEFT JOIN certificates cert ON cert.id = cr.certificate_id
-        LEFT JOIN (
-            SELECT ipa.certificate_request_id, SUM(ipa.allocated_amount) AS verified_paid, MAX(ip.payment_date) AS last_verified_payment_date
-            FROM institute_payment_allocations ipa
-            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
-            WHERE ip.status = 'verified'
-            GROUP BY ipa.certificate_request_id
-        ) vp ON vp.certificate_request_id = cr.id
-        LEFT JOIN (
-            SELECT ipa.certificate_request_id,
-                   SUM(ipa.allocated_amount) AS pending_alloc,
-                   MIN(ip.payment_date) AS first_pending_payment_date,
-                   MIN(ip.payment_no) AS first_pending_payment_no
-            FROM institute_payment_allocations ipa
-            INNER JOIN institute_payments ip ON ip.id = ipa.payment_id
-            WHERE ip.status = 'pending_verification'
-            GROUP BY ipa.certificate_request_id
-        ) pp ON pp.certificate_request_id = cr.id
-        WHERE cr.centre_id = :cid
-          AND cr.status != 'rejected'
-        ORDER BY cr.id DESC
-    ");
-    $stmt->execute([':cid' => $centreId]);
-    $requests = $stmt->fetchAll();
+    // Step 2: Get verified payment allocations per certificate_request_id
+    $requestIds = array_values(array_unique(array_filter(array_column($enrolments, 'request_id'))));
+    $verifiedPayments = [];
+    $pendingPayments = [];
+    $firstPaymentDate = null;
+    $lastPaymentDate = null;
 
-    // Process student payments using minor-unit math for accuracy
+    if (!empty($requestIds)) {
+        $placeholders = implode(',', array_fill(0, count($requestIds), '?'));
+        $vpStmt = $pdo->prepare("
+            SELECT 
+                ipa.`certificate_request_id`,
+                SUM(ipa.`allocated_amount`) AS verified_paid,
+                MIN(ip.`payment_date`) AS first_verified_payment_date,
+                MAX(ip.`payment_date`) AS last_verified_payment_date
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ipa.`certificate_request_id` IN ($placeholders)
+              AND ip.`status` = 'verified'
+            GROUP BY ipa.`certificate_request_id`
+        ");
+        $vpStmt->execute($requestIds);
+        foreach ($vpStmt->fetchAll() as $row) {
+            $verifiedPayments[(int)$row['certificate_request_id']] = [
+                'verified_paid' => moneyToMinorUnits((string)$row['verified_paid']),
+                'first_verified_payment_date' => $row['first_verified_payment_date'],
+                'last_verified_payment_date' => $row['last_verified_payment_date'],
+            ];
+            if ($row['first_verified_payment_date']) {
+                $firstPaymentDate = $firstPaymentDate ? min($firstPaymentDate, $row['first_verified_payment_date']) : $row['first_verified_payment_date'];
+            }
+            if ($row['last_verified_payment_date']) {
+                $lastPaymentDate = $lastPaymentDate ? max($lastPaymentDate, $row['last_verified_payment_date']) : $row['last_verified_payment_date'];
+            }
+        }
+
+        $ppStmt = $pdo->prepare("
+            SELECT 
+                ipa.`certificate_request_id`,
+                SUM(ipa.`allocated_amount`) AS pending_alloc
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ipa.`certificate_request_id` IN ($placeholders)
+              AND ip.`status` = 'pending_verification'
+            GROUP BY ipa.`certificate_request_id`
+        ");
+        $ppStmt->execute($requestIds);
+        foreach ($ppStmt->fetchAll() as $row) {
+            $pendingPayments[(int)$row['certificate_request_id']] = moneyToMinorUnits((string)$row['pending_alloc']);
+        }
+    }
+
+    // Step 3: Calculate per-enrollment financials using minor units
+    // We track per-student aggregations
     $students = [];
-    foreach ($requests as $r) {
-        $studentKey = (int)$r['student_db_id'];
-        $elig = evaluateCertificateRequestEligibility($r, null);
-        
-        if (!isset($students[$studentKey])) {
-            $students[$studentKey] = [
-                'student_db_id' => $studentKey,
-                'student_code'   => $r['student_code'],
-                'student_name'   => $r['student_name'],
-                'courses'        => [],
-                'total_fees'     => 0,
-                'total_paid'     => 0,
-                'total_pending'  => 0,
-                'waived_total'   => 0,
-                'status'         => 'unpaid',
+    $totalFeesMinor = 0;
+    $totalReceivedMinor = 0;
+    $totalPendingVerificationMinor = 0;
+    $totalWaivedMinor = 0;
+    $totalPendingMinor = 0;
+
+    foreach ($enrolments as $enr) {
+        $studentId = (int)$enr['student_id'];
+        $enrolmentId = (int)$enr['enrolment_id'];
+        $requestId = $enr['request_id'] !== null ? (int)$enr['request_id'] : null;
+
+        // Authoritative fee from enrollment snapshot (minor units)
+        $feeMinor = max(0, moneyToMinorUnits((string)$enr['certification_charge']));
+
+        // Waiver info from certificate request (if exists)
+        $feeWaived = $requestId !== null && (int)$enr['fee_waived'] === 1;
+        $waivedAmountMinor = $feeWaived ? max(0, moneyToMinorUnits((string)($enr['waived_amount'] ?? '0'))) : 0;
+
+        // Verified payments for this request (if exists)
+        $verifiedMinor = 0;
+        $pendingMinor = 0;
+        if ($requestId !== null) {
+            $verifiedMinor = $verifiedPayments[$requestId]['verified_paid'] ?? 0;
+            $pendingMinor = $pendingPayments[$requestId] ?? 0;
+        }
+
+        // Outstanding after verified payments and waivers
+        $outstandingMinor = max(0, $feeMinor - $verifiedMinor - $waivedAmountMinor);
+
+        // Initialize student record
+        if (!isset($students[$studentId])) {
+            $students[$studentId] = [
+                'student_db_id' => $studentId,
+                'student_code' => $enr['student_code'],
+                'student_name' => $enr['student_name'],
+                'enrolments' => [],
+                'total_fees_minor' => 0,
+                'total_paid_minor' => 0,
+                'total_pending_minor' => 0,
+                'total_waived_minor' => 0,
+                'total_pending_verification_minor' => 0,
+                'status' => 'unpaid',
             ];
         }
-        
-        $feeMinor      = max(0, moneyToMinorUnits((string)$r['certification_fee']));
-        $waivedMinor   = $r['fee_waived'] ? max(0, moneyToMinorUnits((string)($r['waived_amount'] ?? '0'))) : 0;
-        $verifiedMinor = max(0, moneyToMinorUnits((string)($r['verified_paid'] ?? '0')));
-        $pendingMinor  = max(0, moneyToMinorUnits((string)($r['pending_alloc'] ?? '0')));
-        $outstanding   = max(0, $feeMinor - $verifiedMinor - $waivedMinor);
-        
-        $students[$studentKey]['courses'][] = [
-            'request_id'          => (int)$r['request_id'],
-            'course_title'        => $r['course_title'],
-            'course_code'         => $r['course_code'],
-            'completion_date'     => $r['completion_date'],
-            'grade'               => $r['grade'],
-            'cert_fee'            => $r['certification_fee'],
-            'fee_waived'          => (bool)$r['fee_waived'],
-            'waived_amount'       => $r['waived_amount'],
-            'verified_paid'       => minorUnitsToDecimal($verifiedMinor),
-            'pending_alloc'       => minorUnitsToDecimal($pendingMinor),
-            'outstanding'         => number_format((float)$outstanding / 100, 2, '.', ''),
-            'status'              => $elig['effective_payment_status'],
-            'payment_status'      => $r['payment_status'],
-            'official_cert'       => $r['official_cert_code'],
-            'issue_date'          => $r['cert_issue_date'],
-            'delivery_status'     => $r['cert_delivery_status'],
-            'last_payment_date'   => $r['last_verified_payment_date'] ?? null,
-        ];
 
-        $students[$studentKey]['total_fees']    += $feeMinor;
-        $students[$studentKey]['total_paid']    += $verifiedMinor;
-        $students[$studentKey]['total_pending'] += $outstanding;
-        if ($r['fee_waived']) {
-            $students[$studentKey]['waived_total'] += $waivedMinor;
-        }
+        // Add enrolment to student
+        $lastVerifiedDate = $requestId !== null ? ($verifiedPayments[$requestId]['last_verified_payment_date'] ?? null) : null;
+        $enrolmentData = [
+            'enrolment_id' => $enrolmentId,
+            'request_id' => $requestId,
+            'course_title' => $enr['course_title'],
+            'course_code' => $enr['course_code'],
+            'cert_fee' => minorUnitsToDecimal($feeMinor),
+            'fee_minor' => $feeMinor,
+            'fee_waived' => $feeWaived,
+            'waived_minor' => $waivedAmountMinor,
+            'verified_paid_minor' => $verifiedMinor,
+            'pending_alloc_minor' => $pendingMinor,
+            'outstanding_minor' => $outstandingMinor,
+            'enrolment_status' => $enr['enrolment_status'],
+            'certification_status' => $enr['certification_status'],
+            'last_verified_payment_date' => $lastVerifiedDate,
+        ];
+        $students[$studentId]['enrolments'][] = $enrolmentData;
+
+        // Aggregate per student
+        $students[$studentId]['total_fees_minor'] += $feeMinor;
+        $students[$studentId]['total_paid_minor'] += $verifiedMinor;
+        $students[$studentId]['total_pending_minor'] += $outstandingMinor;
+        $students[$studentId]['total_waived_minor'] += $waivedAmountMinor;
+        $students[$studentId]['total_pending_verification_minor'] += $pendingMinor;
+
+        // Aggregate totals
+        $totalFeesMinor += $feeMinor;
+        $totalReceivedMinor += $verifiedMinor;
+        $totalPendingVerificationMinor += $pendingMinor;
+        $totalWaivedMinor += $waivedAmountMinor;
+        $totalPendingMinor += $outstandingMinor;
     }
 
-    // Determine student status - using string comparison for formatted values
+    // Step 4: Determine per-student status
+    $paidStudents = 0;
+    $partialStudents = 0;
+    $unpaidStudents = 0;
+    $waivedStudents = 0;
+    $noFeeStudents = 0;
+    $settledWaiverStudents = 0;
+
     foreach ($students as &$stu) {
-        $stu['total_fees']     = number_format((float)($stu['total_fees'] / 100), 2, '.', '');
-        $stu['total_paid']     = number_format((float)($stu['total_paid'] / 100), 2, '.', '');
-        $stu['total_pending']  = number_format((float)($stu['total_pending'] / 100), 2, '.', '');
-        $stu['waived_total']   = number_format((float)($stu['waived_total'] / 100), 2, '.', '');
-        
-        // Use numeric comparison for status determination
-        $totalFeesNum     = (float)$stu['total_fees'];
-        $totalPaidNum     = (float)$stu['total_paid'];
-        $totalPendingNum  = (float)$stu['total_pending'];
-        $waivedTotalNum   = (float)$stu['waived_total'];
-        
-        if ($totalFeesNum > 0) {
-            if ($totalPendingNum == 0 && $waivedTotalNum == 0) {
+        $fees = $stu['total_fees_minor'];
+        $paid = $stu['total_paid_minor'];
+        $pending = $stu['total_pending_minor'];
+        $waived = $stu['total_waived_minor'];
+
+        if ($fees > 0) {
+            if ($pending === 0 && $waived === 0) {
+                // Fully paid, no waivers
                 $stu['status'] = 'paid';
-            } elseif ($totalPendingNum == 0 && $waivedTotalNum > 0) {
+                $paidStudents++;
+            } elseif ($pending === 0 && $waived > 0 && $paid > 0) {
+                // Settled with waiver (partial payment + waiver covers full fee)
                 $stu['status'] = 'settled_with_waiver';
-            } elseif ($totalPaidNum > 0) {
-                $stu['status'] = 'partial';
-            } elseif ($waivedTotalNum > 0) {
+                $settledWaiverStudents++;
+            } elseif ($pending === 0 && $waived > 0 && $paid === 0) {
+                // Fully waived (no payments, but waiver covers full fee)
                 $stu['status'] = 'waived';
+                $waivedStudents++;
+            } elseif ($paid > 0) {
+                // Partially paid
+                $stu['status'] = 'partial';
+                $partialStudents++;
+            } elseif ($waived > 0) {
+                // Partially waived but still has outstanding (should be rare)
+                $stu['status'] = 'partial';
+                $partialStudents++;
             } else {
+                // Unpaid
                 $stu['status'] = 'unpaid';
+                $unpaidStudents++;
             }
         } else {
             $stu['status'] = 'no_fee';
+            $noFeeStudents++;
+        }
+
+        // Convert minor units to decimal strings for display
+        $stu['total_fees'] = number_format((float)($stu['total_fees_minor'] / 100), 2, '.', '');
+        $stu['total_paid'] = number_format((float)($stu['total_paid_minor'] / 100), 2, '.', '');
+        $stu['total_pending'] = number_format((float)($stu['total_pending_minor'] / 100), 2, '.', '');
+        $stu['waived_total'] = number_format((float)($stu['total_waived_minor'] / 100), 2, '.', '');
+        $stu['pending_verification'] = number_format((float)($stu['total_pending_verification_minor'] / 100), 2, '.', '');
+    }
+
+    // Step 5: Build pending students list (enrolments with outstanding > 0 and not waived)
+    $pendingStudents = [];
+    foreach ($students as $stu) {
+        foreach ($stu['enrolments'] as $enr) {
+            if ($enr['outstanding_minor'] > 0 && !$enr['fee_waived']) {
+                $pendingStudents[] = [
+                    'student_db_id' => $stu['student_db_id'],
+                    'student_name' => $stu['student_name'],
+                    'student_code' => $stu['student_code'],
+                    'course_title' => $enr['course_title'],
+                    'course_code' => $enr['course_code'],
+                    'total_fees' => $enr['cert_fee'],
+                    'paid_amount' => minorUnitsToDecimal((int)$enr['verified_paid_minor']),
+                    'pending_amount' => minorUnitsToDecimal((int)$enr['outstanding_minor']),
+                    'status' => $enr['fee_waived'] ? 'waived' : ($enr['verified_paid_minor'] > 0 ? 'partial' : 'unpaid'),
+                    'request_id' => $enr['request_id'],
+                    'fee_waived' => $enr['fee_waived'],
+                    'waived_amount' => minorUnitsToDecimal((int)$enr['waived_minor']),
+                    'official_cert' => '',
+                    'issue_date' => '',
+                    'delivery_status' => '',
+                    'grade' => '',
+                    'completion_date' => '',
+                    'last_payment_date' => $enr['request_id'] !== null ? ($verifiedPayments[$enr['request_id']]['last_verified_payment_date'] ?? null) : null,
+                ];
+            }
         }
     }
 
-    // Payment history
-    $stmt = $pdo->prepare("
+    // Step 6: Get payment history
+    $payHistStmt = $pdo->prepare("
         SELECT ip.*, 
                COUNT(ipa.id) AS allocation_count,
                GROUP_CONCAT(COALESCE(cr.request_no, '')) AS request_nos
@@ -1313,50 +1465,48 @@ function getInstituteFinancialDetails(int $centreId): ?array
         GROUP BY ip.id
         ORDER BY ip.payment_date DESC, ip.id DESC
     ");
-    $stmt->execute([':cid' => $centreId]);
-    $paymentHistory = $stmt->fetchAll();
+    $payHistStmt->execute([':cid' => $centreId]);
+    $paymentHistory = $payHistStmt->fetchAll();
 
     foreach ($paymentHistory as &$ph) {
         $ph['amount'] = number_format((float)$ph['amount'], 2, '.', '');
     }
 
-    // Pending payments (student-course enrollments with outstanding)
-    $pendingStudents = [];
-    foreach ($students as $stu) {
-        foreach ($stu['courses'] as $course) {
-            $outstanding = (float)$course['outstanding'];
-            if ($outstanding > 0 && !$course['fee_waived']) {
-                $pendingStudents[] = [
-                    'student_db_id'  => $stu['student_db_id'],
-                    'student_name'   => $stu['student_name'],
-                    'student_code'   => $stu['student_code'],
-                    'course_title'   => $course['course_title'],
-                    'course_code'    => $course['course_code'],
-                    'total_fees'     => $course['cert_fee'],
-                    'paid_amount'    => $course['verified_paid'],
-                    'pending_amount' => $course['outstanding'],
-                    'status'         => $course['status'],
-                    'request_id'     => $course['request_id'],
-                    'fee_waived'     => $course['fee_waived'],
-                    'waived_amount'  => $course['waived_amount'],
-                    'official_cert'  => $course['official_cert'],
-                    'issue_date'     => $course['issue_date'],
-                    'delivery_status'=> $course['delivery_status'],
-                    'grade'          => $course['grade'],
-                    'completion_date'=> $course['completion_date'],
-                    'last_payment_date' => $course['last_payment_date'] ?? null,
-                ];
-            }
-        }
-    }
+    // Step 7: Build overview
+    $overview = [
+        'total_fees' => number_format((float)($totalFeesMinor / 100), 2, '.', ''),
+        'total_received' => number_format((float)($totalReceivedMinor / 100), 2, '.', ''),
+        'pending_verification' => number_format((float)($totalPendingVerificationMinor / 100), 2, '.', ''),
+        'waived_amount' => number_format((float)($totalWaivedMinor / 100), 2, '.', ''),
+        'pending_amount' => number_format((float)($totalPendingMinor / 100), 2, '.', ''),
+        'total_students' => count($students),
+        'paid_students' => $paidStudents,
+        'partial_students' => $partialStudents,
+        'unpaid_students' => $unpaidStudents,
+        'waived_students' => $waivedStudents,
+        'settled_waiver_students' => $settledWaiverStudents,
+        'no_fee_students' => $noFeeStudents,
+        'first_payment_date' => $firstPaymentDate,
+        'last_payment_date' => $lastPaymentDate,
+    ];
 
     return [
-        'centre'         => $centre,
-        'overview'       => $overview,
-        'students'       => $students,
-        'payment_history'=> $paymentHistory,
-        'pending_students'=> $pendingStudents,
+        'centre' => $centre,
+        'overview' => $overview,
+        'students' => $students,
+        'payment_history' => $paymentHistory,
+        'pending_students' => $pendingStudents,
     ];
+}
+
+/**
+ * Get detailed financial data for a specific institute.
+ * Uses the authoritative calculation from calculateInstituteFinancials().
+ */
+function getInstituteFinancialDetails(int $centreId): ?array
+{
+    $pdo = getPdo();
+    return calculateInstituteFinancials($pdo, $centreId);
 }
 
 /**

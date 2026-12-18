@@ -1072,12 +1072,13 @@ function createInstituteAccountForCentre(int $centreId, array $data, int $adminI
     $username = strtolower(trim((string)($data['username'] ?? '')));
     $email    = strtolower(trim((string)($data['email'] ?? '')));
     $rawPass  = (string)($data['password'] ?? '');
+    $mustChg  = array_key_exists('must_change_password', $data) ? (!empty($data['must_change_password']) ? 1 : 0) : 1;
     if ($rawPass === '') {
         $rawPass = generateSecureTempPassword(12);
     }
 
     if ($fullName === '' || !validateEmail($email) || !preg_match('/^[a-z0-9_.\-]{4,60}$/', $username) || strlen($rawPass) < 8) {
-        return ['success' => false, 'message' => 'Provide valid full name, email, username (4–60 chars), and password (min 8 chars).'];
+        return ['success' => false, 'message' => 'Provide valid full name, email, username (4–60 chars: letters, digits, _, ., -), and password (min 8 chars).'];
     }
 
     $pdo = getPdo();
@@ -1090,7 +1091,7 @@ function createInstituteAccountForCentre(int $centreId, array $data, int $adminI
 
         $ins = $pdo->prepare('
             INSERT INTO `institute_accounts` (`centre_id`, `full_name`, `username`, `email`, `password_hash`, `must_change_password`, `is_active`, `created_by`)
-            VALUES (:cid, :fn, :un, :em, :ph, 1, 1, :cb)
+            VALUES (:cid, :fn, :un, :em, :ph, :mcp, 1, :cb)
         ');
         $ins->execute([
             ':cid' => $centreId,
@@ -1098,42 +1099,115 @@ function createInstituteAccountForCentre(int $centreId, array $data, int $adminI
             ':un'  => $username,
             ':em'  => $email,
             ':ph'  => password_hash($rawPass, PASSWORD_DEFAULT),
+            ':mcp' => $mustChg,
             ':cb'  => $adminId > 0 ? $adminId : null,
         ]);
         $newId = (int)$pdo->lastInsertId();
         if (function_exists('logAdminActivity')) {
             logAdminActivity('institute_account_created', 'institute_account', $newId, "Created institute account '{$username}' for {$centre['centre_code']}.", $adminId > 0 ? $adminId : null);
         }
-        return ['success' => true, 'account_id' => $newId, 'username' => $username, 'temp_password' => $rawPass];
+        return [
+            'success'              => true,
+            'account_id'           => $newId,
+            'username'             => $username,
+            'email'                => $email,
+            'full_name'            => $fullName,
+            'temp_password'        => $rawPass,
+            'must_change_password' => $mustChg,
+        ];
     } catch (Throwable $e) {
         logAppError('createInstituteAccountForCentre failed: ' . $e->getMessage());
         return ['success' => false, 'message' => 'Unable to create institute account.'];
     }
 }
 
-function resetInstituteAccountPassword(int $accountId, int $adminId, ?string $newPassword = null): array
+function updateInstituteAccountDetails(int $centreId, int $accountId, array $data, int $adminId): array
 {
     $acc = getInstituteAccountById($accountId);
-    if (!$acc) {
+    if (!$acc || ($centreId > 0 && (int)$acc['centre_id'] !== $centreId)) {
+        return ['success' => false, 'message' => 'Institute account not found for this centre.'];
+    }
+
+    $fullName = normalizeText($data['full_name'] ?? '', 150);
+    $username = strtolower(trim((string)($data['username'] ?? '')));
+    $email    = strtolower(trim((string)($data['email'] ?? '')));
+
+    if ($fullName === '' || !validateEmail($email) || !preg_match('/^[a-z0-9_.\-]{4,60}$/', $username)) {
+        return ['success' => false, 'message' => 'Provide valid full name, email, and username (4–60 chars: lowercase letters, digits, _, ., -).'];
+    }
+
+    $pdo = getPdo();
+    try {
+        $chk = $pdo->prepare('SELECT `id` FROM `institute_accounts` WHERE (`username` = :u OR `email` = :e) AND `id` != :id LIMIT 1');
+        $chk->execute([':u' => $username, ':e' => $email, ':id' => $accountId]);
+        if ($chk->fetch()) {
+            return ['success' => false, 'message' => 'That username or email is already assigned to another institute account.'];
+        }
+
+        $ok = $pdo->prepare('UPDATE `institute_accounts` SET `full_name` = :fn, `username` = :un, `email` = :em, `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id AND `centre_id` = :cid')
+            ->execute([
+                ':fn'  => $fullName,
+                ':un'  => $username,
+                ':em'  => $email,
+                ':id'  => $accountId,
+                ':cid' => (int)$acc['centre_id'],
+            ]);
+
+        if ($ok && function_exists('logAdminActivity')) {
+            $oldUser = (string)$acc['username'];
+            logAdminActivity(
+                'institute_account_updated',
+                'institute_account',
+                $accountId,
+                "Updated institute account '{$oldUser}' -> '{$username}' ({$acc['centre_code']}).",
+                $adminId > 0 ? $adminId : null
+            );
+        }
+
+        return [
+            'success'   => $ok,
+            'username'  => $username,
+            'email'     => $email,
+            'full_name' => $fullName,
+            'message'   => $ok ? 'Account username & details updated.' : 'Unable to update account.',
+        ];
+    } catch (Throwable $e) {
+        logAppError('updateInstituteAccountDetails failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to update institute account details.'];
+    }
+}
+
+function resetInstituteAccountPassword(int $accountId, int $adminId, ?string $newPassword = null, bool $requireChange = true, int $expectedCentreId = 0): array
+{
+    $acc = getInstituteAccountById($accountId);
+    if (!$acc || ($expectedCentreId > 0 && (int)$acc['centre_id'] !== $expectedCentreId)) {
         return ['success' => false, 'message' => 'Institute account not found.'];
     }
     $raw = ($newPassword !== null && $newPassword !== '') ? $newPassword : generateSecureTempPassword(12);
     if (strlen($raw) < 8) {
         return ['success' => false, 'message' => 'Password must be at least 8 characters.'];
     }
+    $mustChg = $requireChange ? 1 : 0;
     $pdo = getPdo();
-    $ok  = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = 1 WHERE `id` = :id')
-        ->execute([':ph' => password_hash($raw, PASSWORD_DEFAULT), ':id' => $accountId]);
+    $ok  = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = :mcp, `password_changed_at` = CURRENT_TIMESTAMP WHERE `id` = :id')
+        ->execute([':ph' => password_hash($raw, PASSWORD_DEFAULT), ':mcp' => $mustChg, ':id' => $accountId]);
     if ($ok && function_exists('logAdminActivity')) {
         logAdminActivity('institute_password_reset', 'institute_account', $accountId, "Reset password for institute account '{$acc['username']}' ({$acc['centre_code']}).", $adminId > 0 ? $adminId : null);
     }
-    return ['success' => $ok, 'temp_password' => $raw, 'username' => $acc['username']];
+    return [
+        'success'              => $ok,
+        'temp_password'        => $raw,
+        'username'             => $acc['username'],
+        'email'                => $acc['email'],
+        'full_name'            => $acc['full_name'],
+        'must_change_password' => $mustChg,
+    ];
 }
 
-function toggleInstituteAccountActive(int $accountId, int $isActive, int $adminId): array
+function toggleInstituteAccountActive(int $accountId, int $isActive, int $adminId, int $expectedCentreId = 0): array
 {
     $acc = getInstituteAccountById($accountId);
-    if (!$acc) {
+    if (!$acc || ($expectedCentreId > 0 && (int)$acc['centre_id'] !== $expectedCentreId)) {
         return ['success' => false, 'message' => 'Institute account not found.'];
     }
     $val = $isActive === 1 ? 1 : 0;
@@ -1663,6 +1737,7 @@ function getInstituteDashboardMetrics(int $centreId): array
 
 function listAuthorisedCentresWithStats(array $filters = [], int $page = 1, int $limit = 15): array
 {
+    $filters['centre_type'] = 'authorised_centre';
     $base = listCentresAdmin($filters, $page, $limit);
     $rows = $base['rows'];
     if (empty($rows)) {

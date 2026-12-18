@@ -111,6 +111,20 @@ if ($action === 'verify_payment') {
         }
     }
     $res = verifyInstitutePayment($payId, $adminId, $remarks);
+} elseif ($action === 'confirm_preview_review') {
+    $certDbId = (int)($_POST['cert_db_id'] ?? 0);
+    if ($certDbId <= 0 && $reqId > 0) {
+        $reqRow = getCertificateRequestById($reqId, null);
+        $certDbId = (int)($reqRow['official_cert_db_id'] ?? $reqRow['certificate_id'] ?? 0);
+    }
+    $res = confirmCertificatePreviewReview($certDbId, $adminId, trim((string)($_POST['notes'] ?? '')));
+} elseif ($action === 'share_with_institute') {
+    $certDbId = (int)($_POST['cert_db_id'] ?? 0);
+    if ($certDbId <= 0 && $reqId > 0) {
+        $reqRow = getCertificateRequestById($reqId, null);
+        $certDbId = (int)($reqRow['official_cert_db_id'] ?? $reqRow['certificate_id'] ?? 0);
+    }
+    $res = shareCertificateWithInstitute($certDbId, $adminId, trim((string)($_POST['notes'] ?? '')));
 } else {
     $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
 }

@@ -1,0 +1,775 @@
+/* ==========================================================================
+   ACESD Unified Detail & View Page Design System (.vapp-pms-wrap)
+   Theme: ACESD Deep Navy (#002d54) + Azure (#0284c7) + Soft Ice (#f0f5fa)
+   Used across Admin Console & Institute Portal view/detail pages.
+   ========================================================================== */
+
+.vapp-pms-wrap {
+  --vapp-primary: #0284c7;
+  --vapp-primary-dark: #002d54;
+  --vapp-secondary: #002d54;
+  --vapp-accent: #0ea5e9;
+  --vapp-success: #059669;
+  --vapp-warning: #d97706;
+  --vapp-danger: #dc2626;
+  --vapp-info: #0284c7;
+  --vapp-dark: #0f172a;
+  --vapp-light-bg: #f8fafc;
+  --vapp-surface-tint: #f0f5fa;
+  --vapp-card-shadow: 0 4px 14px -2px rgba(0, 45, 84, 0.08), 0 1px 3px 0 rgba(0, 45, 84, 0.05);
+  --vapp-card-hover-shadow: 0 12px 24px -4px rgba(0, 45, 84, 0.14), 0 4px 8px -2px rgba(2, 132, 199, 0.08);
+}
+
+/* Compact Gradient Header Banner */
+.vapp-pms-wrap .client-header {
+  background: linear-gradient(135deg, #002d54 0%, #053664 52%, #0284c7 100%);
+  padding: 26px 28px;
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 22px;
+  box-shadow: 0 10px 26px -5px rgba(0, 45, 84, 0.28);
+}
+
+.vapp-pms-wrap .client-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.06" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,138.7C960,139,1056,117,1152,106.7C1248,96,1344,96,1392,96L1440,96L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>') no-repeat bottom;
+  background-size: cover;
+  pointer-events: none;
+}
+
+.vapp-pms-wrap .header-content {
+  position: relative;
+  z-index: 1;
+}
+
+.vapp-pms-wrap .header-with-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.vapp-pms-wrap .header-title-section {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.vapp-pms-wrap .client-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.vapp-pms-wrap .client-title {
+  font-size: 1.7rem;
+  font-weight: 700;
+  margin: 0;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.14);
+  color: #ffffff;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.vapp-pms-wrap .header-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(8px);
+}
+
+.vapp-pms-wrap .header-status-pill.is-success {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(167, 243, 208, 0.55);
+}
+
+.vapp-pms-wrap .header-status-pill.is-warning {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(253, 230, 138, 0.55);
+}
+
+.vapp-pms-wrap .header-status-pill.is-danger {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: rgba(254, 202, 202, 0.55);
+}
+
+.vapp-pms-wrap .client-meta {
+  opacity: 0.95;
+  font-size: 0.9rem;
+  color: #ffffff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.vapp-pms-wrap .client-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vapp-pms-wrap .header-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+/* Header Action Buttons */
+.vapp-pms-wrap .action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vapp-pms-wrap .action-buttons form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.vapp-pms-wrap .vapp-btn-action {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 9px 18px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(10px);
+  font-weight: 500;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.vapp-pms-wrap .vapp-btn-action:hover {
+  background: rgba(255, 255, 255, 0.26);
+  transform: translateY(-2px);
+  color: #ffffff;
+}
+
+.vapp-pms-wrap .vapp-btn-action.is-approve:hover {
+  background: rgba(16, 185, 129, 0.38);
+  border-color: rgba(167, 243, 208, 0.7);
+}
+
+.vapp-pms-wrap .vapp-btn-action.is-reject:hover {
+  background: rgba(239, 68, 68, 0.38);
+  border-color: rgba(254, 202, 202, 0.7);
+}
+
+/* Unified Tabs Bar inside Detail Pages */
+.vapp-pms-wrap .vapp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 8px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 45, 84, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 45, 84, 0.04);
+}
+
+.vapp-pms-wrap .vapp-tab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.vapp-pms-wrap .vapp-tab-link:hover {
+  color: #002d54;
+  background: #f0f5fa;
+  border-color: #cbd5e1;
+}
+
+.vapp-pms-wrap .vapp-tab-link.active {
+  background: linear-gradient(135deg, #002d54 0%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.vapp-pms-wrap .vapp-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(0, 45, 84, 0.08);
+  color: #334155;
+}
+
+.vapp-pms-wrap .vapp-tab-link.active .vapp-tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+/* Modern Cards */
+.vapp-pms-wrap .info-card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: var(--vapp-card-shadow);
+  padding: 0;
+  margin-bottom: 24px;
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+  border: 1px solid rgba(0, 45, 84, 0.06);
+  overflow: hidden;
+  animation: vappFadeInUp 0.5s ease forwards;
+  opacity: 0;
+}
+
+.vapp-pms-wrap .info-card:nth-child(2) { animation-delay: 0.05s; }
+.vapp-pms-wrap .info-card:nth-child(3) { animation-delay: 0.10s; }
+.vapp-pms-wrap .info-card:nth-child(4) { animation-delay: 0.15s; }
+.vapp-pms-wrap .info-card:nth-child(5) { animation-delay: 0.20s; }
+.vapp-pms-wrap .info-card:nth-child(6) { animation-delay: 0.25s; }
+
+.vapp-pms-wrap .info-card:hover {
+  box-shadow: var(--vapp-card-hover-shadow);
+}
+
+.vapp-pms-wrap .card-header-modern {
+  background: linear-gradient(135deg, var(--vapp-light-bg) 0%, var(--vapp-surface-tint) 100%);
+  padding: 18px 25px;
+  border-bottom: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.vapp-pms-wrap .card-title-section {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.vapp-pms-wrap .card-icon-modern {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 15px;
+  font-size: 18px;
+  color: #ffffff;
+  flex-shrink: 0;
+  box-shadow: 0 4px 8px -1px rgba(0, 45, 84, 0.18);
+}
+
+.vapp-pms-wrap .card-icon-modern.client { background: linear-gradient(135deg, #002d54 0%, #0284c7 100%); }
+.vapp-pms-wrap .card-icon-modern.contact { background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%); }
+.vapp-pms-wrap .card-icon-modern.address { background: linear-gradient(135deg, #0f766e 0%, #10b981 100%); }
+.vapp-pms-wrap .card-icon-modern.projects { background: linear-gradient(135deg, #082038 0%, #0369a1 100%); }
+.vapp-pms-wrap .card-icon-modern.creds { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+.vapp-pms-wrap .card-icon-modern.amber { background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%); }
+
+.vapp-pms-wrap .card-title-modern {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--vapp-dark);
+  margin: 0;
+}
+
+.vapp-pms-wrap .card-badge {
+  background: #ffffff;
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  border: 1px solid #E2E8F0;
+  white-space: nowrap;
+}
+
+.vapp-pms-wrap .card-body-modern {
+  padding: 25px;
+}
+
+/* Owner / Student Photo Box */
+.vapp-pms-wrap .contact-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.vapp-pms-wrap .owner-photo-box {
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid #cbd5e1;
+  background: linear-gradient(135deg, #f0f5fa 0%, #e0f2fe 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vapp-primary-dark);
+  font-size: 1.6rem;
+  font-weight: 800;
+  box-shadow: var(--vapp-card-shadow);
+}
+
+.vapp-pms-wrap .owner-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Grid Layout for Info Items */
+.vapp-pms-wrap .info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  width: 100%;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.vapp-pms-wrap .info-item-modern {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  background: var(--vapp-light-bg);
+  border-radius: 8px;
+  border-left: 3px solid var(--vapp-primary);
+  transition: all 0.25s ease;
+  min-width: 0;
+}
+
+.vapp-pms-wrap .info-item-modern:hover {
+  background: #F1F5F9;
+  transform: translateX(4px);
+}
+
+.vapp-pms-wrap .info-label-modern {
+  font-weight: 500;
+  color: #64748B;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vapp-pms-wrap .info-label-modern i {
+  color: var(--vapp-primary);
+  width: 15px;
+  text-align: center;
+}
+
+.vapp-pms-wrap .info-value-modern {
+  font-weight: 600;
+  color: var(--vapp-dark);
+  font-size: 0.93rem;
+  text-align: right;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.vapp-pms-wrap .info-value-modern a {
+  color: var(--vapp-primary-dark);
+  text-decoration: none;
+}
+
+.vapp-pms-wrap .info-value-modern a:hover {
+  text-decoration: underline;
+}
+
+.vapp-pms-wrap .info-value-modern.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Address & Note Box */
+.vapp-pms-wrap .address-box {
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 24px 26px;
+  border-radius: 10px;
+  border-left: 4px solid var(--vapp-primary);
+  line-height: 1.7;
+  color: #475569;
+  font-size: 0.95rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.vapp-pms-wrap .address-box::before {
+  content: '"';
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  font-size: 58px;
+  line-height: 1;
+  color: rgba(2, 132, 199, 0.12);
+  font-family: Georgia, serif;
+  pointer-events: none;
+}
+
+.vapp-pms-wrap .address-box.is-danger {
+  background: linear-gradient(135deg, #FEF2F2 0%, #FFF1F2 100%);
+  border-left-color: var(--vapp-danger);
+  color: #7F1D1D;
+}
+
+.vapp-pms-wrap .address-box.is-danger::before {
+  color: rgba(239, 68, 68, 0.12);
+}
+
+.vapp-pms-wrap .address-content {
+  position: relative;
+  z-index: 1;
+}
+
+.vapp-pms-wrap .box-subtitle {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: #64748B;
+  margin-bottom: 6px;
+}
+
+/* Project / Course / Item List */
+.vapp-pms-wrap .project-list {
+  margin-top: 0;
+}
+
+.vapp-pms-wrap .project-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--vapp-light-bg);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  border-left: 3px solid var(--vapp-primary);
+  transition: all 0.25s ease;
+}
+
+.vapp-pms-wrap .project-item:last-child {
+  margin-bottom: 0;
+}
+
+.vapp-pms-wrap .project-item:hover {
+  background: #F1F5F9;
+  transform: translateX(4px);
+}
+
+.vapp-pms-wrap .project-name {
+  font-weight: 600;
+  color: var(--vapp-dark);
+  margin-bottom: 4px;
+  font-size: 1rem;
+}
+
+.vapp-pms-wrap .project-name a {
+  color: var(--vapp-primary-dark);
+  text-decoration: none;
+}
+
+.vapp-pms-wrap .project-name a:hover {
+  text-decoration: underline;
+}
+
+.vapp-pms-wrap .project-meta-info {
+  font-size: 0.85rem;
+  color: #64748B;
+  overflow-wrap: anywhere;
+}
+
+.vapp-pms-wrap .project-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vapp-pms-wrap .project-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vapp-pms-wrap .project-status.pending { background: #FEF3C7; color: #92400E; }
+.vapp-pms-wrap .project-status.in-progress { background: #DBEAFE; color: #1E40AF; }
+.vapp-pms-wrap .project-status.completed { background: #D1FAE5; color: #065F46; }
+.vapp-pms-wrap .project-status.on-hold { background: #F3E8FF; color: #5B21B6; }
+.vapp-pms-wrap .project-status.cancelled { background: #FEE2E2; color: #991B1B; }
+
+/* Progress Bar Inside Info Card */
+.vapp-pms-wrap .vapp-prog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.vapp-pms-wrap .vapp-prog-label { font-size: 0.88rem; color: #64748B; font-weight: 600; }
+.vapp-pms-wrap .vapp-prog-pct { font-size: 0.95rem; font-weight: 800; color: var(--vapp-primary); }
+.vapp-pms-wrap .vapp-prog-track {
+  height: 9px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.vapp-pms-wrap .vapp-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #002d54, #0284c7);
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vapp-pms-wrap .vapp-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.vapp-pms-wrap .vapp-stat-box {
+  background: var(--vapp-light-bg);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--vapp-primary);
+}
+.vapp-pms-wrap .vapp-stat-box.is-emerald { border-left-color: #059669; background: #ECFDF5; border-color: #A7F3D0; }
+.vapp-pms-wrap .vapp-stat-box.is-amber { border-left-color: #d97706; background: #FFFBEB; border-color: #FDE68A; }
+.vapp-pms-wrap .vapp-stat-box.is-rose { border-left-color: #dc2626; background: #FEF2F2; border-color: #FECACA; }
+.vapp-pms-wrap .vapp-stat-box.is-purple { border-left-color: #7c3aed; background: #F5F3FF; border-color: #DDD6FE; }
+
+.vapp-pms-wrap .vapp-stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748B;
+  margin-bottom: 4px;
+}
+
+.vapp-pms-wrap .vapp-stat-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.15;
+}
+
+.vapp-pms-wrap .vapp-stat-sub {
+  font-size: 0.75rem;
+  color: #64748B;
+  margin-top: 4px;
+}
+
+/* Empty State */
+.vapp-pms-wrap .empty-state {
+  text-align: center;
+  padding: 36px 20px;
+  color: #64748B;
+}
+
+.vapp-pms-wrap .empty-state > i {
+  font-size: 2.75rem;
+  color: #CBD5E1;
+  margin-bottom: 14px;
+  display: block;
+}
+
+.vapp-pms-wrap .empty-state h4 {
+  margin-bottom: 8px;
+  color: #475569;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.vapp-pms-wrap .empty-state-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@keyframes vappFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vapp-pms-wrap .info-card {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .vapp-pms-wrap .client-header {
+    padding: 18px 16px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+  }
+
+  .vapp-pms-wrap .client-title {
+    font-size: clamp(1.1rem, 4.4vw, 1.45rem);
+  }
+
+  .vapp-pms-wrap .client-meta {
+    font-size: 0.82rem;
+    gap: 6px 14px;
+  }
+
+  .vapp-pms-wrap .header-with-actions {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .vapp-pms-wrap .header-title-section {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .vapp-pms-wrap .action-buttons {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .vapp-pms-wrap .vapp-btn-action {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: center;
+    font-size: 0.8rem;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+
+  .vapp-pms-wrap .vapp-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .vapp-pms-wrap .vapp-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vapp-pms-wrap .card-header-modern {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 15px 18px;
+    gap: 10px;
+  }
+
+  .vapp-pms-wrap .card-body-modern {
+    padding: 18px;
+  }
+
+  .vapp-pms-wrap .contact-layout {
+    flex-direction: column;
+  }
+
+  .vapp-pms-wrap .info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .vapp-pms-wrap .project-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .vapp-pms-wrap .project-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 576px) {
+  .vapp-pms-wrap .info-item-modern {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px 14px;
+  }
+
+  .vapp-pms-wrap .info-value-modern {
+    text-align: left;
+    font-size: 0.9rem;
+    color: var(--vapp-primary-dark);
+  }
+}
+
+@media (max-width: 400px) {
+  .vapp-pms-wrap .vapp-btn-action {
+    flex: 1 1 100%;
+  }
+}

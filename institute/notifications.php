@@ -141,6 +141,7 @@ $categoryLabels = [
     'certificate_request_rejected' => 'Rejections',
     'certificate_request_approved' => 'Approvals',
     'certificate_issued' => 'Certificates Issued',
+    'certificate_shared' => 'Digital Certificates Received',
     'certificate_fee_waived' => 'Fee Waivers',
     'certificate_delivered' => 'Deliveries',
     'institute_payment_submitted' => 'Payments Submitted',

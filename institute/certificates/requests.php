@@ -112,6 +112,14 @@ $flashErr = flashGet('inst_creqs_err');
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <title><?= $isIssuedView ? 'Issued Certificates' : 'Certificate Requests' ?> — Institute Portal</title>
+    <style>
+        .cert-col-row { display:inline-flex; flex-wrap:nowrap; align-items:center; gap:7px; white-space:nowrap; }
+        .cert-col-btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:5px 11px; font-size:0.75rem; font-weight:600; line-height:1.25; border-radius:8px; border:1px solid transparent; text-decoration:none !important; cursor:pointer; white-space:nowrap; transition:all .15s ease; }
+        .cert-col-btn--preview { color:#002d54; background:#f8fbff; border-color:#cbd5e1; }
+        .cert-col-btn--preview:hover { color:#002d54; background:#eff6ff; border-color:#0284c7; }
+        .cert-col-btn--print { color:#ffffff; background:#059669; border-color:#059669; box-shadow:0 2px 6px rgba(5,150,105,.18); }
+        .cert-col-btn--print:hover { color:#ffffff; background:#047857; border-color:#047857; }
+    </style>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
@@ -222,7 +230,7 @@ $flashErr = flashGet('inst_creqs_err');
                                 <th class="col-priority-2">Course</th>
                                 <th class="col-priority-2">Certificate Number</th>
                                 <th class="col-priority-3">Issue Date</th>
-                                <th class="col-priority-2">Delivery Status</th>
+                                <th class="col-priority-2">Certificate</th>
                                 <th class="table-col-actions text-right">Actions</th>
                             <?php else: ?>
                                 <th style="width:68px;">Sr. No.</th>
@@ -294,11 +302,21 @@ $flashErr = flashGet('inst_creqs_err');
                             <?php if ($isIssuedView): ?>
                                 <td class="col-priority-2 font-mono text-xs"><?= e($r['official_cert_code'] ?? '—') ?></td>
                                 <td class="col-priority-3 text-xs text-slate-600"><?= !empty($r['cert_issue_date']) ? e(date('d M Y', strtotime((string)$r['cert_issue_date']))) : '—' ?></td>
-                                <td class="col-priority-2 text-xs">
-                                    <?php $deliv = (($r['cert_delivery_status'] ?? 'issued') === 'delivered'); ?>
-                                    <span class="cust-toggle-pill <?= $deliv ? 'is-info' : 'is-success' ?>">
-                                        <?= $deliv ? 'Delivered' : 'Issued' ?>
-                                    </span>
+                                <td class="col-priority-2 text-xs no-truncate" style="max-width:none;">
+                                    <?php
+                                    $instCanDigital = ((int)($r['cert_shared_with_institute'] ?? 0) === 1 && (int)($r['cert_shared_centre_id'] ?? 0) === INSTITUTE_CENTRE_ID && !empty($r['official_certificate_id']));
+                                    $instCertValid  = strtolower((string)($r['cert_status'] ?? 'valid')) === 'valid';
+                                    if ($instCanDigital && $instCertValid):
+                                    ?>
+                                        <div class="cert-col-row">
+                                            <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" class="cert-col-btn cert-col-btn--preview"><i class="fas fa-eye"></i><span>Preview</span></a>
+                                            <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="cert-col-btn cert-col-btn--print"><i class="fas fa-print"></i><span>Print</span></a>
+                                        </div>
+                                    <?php elseif (!$instCertValid): ?>
+                                        <?= renderListingStatusPill('Revoked', 'danger') ?>
+                                    <?php else: ?>
+                                        <?= renderListingStatusPill('Pending Share', 'warning') ?>
+                                    <?php endif; ?>
                                 </td>
                             <?php else: ?>
                                 <td title="Fee: &#8377;<?= e($feeStr) ?> | Paid: &#8377;<?= e($paidStr) ?> | Outst: &#8377;<?= e($outstStr) ?>"><?= $payPill ?></td>
@@ -357,6 +375,14 @@ $flashErr = flashGet('inst_creqs_err');
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
                                 <?php if ($isIssuedView && !empty($r['official_certificate_id'])): ?>
+                                    <?php if ((int)($r['cert_shared_with_institute'] ?? 0) === 1 && (int)($r['cert_shared_centre_id'] ?? 0) === INSTITUTE_CENTRE_ID && strtolower((string)($r['cert_status'] ?? 'valid')) === 'valid'): ?>
+                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" class="action-dropdown-item success">
+                                            <i class="fas fa-eye"></i> <span>Preview Certificate</span>
+                                        </a>
+                                        <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item view">
+                                            <i class="fas fa-print"></i> <span>Print Certificate</span>
+                                        </a>
+                                    <?php endif; ?>
                                     <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
                                         <i class="fas fa-shield-check"></i> <span>Public Verification</span>
                                     </a>
@@ -441,10 +467,23 @@ $flashErr = flashGet('inst_creqs_err');
                                     <span class="mv-meta-label">Issue Date</span>
                                     <span class="mv-meta-val"><?= !empty($r['cert_issue_date']) ? e(date('d M Y', strtotime((string)$r['cert_issue_date']))) : '—' ?></span>
                                 </div>
-                                <div class="mv-meta-item">
-                                    <span class="mv-meta-label">Delivery</span>
-                                    <span class="mv-meta-val <?= (($r['cert_delivery_status'] ?? 'issued') === 'delivered') ? 'text-emerald-700' : 'text-sky-700' ?>">
-                                        <?= (($r['cert_delivery_status'] ?? 'issued') === 'delivered') ? 'Delivered' : 'Issued' ?>
+                                <div class="mv-meta-item" style="grid-column:1 / -1;">
+                                    <span class="mv-meta-label">Certificate</span>
+                                    <span class="mv-meta-val">
+                                        <?php
+                                        $mInstCanDigital = ((int)($r['cert_shared_with_institute'] ?? 0) === 1 && (int)($r['cert_shared_centre_id'] ?? 0) === INSTITUTE_CENTRE_ID && !empty($r['official_certificate_id']));
+                                        $mInstCertValid  = strtolower((string)($r['cert_status'] ?? 'valid')) === 'valid';
+                                        if ($mInstCanDigital && $mInstCertValid):
+                                        ?>
+                                            <div class="cert-col-row">
+                                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" class="cert-col-btn cert-col-btn--preview"><i class="fas fa-eye"></i><span>Preview</span></a>
+                                                <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="cert-col-btn cert-col-btn--print"><i class="fas fa-print"></i><span>Print</span></a>
+                                            </div>
+                                        <?php elseif (!$mInstCertValid): ?>
+                                            <?= renderListingStatusPill('Revoked', 'danger') ?>
+                                        <?php else: ?>
+                                            <?= renderListingStatusPill('Pending Share', 'warning') ?>
+                                        <?php endif; ?>
                                     </span>
                                 </div>
                             <?php else: ?>
@@ -458,9 +497,9 @@ $flashErr = flashGet('inst_creqs_err');
                                 </div>
                             <?php endif; ?>
                         </div>
-                        <div class="mv-card-actions justify-between gap-2">
+                        <div class="mv-card-actions justify-end gap-2">
                             <?php if (!$isIssuedView): ?>
-                                <span class="badge <?= e($payMeta['badge']) ?>"><?= e($payMeta['label']) ?></span>
+                                <span class="badge <?= e($payMeta['badge']) ?> mr-auto"><?= e($payMeta['label']) ?></span>
                             <?php endif; ?>
                             <div class="inline-flex items-center gap-2">
                                 <?php if (!$isIssuedView && $st !== 'rejected'): ?>
@@ -474,6 +513,14 @@ $flashErr = flashGet('inst_creqs_err');
                                 <?php endif; ?>
                                 <?php ob_start(); ?>
                                 <?php if ($isIssuedView && !empty($r['official_certificate_id'])): ?>
+                                    <?php if ((int)($r['cert_shared_with_institute'] ?? 0) === 1 && (int)($r['cert_shared_centre_id'] ?? 0) === INSTITUTE_CENTRE_ID && strtolower((string)($r['cert_status'] ?? 'valid')) === 'valid'): ?>
+                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" class="action-dropdown-item success">
+                                            <i class="fas fa-eye"></i> <span>Preview Certificate</span>
+                                        </a>
+                                        <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item view">
+                                            <i class="fas fa-print"></i> <span>Print Certificate</span>
+                                        </a>
+                                    <?php endif; ?>
                                     <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
                                         <i class="fas fa-shield-check"></i> <span>Public Verification</span>
                                     </a>

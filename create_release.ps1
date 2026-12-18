@@ -1,30 +1,78 @@
 # ACESD Release Package Creator
-$sourceDir = "E:\All-Projects\MY-PROJECTS\PHP-Projects\acesd-project"
-$stagingDir = "E:\All-Projects\MY-PROJECTS\PHP-Projects\acesd-project\STAGING_RELEASE"
-$zipPath = "E:\All-Projects\MY-PROJECTS\PHP-Projects\acesd-project\ACESD-FINAL-RELEASE.zip"
+# Uses $PSScriptRoot for path resolution - works from any location
 
-# Remove existing staging and zip
-if (Test-Path $stagingDir) { Remove-Item -Recurse -Force -Path $stagingDir }
-if (Test-Path $zipPath) { Remove-Item -Force -Path $zipPath }
+$ErrorActionPreference = 'Stop'
+
+# Resolve project root from script location
+$projectRoot = $PSScriptRoot
+$stagingDir = Join-Path $projectRoot "STAGING_RELEASE"
+$zipPath = Join-Path $projectRoot "ACESD-FINAL-RELEASE.zip"
+
+Write-Host "ACESD Release Package Creator"
+Write-Host "Project root: $projectRoot"
+Write-Host "Staging dir: $stagingDir"
+Write-Host "Output ZIP: $zipPath"
+Write-Host ""
+
+# Validate required source files exist
+$requiredSourceFiles = @(
+    "index.php",
+    "login.php",
+    ".htaccess",
+    "database/schema.sql",
+    "database/migrate.php",
+    "config/bootstrap.php",
+    "assets/dist/.vite/manifest.json",
+    ".env.production.template",
+    "PRODUCTION_DEPLOYMENT_GUIDE.md"
+)
+
+Write-Host "=== Validating Source Files ==="
+foreach ($file in $requiredSourceFiles) {
+    $fullPath = Join-Path $projectRoot $file
+    if (-not (Test-Path $fullPath)) {
+        Write-Error "REQUIRED SOURCE FILE MISSING: $file"
+        exit 1
+    }
+    Write-Host "OK: $file"
+}
+Write-Host ""
+
+# Clean previous staging and zip
+Write-Host "=== Cleaning Previous Build ==="
+if (Test-Path $stagingDir) { 
+    Write-Host "Removing existing staging directory..."
+    Remove-Item -Recurse -Force -Path $stagingDir -ErrorAction Stop
+}
+if (Test-Path $zipPath) { 
+    Write-Host "Removing existing ZIP..."
+    Remove-Item -Force -Path $zipPath -ErrorAction Stop
+}
 
 New-Item -ItemType Directory -Path $stagingDir | Out-Null
+Write-Host "Staging directory created."
+Write-Host ""
 
 # Directories to copy (full recursive copy with exclusions)
 $dirsToCopy = @("admin", "api", "assets", "config", "database", "functions", "includes", "institute")
 
-# Files/patterns to exclude (match against full relative path from source root)
-# Use backslash for Windows paths
+# Files/patterns to EXCLUDE from production release
 $excludePatterns = @(
-    "*.sql",
-    "*.bak", 
+    "*.bak",
     "*.log",
     ".init.lock",
     "fix_*.php",
+    "fix_reports.php",
+    "fix_reports2.php",
+    "test_*.php",
+    "lint_*.ps1",
+    "create_release.ps1",
     "ACESD-FINAL-RELEASE.zip",
     "TEMP_EXTRACT*",
     "STAGING_RELEASE*",
     "DATABASE_AUDIT_REPORT.md",
-    "FINAL_AUDIT_REPORT.md", 
+    "FINAL_AUDIT_REPORT.md",
+    "FINAL_TEST_REPORT.md",
     "SECURITY_AUDIT_REPORT.md",
     "CHANGELOG.md",
     "README.md",
@@ -34,117 +82,283 @@ $excludePatterns = @(
     "vite.config.js",
     "node_modules*",
     ".git*",
+    ".env",
     "assets\src*",
     "assets\src\*",
     "scripts*",
     "uploads\*",
     "storage\logs\*",
-    "storage\private\payment_proofs\*"
+    "storage\.schema_verified_*",
+    "storage\private\payment_proofs\*",
+    "storage\private\certificate_assets\*",
+    "database\test_*.sql"
 )
 
 # Function to check if a file should be excluded
 function ShouldExclude($fullSourcePath, $relativePathFromDirRoot, $fileName) {
-    # Compute relative path from source root
-    $relativeFromRoot = $fullSourcePath.Substring($sourceDir.Length + 1)
-    
-    foreach ($pattern in $excludePatterns) {
-        # Check against relative path from source root
+    $relativeFromRoot = $fullSourcePath.Substring($script:projectRoot.Length + 1)
+    foreach ($pattern in $script:excludePatterns) {
         if ($relativeFromRoot -like $pattern) { return $true }
-        # Check against relative path from directory root (for dir-specific patterns)
         if ($relativePathFromDirRoot -like $pattern) { return $true }
-        # Check against filename
         if ($fileName -like $pattern) { return $true }
     }
     return $false
 }
 
 # Copy directories recursively with exclusions
+Write-Host "=== Copying Application Directories ==="
 foreach ($dir in $dirsToCopy) {
-    $srcPath = Join-Path $sourceDir $dir
+    $srcPath = Join-Path $projectRoot $dir
     $destPath = Join-Path $stagingDir $dir
-    
-    if (-not (Test-Path $srcPath)) { continue }
-    
-    # Get all files recursively
-    $allFiles = Get-ChildItem -Path $srcPath -Recurse -File -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path $srcPath)) { 
+        Write-Warning "Directory not found (skipping): $dir"
+        continue 
+    }
+    $allFiles = Get-ChildItem -Path $srcPath -Recurse -File -Force -ErrorAction Stop
+    $copiedCount = 0
     foreach ($file in $allFiles) {
         $relativePath = $file.FullName.Substring($srcPath.Length + 1)
         $destFilePath = Join-Path $destPath $relativePath
         $destFileDir = Split-Path $destFilePath -Parent
-        
-        # Check exclusions
         if (ShouldExclude $file.FullName $relativePath $file.Name) { continue }
-        
-        # Create destination directory if needed
         if (-not (Test-Path $destFileDir)) {
             New-Item -ItemType Directory -Path $destFileDir -Force | Out-Null
         }
-        
-        Copy-Item -Path $file.FullName -Destination $destFilePath -Force
+        Copy-Item -Path $file.FullName -Destination $destFilePath -Force -ErrorAction Stop
+        $copiedCount++
     }
+    Write-Host ("  {0}: {1} files copied" -f $dir, $copiedCount)
 }
+Write-Host ""
 
-# Copy root-level files
-$rootFiles = Get-ChildItem -Path $sourceDir -File | Where-Object { 
-    $_.Extension -in @(".php", ".md", ".txt", ".htaccess", ".example", ".gitignore", ".xml", ".json", ".js", ".css", ".jpg", ".png", ".ico") -and
-    $_.Name -notmatch "fix_|ACESD-FINAL-RELEASE|DATABASE_AUDIT|FINAL_AUDIT|SECURITY_AUDIT|CHANGELOG|README|CPANEL_DEPLOYMENT|FRONTEND_INTEGRATION|package|vite.config"
+# Copy root-level production files
+Write-Host "=== Copying Root-Level Files ==="
+$rootExtensions = @(".php", ".htaccess", ".example", ".xml", ".jpg", ".png", ".ico", ".txt", ".md", ".template")
+$rootFiles = Get-ChildItem -Path $projectRoot -File | Where-Object {
+    $_.Extension -in $rootExtensions -and
+    $_.Name -notmatch "fix_|ACESD-FINAL-RELEASE|DATABASE_AUDIT|FINAL_AUDIT|FINAL_TEST|SECURITY_AUDIT|CHANGELOG|README|CPANEL_DEPLOYMENT|FRONTEND_INTEGRATION|package|vite.config"
 }
+$rootCopied = 0
 foreach ($file in $rootFiles) {
     if (ShouldExclude $file.FullName $file.Name $file.Name) { continue }
-    Copy-Item -Path $file.FullName -Destination (Join-Path $stagingDir $file.Name) -Force
+    Copy-Item -Path $file.FullName -Destination (Join-Path $stagingDir $file.Name) -Force -ErrorAction Stop
+    $rootCopied++
+    Write-Host "  $($file.Name)"
 }
+Write-Host "Root files copied: $rootCopied"
+Write-Host ""
 
 # Ensure .htaccess files are copied from all directories
-$htaccessFiles = Get-ChildItem -Path $sourceDir -Recurse -Filter ".htaccess" -File -ErrorAction SilentlyContinue
+Write-Host "=== Copying .htaccess Files ==="
+$htaccessFiles = Get-ChildItem -Path $projectRoot -Recurse -Filter ".htaccess" -File -ErrorAction SilentlyContinue
+$htaccessCopied = 0
 foreach ($htaccess in $htaccessFiles) {
-    $relativePath = $htaccess.FullName.Substring($sourceDir.Length + 1)
+    $relativePath = $htaccess.FullName.Substring($projectRoot.Length + 1)
     if (ShouldExclude $htaccess.FullName $relativePath $htaccess.Name) { continue }
     $destPath = Join-Path $stagingDir $relativePath
     $destDir = Split-Path $destPath -Parent
     if (-not (Test-Path $destDir)) {
         New-Item -ItemType Directory -Path $destDir -Force | Out-Null
     }
-    Copy-Item -Path $htaccess.FullName -Destination $destPath -Force
+    Copy-Item -Path $htaccess.FullName -Destination $destPath -Force -ErrorAction Stop
+    $htaccessCopied++
 }
+Write-Host ".htaccess files copied: $htaccessCopied"
+Write-Host ""
 
-# Ensure database/schema.sql is included
-if (Test-Path (Join-Path $sourceDir "database/schema.sql")) {
-    Copy-Item -Path (Join-Path $sourceDir "database/schema.sql") -Destination (Join-Path $stagingDir "database/schema.sql") -Force
+# Create required runtime directories with .gitkeep placeholders
+Write-Host "=== Creating Runtime Directories ==="
+$runtimeDirs = @(
+    "storage/logs",
+    "storage/certificate_templates",
+    "storage/private/payment_proofs",
+    "storage/private/certificate_assets",
+    "uploads/institute_owners"
+)
+foreach ($rdir in $runtimeDirs) {
+    $rdestPath = Join-Path $stagingDir $rdir
+    if (-not (Test-Path $rdestPath)) {
+        New-Item -ItemType Directory -Path $rdestPath -Force | Out-Null
+    }
+    # Copy .htaccess if exists in source
+    $rhtaccess = Join-Path $projectRoot ($rdir.Replace("/", "\") + "\.htaccess")
+    if (Test-Path $rhtaccess) {
+        Copy-Item -Path $rhtaccess -Destination (Join-Path $rdestPath ".htaccess") -Force -ErrorAction Stop
+    }
+    # Add .gitkeep to preserve empty directory in ZIP
+    "" | Out-File -FilePath (Join-Path $rdestPath ".gitkeep") -Encoding ascii
+    Write-Host "  $rdir"
 }
+Write-Host ""
 
-# Copy migration 014 if it exists
-$mig14Source = Join-Path $sourceDir "database/migrations/014_finalize_lms_schema_cleanup.php"
-$mig14Dest = Join-Path $stagingDir "database/migrations/014_finalize_lms_schema_cleanup.php"
-if (Test-Path $mig14Source) {
-    Copy-Item -Path $mig14Source -Destination $mig14Dest -Force
-    Write-Host "Migration 014 copied to staging."
-} else {
-    Write-Host "WARNING: Migration 014 not found in source!"
+# Copy storage .htaccess and master certificate template artwork (read-only production defaults)
+$storageHtaccess = Join-Path $projectRoot "storage\.htaccess"
+if (Test-Path $storageHtaccess) {
+    $storageDestDir = Join-Path $stagingDir "storage"
+    if (-not (Test-Path $storageDestDir)) { New-Item -ItemType Directory -Path $storageDestDir -Force | Out-Null }
+    Copy-Item -Path $storageHtaccess -Destination (Join-Path $storageDestDir ".htaccess") -Force -ErrorAction Stop
+    Write-Host "storage/.htaccess copied"
 }
+$uploadsHtaccess = Join-Path $projectRoot "uploads\.htaccess"
+if (Test-Path $uploadsHtaccess) {
+    $uploadsDestDir = Join-Path $stagingDir "uploads"
+    if (-not (Test-Path $uploadsDestDir)) { New-Item -ItemType Directory -Path $uploadsDestDir -Force | Out-Null }
+    Copy-Item -Path $uploadsHtaccess -Destination (Join-Path $uploadsDestDir ".htaccess") -Force -ErrorAction Stop
+    Write-Host "uploads/.htaccess copied"
+}
+$tplSrcDir = Join-Path $projectRoot "storage\certificate_templates"
+$tplDestDir = Join-Path $stagingDir "storage\certificate_templates"
+if (Test-Path $tplSrcDir) {
+    Get-ChildItem -Path $tplSrcDir -File -Force | Where-Object { $_.Name -notmatch '\.(log|bak|tmp)$' } | ForEach-Object {
+        Copy-Item -Path $_.FullName -Destination (Join-Path $tplDestDir $_.Name) -Force -ErrorAction Stop
+        Write-Host "  copied storage/certificate_templates/$($_.Name)"
+    }
+}
+Write-Host ""
 
-# Verify key files
-$schemaPath = Join-Path $stagingDir "database/schema.sql"
-if (Test-Path $schemaPath) { Write-Host "database/schema.sql: FOUND" } else { Write-Host "database/schema.sql: MISSING!" }
+# Verify key files exist in staging
+Write-Host "=== Staging Verification ==="
+$requiredFiles = @(
+    "index.php",
+    "login.php",
+    ".htaccess",
+    "storage/.htaccess",
+    "uploads/.htaccess",
+    "database/schema.sql",
+    "database/migrate.php",
+    "database/migrations/013_remove_unused_lms_schema.php",
+    "database/migrations/014_finalize_lms_schema_cleanup.php",
+    "database/migrations/015_certificate_management_system.php",
+    "functions/certificate_renderer.php",
+    "functions/certificate_templates.php",
+    "functions/qrcode.php",
+    "admin/certificates/template.php",
+    "admin/certificates/print.php",
+    "institute/certificates/print.php",
+    "assets/fonts/MedievalSharp.ttf",
+    "storage/certificate_templates/original_certificate.html",
+    "config/bootstrap.php",
+    "assets/dist/.vite/manifest.json",
+    ".env.production.template",
+    "PRODUCTION_DEPLOYMENT_GUIDE.md"
+)
+$allFound = $true
+foreach ($req in $requiredFiles) {
+    $reqPath = Join-Path $stagingDir $req
+    if (Test-Path $reqPath) { 
+        Write-Host "  FOUND: $req" 
+    } else { 
+        Write-Host "  MISSING: $req" 
+        $allFound = $false
+    }
+}
+if (-not $allFound) {
+    Write-Error "Staging verification FAILED - required files missing"
+    exit 1
+}
+Write-Host "All required files present."
+Write-Host ""
 
-$mig14Path = Join-Path $stagingDir "database/migrations/014_finalize_lms_schema_cleanup.php"
-if (Test-Path $mig14Path) { Write-Host "Migration 014: FOUND" } else { Write-Host "Migration 014: MISSING!" }
+# Verify sensitive files are NOT in staging
+Write-Host "=== Sensitive File Exclusion Check ==="
+$sensitiveFiles = @(".env", "storage/logs/app.log", "fix_reports.php", "fix_reports2.php", "database/test_financial.sql", "database/test_fixtures.sql")
+$exclusionFailed = $false
+foreach ($sf in $sensitiveFiles) {
+    $sfPath = Join-Path $stagingDir $sf
+    if (Test-Path $sfPath) { 
+        Write-Host "  FAIL - SHOULD BE EXCLUDED: $sf" 
+        $exclusionFailed = $true
+    } else { 
+        Write-Host "  OK - EXCLUDED: $sf" 
+    }
+}
+if ($exclusionFailed) {
+    Write-Error "Sensitive file exclusion FAILED"
+    exit 1
+}
+Write-Host "All sensitive files properly excluded."
+Write-Host ""
 
 # Create ZIP using .NET compression
+Write-Host "=== Creating Release ZIP ==="
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $zipPath)
+try {
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $zipPath)
+} catch {
+    Write-Error "ZIP creation failed: $_"
+    exit 1
+}
 
-Write-Host "Release package created: $zipPath"
-
-# Verify ZIP contents
 $zipSize = (Get-Item $zipPath).Length
+Write-Host "Release package created: $zipPath"
 Write-Host "ZIP size: $([math]::Round($zipSize / 1MB, 2)) MB"
 
-# List top-level contents of ZIP for verification
+# Verify ZIP contents
 $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
 Write-Host "ZIP entries count: $($zip.Entries.Count)"
-$zip.Entries | Where-Object { $_.FullName -match "^[^/]+$" } | Select-Object FullName | Format-Table -AutoSize
+
+# Check for source files that should have been excluded (not runtime-created files)
+$sourceExcludePatterns = @(
+    "*.bak",
+    "*.log",
+    ".init.lock",
+    "fix_*.php",
+    "fix_reports.php",
+    "fix_reports2.php",
+    "ACESD-FINAL-RELEASE.zip",
+    "TEMP_EXTRACT*",
+    "STAGING_RELEASE*",
+    "DATABASE_AUDIT_REPORT.md",
+    "FINAL_AUDIT_REPORT.md",
+    "FINAL_TEST_REPORT.md",
+    "SECURITY_AUDIT_REPORT.md",
+    "CHANGELOG.md",
+    "README.md",
+    "CPANEL_DEPLOYMENT_GUIDE.md",
+    "FRONTEND_INTEGRATION.md",
+    "package*.json",
+    "vite.config.js",
+    "node_modules*",
+    ".git*",
+    ".env",
+    "assets\src*",
+    "assets\src\*",
+    "scripts*",
+    "lint_*.ps1",
+    "create_release.ps1",
+    "storage\.schema_verified_*",
+    "database\test_*.sql"
+    # Note: uploads\*, storage\logs\*, storage\private\payment_proofs\* are intentionally created as empty dirs in staging
+)
+
+$zipLeaked = $false
+foreach ($entry in $zip.Entries) {
+    $name = $entry.FullName
+    foreach ($pattern in $sourceExcludePatterns) {
+        # Convert glob to regex for checking
+        $regex = '^' + [System.Text.RegularExpressions.Regex]::Escape($pattern).Replace('\*', '.*').Replace('\?', '.') + '$'
+        if ($name -match $regex) {
+            Write-Host "  LEAKED INTO ZIP: $name (matched $pattern)"
+            $zipLeaked = $true
+        }
+    }
+}
 $zip.Dispose()
 
+if ($zipLeaked) {
+    Write-Error "ZIP validation FAILED - excluded source files leaked into archive"
+    exit 1
+}
+Write-Host "ZIP validation passed - no excluded source files in archive."
+Write-Host ""
+
 # Cleanup staging
-Remove-Item -Recurse -Force -Path $stagingDir
+Write-Host "=== Cleanup ==="
+Remove-Item -Recurse -Force -Path $stagingDir -ErrorAction Stop
 Write-Host "Staging directory cleaned up."
+Write-Host ""
+
+Write-Host "=== RELEASE PACKAGE CREATED SUCCESSFULLY ==="
+Write-Host "Output: $zipPath"
+Write-Host "Size: $([math]::Round($zipSize / 1MB, 2)) MB"
+exit 0

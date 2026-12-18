@@ -444,8 +444,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Guard POST forms against accidental double taps on mobile while keeping confirm() dialogs working
   document.querySelectorAll('form[method="POST"], form[method="post"]').forEach((form) => {
     if (form.dataset.noLoadingGuard === '1' || form.classList.contains('no-loading-guard')) return;
-    form.addEventListener('submit', () => {
-      if (form.dataset.submitting === '1') return;
+    form.addEventListener('submit', (e) => {
+      if (e.defaultPrevented || form.dataset.submitting === '1') return;
       const btn = form.querySelector('button[type="submit"]:not(.btn-del)');
       if (btn && !btn.disabled) {
         form.dataset.submitting = '1';

@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     exit;
                 }
                 $success = 'Your Institute Portal password has been updated securely.';
+                $__instUser = getPdo()->query('SELECT * FROM `institute_accounts` WHERE `id` = ' . (int)INSTITUTE_ACCOUNT_ID . ' LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: $__instUser;
             } else {
                 $error = (string)($res['message'] ?? 'Unable to update password.');
             }
@@ -47,19 +48,137 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $csrf       = ensureCsrfToken();
 $__company  = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
 $siteName   = !empty($__company['name']) ? (string)$__company['name'] : 'ACESD';
-$logoUrl    = !empty($__company['logo']) ? resolveUploadUrl('company', (string)$__company['logo']) : appUrl('assets/images/acesd-logo.jpg');
 $centreName = (string)($__instCentre['centre_name'] ?? 'Institute Portal');
 $centreCode = (string)($__instCentre['centre_code'] ?? '');
 $username   = (string)($__instUser['username'] ?? '');
-$userEmail  = (string)($__instUser['email'] ?? '');
+$fullName   = (string)($__instUser['full_name'] ?? $centreName);
+$userEmail  = (string)($__instUser['email'] ?? ($__instCentre['email'] ?? ''));
+$pwdChanged = !empty($__instUser['password_changed_at']) ? date('d M Y, h:i A', strtotime((string)$__instUser['password_changed_at'])) : 'Not updated yet';
+$lastLogin  = !empty($__instUser['last_login_at']) ? date('d M Y, h:i A', strtotime((string)$__instUser['last_login_at'])) : 'Current Session';
 ?>
 <!doctype html>
 <html lang="en">
 <head>
     <?php include __DIR__ . '/includes/head.php'; ?>
     <title>Change Password — <?= e($centreName) ?></title>
+    <style>
+        .ipw-input-wrap {
+            position: relative;
+        }
+        .ipw-input-icon {
+            position: absolute;
+            top: 50%;
+            left: 14px;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+        .ipw-input {
+            width: 100%;
+            padding: 11px 44px 11px 40px;
+            border-radius: 11px;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+        }
+        .ipw-input:hover {
+            border-color: #94a3b8;
+            background: #ffffff;
+        }
+        .ipw-input:focus {
+            outline: none;
+            border-color: #0284c7;
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.14);
+        }
+        .ipw-toggle-btn {
+            position: absolute;
+            top: 50%;
+            right: 4px;
+            transform: translateY(-50%);
+            width: 36px;
+            height: 36px;
+            border: 0;
+            background: transparent;
+            color: #64748b;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: color .15s, background .15s;
+        }
+        .ipw-toggle-btn:hover {
+            color: #002d54;
+            background: #f1f5f9;
+        }
+        .ipw-req-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            font-size: 0.82rem;
+            color: #475569;
+            transition: all .16s ease;
+        }
+        .ipw-req-item.is-met {
+            border-color: #a7f3d0;
+            background: #ecfdf5;
+            color: #065f46;
+            font-weight: 600;
+        }
+        .ipw-req-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            flex-shrink: 0;
+            transition: all .16s ease;
+        }
+        .ipw-req-item.is-met .ipw-req-dot {
+            background: #059669;
+            color: #ffffff;
+        }
+        .ipw-submit-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 24px;
+            border-radius: 11px;
+            border: 0;
+            background: linear-gradient(135deg, #002d54 0%, #0369a1 100%);
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 20px -5px rgba(0, 45, 84, 0.35);
+            transition: transform .15s ease, filter .15s ease;
+        }
+        .ipw-submit-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+        .ipw-submit-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
 </head>
-<body class="<?= $isForcedFirstLogin ? 'min-h-screen bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 text-slate-900 antialiased' : '' ?>">
+<body class="<?= $isForcedFirstLogin ? 'min-h-screen bg-slate-100 text-slate-900 antialiased' : '' ?>">
     <?php if (!$isForcedFirstLogin): ?>
         <?php include __DIR__ . '/includes/header.php'; ?>
         <div class="bookings-page-view">
@@ -68,302 +187,274 @@ $userEmail  = (string)($__instUser['email'] ?? '');
                 'back_url'    => instituteUrl('index.php'),
                 'show_search' => false,
             ]) ?>
-            <?= renderListingPageHeader([
-                'title'       => 'Change Portal Password',
-                'description' => 'Update your Authorized Institute Portal account credentials.',
-                'icon'        => 'fas fa-key',
-                'breadcrumbs' => [
-                    ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
-                    ['label' => 'Change Password'],
-                ],
-                'actions'     => '<a href="' . e(instituteUrl('index.php')) . '" class="btn btn-outline"><i class="fas fa-arrow-left"></i><span>Back to Dashboard</span></a>',
-            ]) ?>
     <?php else: ?>
-        <div class="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 sm:px-6 lg:px-8">
-            <div class="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-sky-200/40 blur-3xl"></div>
-            <div class="pointer-events-none absolute -bottom-24 -left-24 size-96 rounded-full bg-[#002d54]/10 blur-3xl"></div>
-            <main class="relative z-10 w-full max-w-4xl">
+        <div class="max-w-5xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
     <?php endif; ?>
 
-        <!-- Unified Executive Split-Panel Security Card -->
-        <div class="<?= $isForcedFirstLogin ? '' : 'max-w-5xl ' ?>grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-20px_rgba(0,45,84,0.20)] lg:grid-cols-12">
+            <div class="vapp-pms-wrap">
+                <!-- Executive Navy Hero Header Banner -->
+                <div class="client-header">
+                    <div class="header-content">
+                        <div class="header-with-actions">
+                            <div class="header-title-section">
+                                <div class="client-title-row">
+                                    <h1 class="client-title"><?= $isForcedFirstLogin ? 'Set Your New Portal Password' : 'Account Security & Password' ?></h1>
+                                    <span class="header-status-pill <?= $isForcedFirstLogin ? 'is-warning' : 'is-success' ?>">
+                                        <?= $isForcedFirstLogin ? 'First-Login Required' : 'Account Protected' ?>
+                                    </span>
+                                    <?php if ($centreCode !== ''): ?>
+                                        <span class="header-status-pill font-mono"><?= e($centreCode) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="client-meta">
+                                    <span class="client-meta-item">
+                                        <i class="fa-solid fa-building-columns"></i>
+                                        <span><?= e($centreName) ?></span>
+                                    </span>
+                                    <?php if ($username !== ''): ?>
+                                    <span class="client-meta-item">
+                                        <i class="fa-solid fa-user-shield"></i>
+                                        <span class="font-mono"><?= e($username) ?></span>
+                                    </span>
+                                    <?php endif; ?>
+                                    <span class="client-meta-item">
+                                        <i class="fa-solid fa-clock-rotate-left"></i>
+                                        <span>Updated: <?= e($pwdChanged) ?></span>
+                                    </span>
+                                </div>
+                            </div>
 
-            <!-- Left Dark Navy Security & Checklist Panel -->
-            <section class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#021424] via-[#002d54] to-[#0369a1] p-7 text-white sm:p-9 lg:col-span-5">
-                <div class="pointer-events-none absolute -right-12 -bottom-12 size-56 rounded-full bg-sky-400/15 blur-2xl"></div>
-                <div class="pointer-events-none absolute top-10 -left-12 size-40 rounded-full bg-emerald-400/10 blur-2xl"></div>
-
-                <div class="relative z-10">
-                    <!-- Brand Header -->
-                    <div class="flex items-center gap-3.5">
-                        <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/95 p-1.5 shadow-md">
-                            <img src="<?= e($logoUrl) ?>" alt="<?= e($siteName) ?> Logo" class="size-full object-contain" />
-                        </div>
-                        <div class="min-w-0">
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.12em] text-emerald-200 uppercase ring-1 ring-emerald-300/25">
-                                <span class="size-1.5 rounded-full bg-emerald-300"></span>
-                                Credential Security
-                            </span>
-                            <h2 class="mt-1 truncate text-sm font-extrabold tracking-tight text-white">
-                                <?= e($siteName) ?>
-                            </h2>
+                            <div class="action-buttons">
+                                <?php if ($isForcedFirstLogin): ?>
+                                    <a href="logout.php" class="vapp-btn-action">
+                                        <i class="fa-solid fa-right-from-bracket"></i>
+                                        <span>Sign Out</span>
+                                    </a>
+                                <?php else: ?>
+                                    <a href="<?= e(instituteUrl('profile/index.php')) ?>" class="vapp-btn-action">
+                                        <i class="fa-solid fa-building"></i>
+                                        <span>My Institute</span>
+                                    </a>
+                                    <a href="<?= e(instituteUrl('index.php')) ?>" class="vapp-btn-action">
+                                        <i class="fa-solid fa-arrow-left"></i>
+                                        <span>Dashboard</span>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
-
-                    <!-- Active Institute Account Summary -->
-                    <div class="mt-6 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                        <p class="text-[10px] font-bold tracking-[0.14em] text-sky-200 uppercase">Authorized Institute</p>
-                        <p class="mt-1 truncate text-sm font-bold text-white"><?= e($centreName) ?></p>
-                        <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                            <?php if ($centreCode !== ''): ?>
-                                <span class="rounded-lg bg-white/15 px-2 py-0.5 font-mono font-semibold text-sky-100">
-                                    <?= e($centreCode) ?>
-                                </span>
-                            <?php endif; ?>
-                            <?php if ($username !== ''): ?>
-                                <span class="inline-flex items-center gap-1 text-sky-100/90">
-                                    <i class="fas fa-user text-[10px] text-sky-300"></i>
-                                    <?= e($username) ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
-                        <?php if ($userEmail !== ''): ?>
-                            <p class="mt-1.5 truncate text-[11px] text-sky-200/80"><?= e($userEmail) ?></p>
-                        <?php endif; ?>
-                    </div>
-
-                    <!-- Live Password Requirements Checklist -->
-                    <div class="mt-6">
-                        <p class="text-[11px] font-bold tracking-[0.12em] text-sky-200 uppercase">
-                            Password Standards
-                        </p>
-                        <ul class="mt-3 space-y-2.5 text-xs text-sky-100/90">
-                            <li id="req-len" class="flex items-center gap-2.5 transition-colors">
-                                <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-sky-200">
-                                    <i class="fas fa-circle text-[6px]"></i>
-                                </span>
-                                <span>At least <strong class="text-white">10 characters</strong> long</span>
-                            </li>
-                            <li id="req-case" class="flex items-center gap-2.5 transition-colors">
-                                <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-sky-200">
-                                    <i class="fas fa-circle text-[6px]"></i>
-                                </span>
-                                <span>Mix of uppercase &amp; lowercase letters</span>
-                            </li>
-                            <li id="req-num" class="flex items-center gap-2.5 transition-colors">
-                                <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-sky-200">
-                                    <i class="fas fa-circle text-[6px]"></i>
-                                </span>
-                                <span>Includes a number or special character</span>
-                            </li>
-                            <li id="req-match" class="flex items-center gap-2.5 transition-colors">
-                                <span class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-sky-200">
-                                    <i class="fas fa-circle text-[6px]"></i>
-                                </span>
-                                <span>New password &amp; confirmation match</span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="relative z-10 mt-7 border-t border-white/15 pt-4 text-[11px] leading-relaxed text-sky-200/80 flex items-center gap-2">
-                    <i class="fas fa-shield-halved shrink-0 text-sky-300"></i>
-                    <span>All password updates are encrypted and recorded in ACESD security audit logs.</span>
-                </div>
-            </section>
-
-            <!-- Right Form Panel -->
-            <section class="flex flex-col justify-center bg-white p-7 sm:p-10 lg:col-span-7">
-                <div>
-                    <?php if ($isForcedFirstLogin): ?>
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-amber-700 uppercase">
-                            <i class="fas fa-shield-halved text-[10px]"></i>
-                            First-Login Security Step
-                        </span>
-                    <?php else: ?>
-                        <p class="text-[11px] font-bold tracking-[0.14em] text-sky-600 uppercase">
-                            Account Security
-                        </p>
-                    <?php endif; ?>
-
-                    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#002d54]">
-                        <?= $isForcedFirstLogin ? 'Set Your New Institute Password' : 'Update Portal Password' ?>
-                    </h1>
-                    <p class="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
-                        <?= $isForcedFirstLogin
-                            ? 'You signed in with a temporary administrator password. Create a personal password before accessing your Institute Portal.'
-                            : 'Choose a strong, unique password to keep your Authorized Institute Portal account protected.' ?>
-                    </p>
                 </div>
 
                 <?php if ($error !== ''): ?>
-                    <div class="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium text-rose-800" role="alert">
-                        <i class="fas fa-circle-exclamation mt-0.5 shrink-0 text-rose-600"></i>
+                    <div class="alert alert-danger flex items-center gap-2.5 rounded-2xl mb-4" role="alert">
+                        <i class="fas fa-circle-exclamation shrink-0"></i>
                         <span><?= e($error) ?></span>
                     </div>
                 <?php endif; ?>
 
                 <?php if ($success !== ''): ?>
-                    <div class="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-800" role="status">
-                        <i class="fas fa-circle-check mt-0.5 shrink-0 text-emerald-600"></i>
+                    <div class="alert alert-success flex items-center gap-2.5 rounded-2xl mb-4" role="status">
+                        <i class="fas fa-circle-check shrink-0"></i>
                         <span><?= e($success) ?></span>
                     </div>
                 <?php endif; ?>
 
-                <form id="changePwdForm" method="POST" class="mt-6 space-y-5">
-                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-
-                    <?php if (!$isForcedFirstLogin): ?>
-                        <div>
-                            <label for="current_password" class="mb-1.5 block text-xs font-bold tracking-wider text-slate-700 uppercase">
-                                Current Password <span class="text-rose-600">*</span>
-                            </label>
-                            <div class="relative">
-                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                    <i class="fas fa-key text-xs"></i>
-                                </span>
-                                <input
-                                    id="current_password"
-                                    type="password"
-                                    name="current_password"
-                                    required
-                                    autocomplete="current-password"
-                                    placeholder="Enter your current password"
-                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
-                                />
-                                <button
-                                    type="button"
-                                    data-pwd-toggle="current_password"
-                                    aria-label="Show current password"
-                                    class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3.5 text-slate-400 transition hover:text-sky-600 focus:outline-none"
-                                >
-                                    <i class="fas fa-eye text-sm"></i>
-                                </button>
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                    <!-- Left Column: Account Profile & Security Standards -->
+                    <div class="xl:col-span-5 space-y-5">
+                        <div class="info-card">
+                            <div class="card-header-modern">
+                                <div class="card-title-section">
+                                    <div class="card-icon-modern client"><i class="fa-solid fa-user-shield"></i></div>
+                                    <h3 class="card-title-modern">Portal Account Details</h3>
+                                </div>
+                                <span class="card-badge">Active</span>
+                            </div>
+                            <div class="card-body-modern space-y-2.5 text-xs">
+                                <div class="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-2">
+                                    <span class="text-slate-500 font-medium">Account Holder</span>
+                                    <strong class="text-slate-900 text-right"><?= e($fullName) ?></strong>
+                                </div>
+                                <div class="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-2">
+                                    <span class="text-slate-500 font-medium">Institute</span>
+                                    <strong class="text-slate-900 text-right"><?= e($centreName) ?></strong>
+                                </div>
+                                <div class="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-2">
+                                    <span class="text-slate-500 font-medium">Username</span>
+                                    <strong class="font-mono text-[#002d54] text-right"><?= e($username !== '' ? $username : '—') ?></strong>
+                                </div>
+                                <div class="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-2">
+                                    <span class="text-slate-500 font-medium">Registered Email</span>
+                                    <strong class="text-slate-700 text-right break-all"><?= e($userEmail !== '' ? $userEmail : '—') ?></strong>
+                                </div>
+                                <div class="flex justify-between gap-3 border-b border-dashed border-slate-200 pb-2">
+                                    <span class="text-slate-500 font-medium">Last Password Change</span>
+                                    <strong class="text-slate-800 text-right"><?= e($pwdChanged) ?></strong>
+                                </div>
+                                <div class="flex justify-between gap-3">
+                                    <span class="text-slate-500 font-medium">Last Sign-In</span>
+                                    <strong class="text-slate-800 text-right"><?= e($lastLogin) ?></strong>
+                                </div>
                             </div>
                         </div>
-                    <?php endif; ?>
 
-                    <div>
-                        <label for="new_password" class="mb-1.5 block text-xs font-bold tracking-wider text-slate-700 uppercase">
-                            New Password <span class="ml-1 text-[11px] font-normal normal-case text-slate-400">(minimum 10 characters)</span> <span class="text-rose-600">*</span>
-                        </label>
-                        <div class="relative">
-                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                <i class="fas fa-lock text-xs"></i>
-                            </span>
-                            <input
-                                id="new_password"
-                                type="password"
-                                name="new_password"
-                                required
-                                minlength="10"
-                                autocomplete="new-password"
-                                placeholder="Create a strong personal password"
-                                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
-                            />
-                            <button
-                                type="button"
-                                data-pwd-toggle="new_password"
-                                aria-label="Show new password"
-                                class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3.5 text-slate-400 transition hover:text-sky-600 focus:outline-none"
-                            >
-                                <i class="fas fa-eye text-sm"></i>
-                            </button>
-                        </div>
-
-                        <!-- Live Strength Meter -->
-                        <div class="mt-2.5 space-y-1.5">
-                            <div class="flex items-center justify-between text-[11px]">
-                                <span class="font-semibold text-slate-500">Password Strength</span>
-                                <span id="pwdStrengthLabel" class="font-bold text-slate-400">Not entered</span>
+                        <div class="info-card !mb-0">
+                            <div class="card-header-modern">
+                                <div class="card-title-section">
+                                    <div class="card-icon-modern creds"><i class="fa-solid fa-shield-halved"></i></div>
+                                    <h3 class="card-title-modern">Password Standards</h3>
+                                </div>
+                                <span class="card-badge">Live Check</span>
                             </div>
-                            <div class="grid grid-cols-4 gap-1.5">
-                                <span data-strength-bar="1" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
-                                <span data-strength-bar="2" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
-                                <span data-strength-bar="3" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
-                                <span data-strength-bar="4" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
+                            <div class="card-body-modern space-y-2.5">
+                                <div id="req-len" class="ipw-req-item">
+                                    <span class="ipw-req-dot"><i class="fas fa-circle text-[6px]"></i></span>
+                                    <span>At least <strong>8 characters</strong> (10+ recommended)</span>
+                                </div>
+                                <div id="req-case" class="ipw-req-item">
+                                    <span class="ipw-req-dot"><i class="fas fa-circle text-[6px]"></i></span>
+                                    <span>Both <strong>uppercase &amp; lowercase</strong> letters</span>
+                                </div>
+                                <div id="req-num" class="ipw-req-item">
+                                    <span class="ipw-req-dot"><i class="fas fa-circle text-[6px]"></i></span>
+                                    <span>Includes a <strong>number or special symbol</strong></span>
+                                </div>
+                                <div id="req-match" class="ipw-req-item">
+                                    <span class="ipw-req-dot"><i class="fas fa-circle text-[6px]"></i></span>
+                                    <span>New password &amp; confirmation match</span>
+                                </div>
+
+                                <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600 flex items-start gap-2">
+                                    <i class="fa-solid fa-lock text-[#002d54] mt-0.5 shrink-0"></i>
+                                    <span>All credential updates are salted, bcrypt-hashed, and logged in ACESD security audit trails.</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div>
-                        <label for="confirm_password" class="mb-1.5 block text-xs font-bold tracking-wider text-slate-700 uppercase">
-                            Confirm New Password <span class="text-rose-600">*</span>
-                        </label>
-                        <div class="relative">
-                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                <i class="fas fa-check-double text-xs"></i>
-                            </span>
-                            <input
-                                id="confirm_password"
-                                type="password"
-                                name="confirm_password"
-                                required
-                                minlength="10"
-                                autocomplete="new-password"
-                                placeholder="Re-enter your new password"
-                                class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
-                            />
-                            <button
-                                type="button"
-                                data-pwd-toggle="confirm_password"
-                                aria-label="Show confirm password"
-                                class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3.5 text-slate-400 transition hover:text-sky-600 focus:outline-none"
-                            >
-                                <i class="fas fa-eye text-sm"></i>
-                            </button>
+                    <!-- Right Column: Change Password Form -->
+                    <div class="xl:col-span-7">
+                        <div class="info-card !mb-0">
+                            <div class="card-header-modern">
+                                <div class="card-title-section">
+                                    <div class="card-icon-modern contact"><i class="fa-solid fa-key"></i></div>
+                                    <h3 class="card-title-modern"><?= $isForcedFirstLogin ? 'Create Personal Password' : 'Update Portal Password' ?></h3>
+                                </div>
+                                <span class="card-badge shrink-0">Bcrypt Secured</span>
+                            </div>
+
+                            <div class="card-body-modern">
+                                <p class="text-xs text-slate-500 mb-4">
+                                    <?= $isForcedFirstLogin
+                                        ? 'Replace the temporary administrator password to unlock your Institute Portal.'
+                                        : 'Enter your current password and choose a strong, unique replacement.' ?>
+                                </p>
+                                <form id="changePwdForm" method="POST" class="space-y-5">
+                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+
+                                    <?php if (!$isForcedFirstLogin): ?>
+                                        <div>
+                                            <label for="current_password" class="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase">
+                                                Current Password <span class="text-rose-600">*</span>
+                                            </label>
+                                            <div class="ipw-input-wrap">
+                                                <i class="fas fa-key ipw-input-icon"></i>
+                                                <input
+                                                    id="current_password"
+                                                    type="password"
+                                                    name="current_password"
+                                                    required
+                                                    autocomplete="current-password"
+                                                    placeholder="Enter your current password"
+                                                    class="ipw-input"
+                                                />
+                                                <button type="button" data-pwd-toggle="current_password" aria-label="Show current password" class="ipw-toggle-btn">
+                                                    <i class="fas fa-eye text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    <div>
+                                        <label for="new_password" class="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase">
+                                            New Password <span class="text-[11px] font-normal normal-case text-slate-400">(minimum 8 characters)</span> <span class="text-rose-600">*</span>
+                                        </label>
+                                        <div class="ipw-input-wrap">
+                                            <i class="fas fa-lock ipw-input-icon"></i>
+                                            <input
+                                                id="new_password"
+                                                type="password"
+                                                name="new_password"
+                                                required
+                                                minlength="8"
+                                                autocomplete="new-password"
+                                                placeholder="Create a strong personal password"
+                                                class="ipw-input"
+                                            />
+                                            <button type="button" data-pwd-toggle="new_password" aria-label="Show new password" class="ipw-toggle-btn">
+                                                <i class="fas fa-eye text-sm"></i>
+                                            </button>
+                                        </div>
+
+                                        <!-- Live Strength Meter -->
+                                        <div class="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 space-y-1.5">
+                                            <div class="flex items-center justify-between text-xs">
+                                                <span class="font-semibold text-slate-500">Password Strength</span>
+                                                <span id="pwdStrengthLabel" class="font-bold text-slate-400">Not entered</span>
+                                            </div>
+                                            <div class="grid grid-cols-4 gap-1.5">
+                                                <span data-strength-bar="1" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
+                                                <span data-strength-bar="2" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
+                                                <span data-strength-bar="3" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
+                                                <span data-strength-bar="4" class="h-1.5 rounded-full bg-slate-200 transition-colors"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="confirm_password" class="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase">
+                                            Confirm New Password <span class="text-rose-600">*</span>
+                                        </label>
+                                        <div class="ipw-input-wrap">
+                                            <i class="fas fa-check-double ipw-input-icon"></i>
+                                            <input
+                                                id="confirm_password"
+                                                type="password"
+                                                name="confirm_password"
+                                                required
+                                                minlength="8"
+                                                autocomplete="new-password"
+                                                placeholder="Re-enter your new password"
+                                                class="ipw-input"
+                                            />
+                                            <button type="button" data-pwd-toggle="confirm_password" aria-label="Show confirm password" class="ipw-toggle-btn">
+                                                <i class="fas fa-eye text-sm"></i>
+                                            </button>
+                                        </div>
+                                        <p id="pwdMatchHint" class="mt-2 mb-0 hidden items-center gap-1.5 text-xs font-semibold"></p>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                                        <p class="text-xs text-slate-500 mb-0">
+                                            <i class="fa-solid fa-circle-info text-sky-600 mr-1"></i>
+                                            Choose a password different from your current one.
+                                        </p>
+                                        <button id="updatePwdBtn" type="submit" class="ipw-submit-btn">
+                                            <i class="fas fa-shield-check"></i>
+                                            <span><?= $isForcedFirstLogin ? 'Save Password & Enter Portal' : 'Update Password' ?></span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
-                        <p id="pwdMatchHint" class="mt-1.5 hidden items-center gap-1.5 text-xs font-medium"></p>
                     </div>
-
-                    <div class="flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        <?php if ($isForcedFirstLogin): ?>
-                            <a
-                                href="logout.php"
-                                class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                            >
-                                <i class="fas fa-right-from-bracket text-xs"></i>
-                                <span>Sign Out</span>
-                            </a>
-                        <?php else: ?>
-                            <a
-                                href="<?= e(instituteUrl('index.php')) ?>"
-                                class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                            >
-                                <i class="fas fa-arrow-left text-xs"></i>
-                                <span>Back to Dashboard</span>
-                            </a>
-                        <?php endif; ?>
-
-                        <button
-                            id="updatePwdBtn"
-                            type="submit"
-                            class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#002d54] via-[#005a9c] to-[#0284c7] px-6 text-sm font-bold text-white shadow-lg shadow-sky-900/20 transition duration-150 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65"
-                        >
-                            <i class="fas fa-check text-xs"></i>
-                            <span><?= $isForcedFirstLogin ? 'Save Password & Enter Portal' : 'Update Password' ?></span>
-                        </button>
-                    </div>
-                </form>
-
-                <?php if ($isForcedFirstLogin): ?>
-                    <div class="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4 text-xs">
-                        <a href="<?= e(appUrl('')) ?>" class="inline-flex items-center gap-1.5 font-semibold text-sky-700 transition hover:text-[#002d54]">
-                            <i class="fas fa-arrow-left text-[11px]"></i>
-                            <span>Public Website</span>
-                        </a>
-                        <span class="text-slate-300" aria-hidden="true">&bull;</span>
-                        <span class="text-slate-500">Need help? Contact <strong class="font-semibold text-slate-700">ACESD Administration</strong></span>
-                    </div>
-                <?php endif; ?>
-            </section>
-        </div>
+                </div>
+            </div>
 
     <?php if (!$isForcedFirstLogin): ?>
         </div>
         <?php include __DIR__ . '/includes/footer.php'; ?>
     <?php else: ?>
-            </main>
         </div>
     <?php endif; ?>
 
@@ -394,18 +485,10 @@ $userEmail  = (string)($__instUser['email'] ?? '');
         const setReq = function (id, ok) {
             const el = document.getElementById(id);
             if (!el) return;
-            const badge = el.querySelector('span');
-            const ico   = el.querySelector('i');
-            if (ok) {
-                el.classList.remove('text-sky-100/90');
-                el.classList.add('text-emerald-200', 'font-semibold');
-                if (badge) badge.className = 'inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/25 text-emerald-300';
-                if (ico) ico.className = 'fas fa-check text-[10px]';
-            } else {
-                el.classList.remove('text-emerald-200', 'font-semibold');
-                el.classList.add('text-sky-100/90');
-                if (badge) badge.className = 'inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-sky-200';
-                if (ico) ico.className = 'fas fa-circle text-[6px]';
+            const ico = el.querySelector('.ipw-req-dot i');
+            el.classList.toggle('is-met', Boolean(ok));
+            if (ico) {
+                ico.className = ok ? 'fas fa-check text-[10px]' : 'fas fa-circle text-[6px]';
             }
         };
 
@@ -413,19 +496,20 @@ $userEmail  = (string)($__instUser['email'] ?? '');
             const val  = newPwd ? newPwd.value : '';
             const cval = confPwd ? confPwd.value : '';
 
-            const hasLen  = val.length >= 10;
+            const hasMin  = val.length >= 8;
+            const hasRec  = val.length >= 10;
             const hasCase = /[a-z]/.test(val) && /[A-Z]/.test(val);
             const hasNum  = /[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(val);
             const matches = val.length > 0 && val === cval;
 
-            setReq('req-len', hasLen);
+            setReq('req-len', hasMin);
             setReq('req-case', hasCase);
             setReq('req-num', hasNum);
             setReq('req-match', matches);
 
             let score = 0;
-            if (val.length >= 8) score++;
-            if (hasLen) score++;
+            if (hasMin) score++;
+            if (hasRec) score++;
             if (hasCase) score++;
             if (hasNum) score++;
 
@@ -454,11 +538,11 @@ $userEmail  = (string)($__instUser['email'] ?? '');
                 } else if (matches) {
                     matchHint.classList.remove('hidden', 'text-rose-600');
                     matchHint.classList.add('flex', 'text-emerald-600');
-                    matchHint.innerHTML = '<i class="fas fa-circle-check text-[11px]"></i><span>Passwords match</span>';
+                    matchHint.innerHTML = '<i class="fas fa-circle-check"></i><span>Passwords match</span>';
                 } else {
                     matchHint.classList.remove('hidden', 'text-emerald-600');
                     matchHint.classList.add('flex', 'text-rose-600');
-                    matchHint.innerHTML = '<i class="fas fa-circle-exclamation text-[11px]"></i><span>Passwords do not match yet</span>';
+                    matchHint.innerHTML = '<i class="fas fa-circle-exclamation"></i><span>Passwords do not match yet</span>';
                 }
             }
         };
@@ -472,7 +556,7 @@ $userEmail  = (string)($__instUser['email'] ?? '');
                 const btn = document.getElementById('updatePwdBtn');
                 if (btn) {
                     btn.disabled = true;
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin text-xs"></i><span>Updating Password...</span>';
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Updating Password...</span>';
                 }
             });
         }

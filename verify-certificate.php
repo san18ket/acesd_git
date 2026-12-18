@@ -8,105 +8,193 @@ $activePublicPage = 'verify-certificate';
 $publicShell      = getPublicShellState();
 $siteName         = $publicShell['siteName'];
 
-$rawQuery = trim((string)($_GET['query'] ?? $_GET['certificate_id'] ?? $_GET['cert'] ?? $_GET['id'] ?? ''));
+$hasExplicitEnroll = array_key_exists('enrollment_no', $_GET);
+$rawEnrollParam  = $hasExplicitEnroll ? trim((string)$_GET['enrollment_no']) : '';
+$rawQuery        = $hasExplicitEnroll
+    ? $rawEnrollParam
+    : trim((string)($_GET['query'] ?? $_GET['certificate_id'] ?? $_GET['cert'] ?? $_GET['id'] ?? ''));
 
-$initialState = 'idle'; // idle | valid | revoked | invalid | error
+$initialState   = 'idle'; // idle | valid | revoked | invalid | error
 $initialMessage = '';
-$initialCerts = [];
+$initialCerts   = [];
 
-if ($rawQuery !== '') {
+if ($hasExplicitEnroll && $rawEnrollParam === '') {
+    $initialState   = 'invalid';
+    $initialMessage = 'Enrollment number is missing from the verification link. Please enter your Enrollment Number or Certificate ID below.';
+} elseif ($rawQuery !== '') {
     $rlVer = consumeRateLimit('cert_verify', 45, 60, '', 0, true);
     if (!empty($rlVer['limited'])) {
         $initialState   = 'error';
         $initialMessage = 'Too many verification lookups. Please wait briefly before retrying.';
     } elseif (mb_strlen($rawQuery) > 100 || !preg_match('/^[A-Za-z0-9\/\-\s._]+$/', $rawQuery)) {
         $initialState   = 'invalid';
-        $initialMessage = 'Invalid verification reference format. Use letters, numbers, hyphens, or slashes only.';
+        $initialMessage = $hasExplicitEnroll
+            ? 'Malformed enrollment number format. Use letters, numbers, hyphens, or slashes only.'
+            : 'Invalid verification reference format. Use letters, numbers, hyphens, or slashes only.';
     } else {
-        $certRes = verifyCertificateCode($rawQuery);
-        if (!empty($certRes['valid'])) {
-            $initialState = 'valid';
-            $initialCerts[] = [
-                'certificate_id'  => (string)($certRes['certificate_id'] ?? ''),
-                'student_name'    => (string)($certRes['student_name'] ?? ''),
-                'student_id'      => (string)($certRes['student_code'] ?? ''),
-                'enrollment_no'   => (string)($certRes['enrollment_no'] ?? ''),
-                'registration_no' => (string)($certRes['registration_no'] ?? ''),
-                'course'          => (string)($certRes['course_name'] ?? 'Certified Programme'),
-                'grade'           => (string)($certRes['grade'] ?? ''),
-                'issue_date'      => (string)($certRes['issue_date'] ?? ''),
-                'status'          => ucfirst(strtolower((string)($certRes['status'] ?? 'valid'))),
-                'issued_by'       => $siteName,
-            ];
-        } elseif (($certRes['message'] ?? '') === 'Certificate Revoked') {
-            $initialState   = 'revoked';
-            $initialMessage = 'This certificate has been revoked by administration and is no longer valid.';
-            $initialCerts[] = [
-                'certificate_id' => (string)($certRes['certificate_id'] ?? $rawQuery),
-                'student_name'   => (string)($certRes['student_name'] ?? ''),
-                'status'         => 'Revoked',
-            ];
-        } else {
-            $student = getStudentByStudentCode($rawQuery)
-                    ?? getStudentByEnrollmentNo($rawQuery)
-                    ?? getStudentByRegistrationNo($rawQuery);
-
-            if (!$student) {
-                $initialState   = 'invalid';
-                $initialMessage = 'No matching issued certificate was found for "' . $rawQuery . '".';
-            } else {
-                $allCourses = getStudentCoursesCertStatus((int)$student['id']);
-                $qLower     = strtolower($rawQuery);
-                $isStuMatch = strtolower((string)($student['student_id'] ?? '')) === $qLower;
-                foreach ($allCourses as $sc) {
-                    if (empty($sc['is_certified']) || empty($sc['certificate_id'])) {
-                        continue;
-                    }
-                    if (!$isStuMatch) {
-                        $scEnr  = strtolower((string)($sc['enrollment_no'] ?? ''));
-                        $scReg  = strtolower((string)($sc['registration_no'] ?? ''));
-                        $stuEnr = strtolower((string)($student['enrollment_no'] ?? ''));
-                        $stuReg = strtolower((string)($student['registration_no'] ?? ''));
-                        $courseMatches  = ($scEnr !== '' && $scEnr === $qLower) || ($scReg !== '' && $scReg === $qLower);
-                        $studentMatches = ($stuEnr !== '' && $stuEnr === $qLower) || ($stuReg !== '' && $stuReg === $qLower);
-                        if (!$courseMatches && !$studentMatches) {
-                            continue;
-                        }
-                    }
+        try {
+            $issuerName = $siteName;
+            if ($hasExplicitEnroll) {
+                $enrRes = verifyCertificateByEnrollmentNo($rawEnrollParam);
+                $st     = (string)($enrRes['status'] ?? 'not_found');
+                if (!empty($enrRes['valid'])) {
+                    $initialState   = 'valid';
                     $initialCerts[] = [
-                        'certificate_id'  => (string)$sc['certificate_id'],
-                        'student_name'    => (string)$student['full_name'],
-                        'student_id'      => (string)($student['student_id'] ?? ''),
-                        'enrollment_no'   => (string)($sc['enrollment_no'] ?: ($student['enrollment_no'] ?? '')),
-                        'registration_no' => (string)($sc['registration_no'] ?: ($student['registration_no'] ?? '')),
-                        'course'          => (string)($sc['course_name'] ?? 'Certified Programme'),
-                        'grade'           => (string)($sc['grade'] ?? ''),
-                        'issue_date'      => (string)($sc['issue_date'] ?? ''),
+                        'certificate_id'  => (string)($enrRes['certificate_id'] ?? ''),
+                        'student_name'    => (string)($enrRes['student_name'] ?? ''),
+                        'student_id'      => (string)($enrRes['student_code'] ?? ''),
+                        'enrollment_no'   => (string)($enrRes['enrollment_no'] ?? ''),
+                        'registration_no' => (string)($enrRes['registration_no'] ?? ''),
+                        'course'          => (string)($enrRes['course_name'] ?? 'Certified Programme'),
+                        'grade'           => (string)($enrRes['grade'] ?? ''),
+                        'issue_date'      => (string)($enrRes['issue_date'] ?? ''),
                         'status'          => 'Valid',
-                        'issued_by'       => $siteName,
+                        'issued_by'       => $issuerName,
                     ];
-                }
-
-                if (!empty($initialCerts)) {
-                    $initialState = 'valid';
+                } elseif ($st === 'revoked') {
+                    $initialState   = 'revoked';
+                    $initialMessage = 'Certificate ' . (string)($enrRes['certificate_id'] ?? '') . ' (Enrollment No. ' . (string)($enrRes['enrollment_no'] ?? $rawEnrollParam) . ') has been revoked by administration and is no longer valid.';
+                    $initialCerts[] = [
+                        'certificate_id' => (string)($enrRes['certificate_id'] ?? ''),
+                        'student_name'   => (string)($enrRes['student_name'] ?? ''),
+                        'enrollment_no'  => (string)($enrRes['enrollment_no'] ?? $rawEnrollParam),
+                        'course'         => (string)($enrRes['course_name'] ?? ''),
+                        'status'         => 'Revoked',
+                    ];
+                } elseif ($st === 'not_issued') {
+                    $initialState   = 'invalid';
+                    $initialMessage = 'An enrollment record was found for Enrollment No. "' . $rawEnrollParam . '", but an official certificate has not been issued yet.';
+                } elseif ($st === 'ambiguous') {
+                    $initialState   = 'invalid';
+                    $initialMessage = 'Multiple legacy certificate records share Enrollment No. "' . $rawEnrollParam . '". Please enter the exact Certificate ID printed on the certificate.';
+                } elseif ($st === 'malformed' || $st === 'missing') {
+                    $initialState   = 'invalid';
+                    $initialMessage = (string)($enrRes['message'] ?? 'Invalid enrollment number.');
                 } else {
-                    $revStmt = getPdo()->prepare('SELECT `certificate_id` FROM `certificates` WHERE `student_id` = :sid AND `status` = "revoked" ORDER BY `id` DESC LIMIT 1');
-                    $revStmt->execute([':sid' => (int)$student['id']]);
-                    $revCertId = $revStmt->fetchColumn();
-                    if ($revCertId) {
-                        $initialState   = 'revoked';
-                        $initialMessage = 'The certificate associated with this record (' . $revCertId . ') has been revoked and is no longer valid.';
+                    $initialState   = 'invalid';
+                    $initialMessage = 'No matching issued certificate was found for Enrollment No. "' . $rawEnrollParam . '".';
+                }
+            } else {
+                $certRes = verifyCertificateCode($rawQuery);
+                if (!empty($certRes['valid'])) {
+                    $initialState = 'valid';
+                    $initialCerts[] = [
+                        'certificate_id'  => (string)($certRes['certificate_id'] ?? ''),
+                        'student_name'    => (string)($certRes['student_name'] ?? ''),
+                        'student_id'      => (string)($certRes['student_code'] ?? ''),
+                        'enrollment_no'   => (string)($certRes['enrollment_no'] ?? ''),
+                        'registration_no' => (string)($certRes['registration_no'] ?? ''),
+                        'course'          => (string)($certRes['course_name'] ?? 'Certified Programme'),
+                        'grade'           => (string)($certRes['grade'] ?? ''),
+                        'issue_date'      => (string)($certRes['issue_date'] ?? ''),
+                        'status'          => ucfirst(strtolower((string)($certRes['status'] ?? 'valid'))),
+                        'issued_by'       => $issuerName,
+                    ];
+                } elseif (($certRes['message'] ?? '') === 'Certificate Revoked') {
+                    $initialState   = 'revoked';
+                    $initialMessage = 'This certificate (' . (string)($certRes['certificate_id'] ?? $rawQuery) . ') has been revoked by administration and is no longer valid.';
+                    $initialCerts[] = [
+                        'certificate_id' => (string)($certRes['certificate_id'] ?? $rawQuery),
+                        'student_name'   => (string)($certRes['student_name'] ?? ''),
+                        'status'         => 'Revoked',
+                    ];
+                } else {
+                    // Check exact course-wise Enrollment Number match before broader Student ID / Registration No. lookup
+                    $enrRes = verifyCertificateByEnrollmentNo($rawQuery);
+                    $enrSt  = (string)($enrRes['status'] ?? 'not_found');
+                    if (!empty($enrRes['valid'])) {
+                        $initialState   = 'valid';
                         $initialCerts[] = [
-                            'certificate_id' => (string)$revCertId,
-                            'student_name'   => (string)($student['full_name'] ?? ''),
-                            'status'         => 'Revoked',
+                            'certificate_id'  => (string)($enrRes['certificate_id'] ?? ''),
+                            'student_name'    => (string)($enrRes['student_name'] ?? ''),
+                            'student_id'      => (string)($enrRes['student_code'] ?? ''),
+                            'enrollment_no'   => (string)($enrRes['enrollment_no'] ?? ''),
+                            'registration_no' => (string)($enrRes['registration_no'] ?? ''),
+                            'course'          => (string)($enrRes['course_name'] ?? 'Certified Programme'),
+                            'grade'           => (string)($enrRes['grade'] ?? ''),
+                            'issue_date'      => (string)($enrRes['issue_date'] ?? ''),
+                            'status'          => 'Valid',
+                            'issued_by'       => $issuerName,
                         ];
-                    } else {
+                    } elseif ($enrSt === 'revoked') {
+                        $initialState   = 'revoked';
+                        $initialMessage = 'Certificate ' . (string)($enrRes['certificate_id'] ?? '') . ' (Enrollment No. ' . (string)($enrRes['enrollment_no'] ?? $rawQuery) . ') has been revoked by administration and is no longer valid.';
+                    } elseif ($enrSt === 'ambiguous') {
                         $initialState   = 'invalid';
-                        $initialMessage = 'A student record exists for "' . $rawQuery . '", but no valid certificate has been issued yet.';
+                        $initialMessage = (string)$enrRes['message'];
+                    } elseif ($enrSt === 'not_issued') {
+                        $initialState   = 'invalid';
+                        $initialMessage = 'An enrollment record exists for "' . $rawQuery . '", but no official certificate has been issued yet.';
+                    } else {
+                        $student = getStudentByStudentCode($rawQuery)
+                                ?? getStudentByRegistrationNo($rawQuery)
+                                ?? getStudentByEnrollmentNo($rawQuery);
+
+                        if (!$student) {
+                            $initialState   = 'invalid';
+                            $initialMessage = 'No matching issued certificate was found for "' . $rawQuery . '".';
+                        } else {
+                            $allCourses = getStudentCoursesCertStatus((int)$student['id']);
+                            $qLower     = strtolower($rawQuery);
+                            $isStuMatch = strtolower((string)($student['student_id'] ?? '')) === $qLower;
+                            foreach ($allCourses as $sc) {
+                                if (empty($sc['is_certified']) || empty($sc['certificate_id'])) {
+                                    continue;
+                                }
+                                if (!$isStuMatch) {
+                                    $scEnr  = strtolower((string)($sc['enrollment_no'] ?? ''));
+                                    $scReg  = strtolower((string)($sc['registration_no'] ?? ''));
+                                    $stuEnr = strtolower((string)($student['enrollment_no'] ?? ''));
+                                    $stuReg = strtolower((string)($student['registration_no'] ?? ''));
+                                    $courseMatches  = ($scEnr !== '' && $scEnr === $qLower) || ($scReg !== '' && $scReg === $qLower);
+                                    $studentMatches = ($stuEnr !== '' && $stuEnr === $qLower) || ($stuReg !== '' && $stuReg === $qLower);
+                                    if (!$courseMatches && !$studentMatches) {
+                                        continue;
+                                    }
+                                }
+                                $initialCerts[] = [
+                                    'certificate_id'  => (string)$sc['certificate_id'],
+                                    'student_name'    => (string)$student['full_name'],
+                                    'student_id'      => (string)($student['student_id'] ?? ''),
+                                    'enrollment_no'   => (string)($sc['enrollment_no'] ?: ($student['enrollment_no'] ?? '')),
+                                    'registration_no' => (string)($sc['registration_no'] ?: ($student['registration_no'] ?? '')),
+                                    'course'          => (string)($sc['course_name'] ?? 'Certified Programme'),
+                                    'grade'           => (string)($sc['grade'] ?? ''),
+                                    'issue_date'      => (string)($sc['issue_date'] ?? ''),
+                                    'status'          => 'Valid',
+                                    'issued_by'       => $issuerName,
+                                ];
+                            }
+
+                            if (!empty($initialCerts)) {
+                                $initialState = 'valid';
+                            } else {
+                                $revStmt = getPdo()->prepare('SELECT `certificate_id` FROM `certificates` WHERE `student_id` = :sid AND `status` = "revoked" ORDER BY `id` DESC LIMIT 1');
+                                $revStmt->execute([':sid' => (int)$student['id']]);
+                                $revCertId = $revStmt->fetchColumn();
+                                if ($revCertId) {
+                                    $initialState   = 'revoked';
+                                    $initialMessage = 'The certificate associated with this record (' . $revCertId . ') has been revoked and is no longer valid.';
+                                    $initialCerts[] = [
+                                        'certificate_id' => (string)$revCertId,
+                                        'student_name'   => (string)($student['full_name'] ?? ''),
+                                        'status'         => 'Revoked',
+                                    ];
+                                } else {
+                                    $initialState   = 'invalid';
+                                    $initialMessage = 'A student record exists for "' . $rawQuery . '", but no valid certificate has been issued yet.';
+                                }
+                            }
+                        }
                     }
                 }
             }
+        } catch (Throwable $e) {
+            if (function_exists('logAppError')) {
+                logAppError('Public certificate verification error: ' . $e->getMessage());
+            }
+            $initialState   = 'error';
+            $initialMessage = 'Temporary verification service error. Please try again shortly.';
         }
     }
 }
@@ -159,7 +247,7 @@ if ($rawQuery !== '') {
                     name="query"
                     type="text"
                     value="<?= e($rawQuery) ?>"
-                    placeholder="e.g. ACESD-CERT-2026-0001 or STU-2026-0001"
+                    placeholder="e.g. ACE/2026/PY/08 or ACESD-CERT-2026-0001"
                     autocomplete="off"
                     required
                     class="h-12 w-full rounded-full border border-[#d9d6d0] bg-[#f8f7f3] pr-4 pl-11 text-sm text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
@@ -241,16 +329,18 @@ if ($rawQuery !== '') {
                           </dd>
                         </div>
                         <div class="rounded-xl bg-white px-3.5 py-2.5 border border-[#efede7]">
+                          <dt class="text-[#74716c]">Grade</dt>
+                          <dd class="mt-0.5 font-semibold text-[#171717]"><?= e($vc['grade'] !== '' ? $vc['grade'] : 'Certified') ?></dd>
+                        </div>
+                        <div class="rounded-xl bg-white px-3.5 py-2.5 border border-[#efede7]">
                           <dt class="text-[#74716c]">Issued By</dt>
                           <dd class="mt-0.5 font-semibold text-[#171717]"><?= e($vc['issued_by']) ?></dd>
                         </div>
                       </dl>
 
                       <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#74716c]">
-                        <span>Status: <strong class="text-emerald-700"><?= e($vc['status']) ?></strong></span>
-                        <a href="<?= e(appUrl('verify_certificate.php?certificate_id=' . urlencode($vc['certificate_id']))) ?>" class="font-semibold text-[#1C5973] hover:underline">
-                          Printable Verification Record &rarr;
-                        </a>
+                        <span>Current Validity: <strong class="text-emerald-700"><?= e($vc['status']) ?></strong></span>
+                        <span class="font-medium text-[#1C5973]">Official Registry Record</span>
                       </div>
                     </article>
                   <?php endforeach; ?>

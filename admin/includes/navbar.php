@@ -43,11 +43,10 @@ include __DIR__ . '/mobile_topbar.php';
                 aria-label="Notifications"
                 data-notification-bell="true"
                 data-notification-api="<?= e(adminUrl('notifications/api/api.php')) ?>"
-                data-notification-csrf="<?= e($__csrfToken) ?>">
+                data-notification-csrf="<?= e($__csrfToken) ?>"
+                data-notification-history-url="<?= e(adminUrl('notifications/index.php')) ?>">
             <i class="fas fa-bell text-sm"></i>
-            <?php if ($__adminUnread > 0): ?>
-            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px]"><?= $__adminUnread > 99 ? '99+' : $__adminUnread ?></span>
-            <?php endif; ?>
+            <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] <?= $__adminUnread > 0 ? '' : 'hidden' ?>"><?= $__adminUnread > 99 ? '99+' : $__adminUnread ?></span>
         </button>
         <div class="flex gap-3 items-center profile-dropdown-wrap" id="profileWrap">
         <div class="rounded-full flex items-center justify-center"

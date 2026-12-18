@@ -34,13 +34,21 @@ $__mvInitial    = strtoupper(mb_substr($__mvAdminName !== '' ? $__mvAdminName : 
     </a>
 
     <?php $__mvUnread = function_exists('getUnreadNotificationCount') ? getUnreadNotificationCount('admin', 0) : 0; ?>
+    <?php $__mvCsrf = ensureCsrfToken(); ?>
     <div class="mv-dash-top-actions">
-        <a href="<?= e(adminUrl('notifications/index.php')) ?>" class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1" style="width:36px;height:36px;" aria-label="Notifications">
+        <button type="button"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1"
+                style="width:36px;height:36px;"
+                aria-label="Notifications"
+                data-notification-bell="true"
+                data-notification-api="<?= e(adminUrl('notifications/api/api.php')) ?>"
+                data-notification-csrf="<?= e($__mvCsrf) ?>"
+                data-notification-history-url="<?= e(adminUrl('notifications/index.php')) ?>">
             <i class="fas fa-bell text-xs"></i>
             <?php if ($__mvUnread > 0): ?>
             <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px]"><?= $__mvUnread > 99 ? '99+' : $__mvUnread ?></span>
             <?php endif; ?>
-        </a>
+        </button>
         <div class="mv-dash-dropdown mv-dash-profile-dropdown" id="mvProfileDropdown">
             <button
                 type="button"

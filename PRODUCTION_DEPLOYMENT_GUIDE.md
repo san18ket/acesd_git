@@ -57,7 +57,9 @@ PAYMENT_TEST_ENABLED=false
    php database/migrate.php
    php database/migrate.php --verify
    ```
-   Confirm output reads: `Schema version: 10 (latest: 10)` and `Triggers: OK`.
+   Confirm output reads: `Schema version: 14 (latest: 14)` and `Triggers: OK`.
+
+   > **Warning — Migrations 013 & 014:** These migrations drop the discontinued LMS/purchasing tables (`course_modules`, `course_lessons`, `course_resources`, `student_lesson_progress`, `orders`, `order_items`, `payments`). Ensure an independently verified database backup exists before running. These operations are idempotent and safe to re-run if the tables are already absent.
 
 ---
 

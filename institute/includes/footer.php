@@ -19,7 +19,7 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
   const params = new URLSearchParams(window.location.search);
 
   let navId = 'instNavDashboard';
-  if (path.includes('/institute/students/inquiries.php')) { navId = 'instNavInquiries'; }
+  if (path.includes('/institute/students/inquiries.php') || path.includes('/institute/students/inquiry_view.php')) { navId = 'instNavInquiries'; }
   else if (path.includes('/institute/students/completed.php')) { navId = 'instNavStuCompleted'; }
   else if (path.includes('/institute/students/')) { navId = 'instNavStuActive'; }
   else if (path.includes('/institute/courses/')) { navId = 'instNavCourses'; }

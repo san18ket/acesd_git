@@ -40,9 +40,11 @@ $limit    = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 2
 $status   = trim((string)($_GET['status'] ?? 'completed'));
 $source   = trim((string)($_GET['source'] ?? 'all'));
 $courseId = (int)($_GET['course_id'] ?? 0);
-$search   = trim((string)($_GET['search'] ?? ''));
-$dateFrom = trim((string)($_GET['date_from'] ?? ''));
-$dateTo   = trim((string)($_GET['date_to'] ?? ''));
+$search         = trim((string)($_GET['search'] ?? ''));
+$completionDate = trim((string)($_GET['completion_date'] ?? $_GET['date'] ?? ''));
+if ($completionDate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $completionDate)) {
+    $completionDate = '';
+}
 
 // Validate status
 $allowedStatuses = ['completed', 'certified', 'all'];
@@ -51,12 +53,11 @@ if (!in_array($status, $allowedStatuses, true)) {
 }
 
 $filters = [
-    'status'   => $status,
-    'source'   => $source,
-    'course_id'=> $courseId,
-    'search'   => $search,
-    'date_from'=> $dateFrom,
-    'date_to'  => $dateTo,
+    'status'          => $status,
+    'source'          => $source,
+    'course_id'       => $courseId,
+    'search'          => $search,
+    'completion_date' => $completionDate,
 ];
 
 $list        = listInstituteEnrollments(INSTITUTE_CENTRE_ID, $filters, $page, $limit);
@@ -116,8 +117,8 @@ $ctxHidden = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !=
 $ctxParam = (defined('INSTITUTE_ACTIVE_CONTEXT') && INSTITUTE_ACTIVE_CONTEXT !== '')
     ? ['ctx' => INSTITUTE_ACTIVE_CONTEXT]
     : [];
-$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'completed' ? 1 : 0) + ($source !== 'all' ? 1 : 0) + ($courseId > 0 ? 1 : 0) + ($dateFrom !== '' ? 1 : 0) + ($dateTo !== '' ? 1 : 0);
-$stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $source, 'course_id' => $courseId, 'search' => $search, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'limit' => $limit]);
+$activeFilterCount = ($search !== '' ? 1 : 0) + ($status !== 'completed' ? 1 : 0) + ($source !== 'all' ? 1 : 0) + ($courseId > 0 ? 1 : 0) + ($completionDate !== '' ? 1 : 0);
+$stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $source, 'course_id' => $courseId, 'search' => $search, 'completion_date' => $completionDate, 'limit' => $limit]);
 ?>
 <!doctype html>
 <html lang="en">
@@ -145,7 +146,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
         <div class="mv-filter-grid">
             <div class="mv-filter-field">
                 <label>Registration Source</label>
-                <select id="mvFilterSource">
+                <select name="source" id="mvFilterSource" data-default="all">
                     <option value="all"' . ($source === 'all' ? ' selected' : '') . '>All Sources</option>
                     <option value="self"' . ($source === 'self' ? ' selected' : '') . '>Self Registration</option>
                     <option value="institute"' . ($source === 'institute' ? ' selected' : '') . '>Institute Registration</option>
@@ -153,15 +154,19 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
             </div>
             <div class="mv-filter-field">
                 <label>Course</label>
-                <select id="mvFilterCourse">' . $courseOptsHtml . '</select>
+                <select name="course_id" id="mvFilterCourse" data-default="0">' . $courseOptsHtml . '</select>
             </div>
             <div class="mv-filter-field">
                 <label>Certificate Status</label>
-                <select id="mvFilterCertStatus">
+                <select name="status" id="mvFilterCertStatus" data-default="completed">
                     <option value="completed"' . ($status === 'completed' ? ' selected' : '') . '>Completed</option>
                     <option value="certified"' . ($status === 'certified' ? ' selected' : '') . '>Certified</option>
                     <option value="all"' . ($status === 'all' ? ' selected' : '') . '>All</option>
                 </select>
+            </div>
+            <div class="mv-filter-field">
+                <label>Completion Date</label>
+                <input type="date" name="completion_date" id="mvFilterCompletionDate" value="' . e($completionDate) . '" data-default="">
             </div>
         </div>
         <div class="mv-filter-actions">
@@ -212,34 +217,33 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
     <form method="GET" action="<?= e(appUrl('institute/students/completed.php')) ?>" id="listingFilterForm" class="filter-bar-compact">
         <?= $ctxHidden ?>
         <div class="fbc-search">
-            <i class="fa-solid fa-magnifying-glass fbc-search-icon"></i>
+            <i class="fa-solid fa-magnifying-glass fbc-search-icon" id="fbcSearchIcon"></i>
             <input type="text" name="search" id="desktopSearchInput" value="<?= e($search) ?>" placeholder="Search student ID, name, mobile, enrollment no…" autocomplete="off">
-            <button type="button" id="searchClearBtn" class="fbc-clear-x" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
+            <button type="button" id="searchClearBtn" class="fbc-search-clear" style="<?= $search === '' ? 'display:none;' : '' ?>" title="Clear search" aria-label="Clear search">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <select name="status" class="fbc-select" title="Certificate Status">
+        <select name="status" class="fbc-select" data-default="completed" data-mobile-sync="mvFilterCertStatus" title="Certificate Status">
             <option value="completed" <?= $status === 'completed' ? 'selected' : '' ?>>Completed</option>
             <option value="certified" <?= $status === 'certified' ? 'selected' : '' ?>>Certified</option>
             <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All</option>
         </select>
 
-        <select name="source" class="fbc-select" data-mobile-sync="mvFilterSource" title="Registration Source">
+        <select name="source" class="fbc-select" data-default="all" data-mobile-sync="mvFilterSource" title="Registration Source">
             <option value="all" <?= $source === 'all' ? 'selected' : '' ?>>All Sources</option>
             <option value="self" <?= $source === 'self' ? 'selected' : '' ?>>Self Registration</option>
             <option value="institute" <?= $source === 'institute' ? 'selected' : '' ?>>Institute Registration</option>
         </select>
 
-        <select name="course_id" class="fbc-select" data-mobile-sync="mvFilterCourse" title="Course">
+        <select name="course_id" class="fbc-select" data-default="0" data-mobile-sync="mvFilterCourse" title="Course">
             <option value="0">All Courses</option>
             <?php foreach ($authCourses as $ac): ?>
             <option value="<?= (int)$ac['id'] ?>" <?= $courseId === (int)$ac['id'] ? 'selected' : '' ?>><?= e($ac['title']) ?></option>
             <?php endforeach; ?>
         </select>
 
-        <input type="date" name="date_from" value="<?= e($dateFrom) ?>" class="fbc-date" title="Completion Date From">
-        <input type="date" name="date_to" value="<?= e($dateTo) ?>" class="fbc-date" title="Completion Date To">
+        <input type="date" name="completion_date" value="<?= e($completionDate) ?>" data-default="" data-mobile-sync="mvFilterCompletionDate" class="fbc-date" title="Completion Date">
 
         <select name="limit" class="fbc-select fbc-select--limit" data-default="20" title="Records per page">
             <?= renderListingPerPageOptions($limit, [10, 15, 20, 25, 50, 100]) ?>
@@ -281,7 +285,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             <th>Course</th>
                             <th class="col-priority-3">Source</th>
                             <th class="col-priority-2">Completion Date</th>
-                            <th class="col-priority-2">Certificate Status</th>
+                            <th class="col-priority-2">Certificate</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
@@ -299,19 +303,29 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             <td title="<?= e($r['course_title'] . (!empty($r['enrollment_no']) ? ' | ' . $r['enrollment_no'] : '')) ?>"><?= e($r['course_title']) ?></td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= e(ucfirst((string)($r['registration_source'] ?? 'self'))) ?></td>
                             <td class="col-priority-2 text-xs text-slate-600"><?= e($r['completed_at'] ?? '—') ?></td>
-                            <td class="col-priority-2 font-mono text-xs">
-                                <?php if (!empty($r['issued_certificate_id'])): ?>
-                                    <span class="font-bold text-emerald-700"><?= e($r['issued_certificate_id']) ?></span>
-                                <?php elseif (!empty($r['cert_req_no'])): ?>
-                                    <span class="text-sky-700" title="Status: <?= e($r['cert_req_status']) ?>"><?= e($r['cert_req_no']) ?></span>
+                            <td class="col-priority-2 text-xs">
+                                <?php $certSt = getInstituteEnrollmentCertificateState($r, INSTITUTE_CENTRE_ID); ?>
+                                <?php if (!empty($certSt['can_preview'])): ?>
+                                    <div class="inline-flex flex-wrap items-center gap-1">
+                                        <?= renderListingStatusPill('Received', 'success') ?>
+                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($certSt['cert_code']))) ?>" class="btn btn-xs btn-outline-primary font-semibold"><i class="fas fa-eye"></i> Preview</a>
+                                        <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($certSt['cert_code']))) ?>" target="_blank" class="btn btn-xs btn-outline-success font-semibold"><i class="fas fa-print"></i> Print</a>
+                                    </div>
                                 <?php else: ?>
-                                    <span class="text-slate-400">Ready for Request</span>
+                                    <?= renderListingStatusPill($certSt['label'], $certSt['tone']) ?>
                                 <?php endif; ?>
                             </td>
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
                                 <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
-                                <?php if ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
+                                <?php if (!empty($certSt['can_preview'])): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($certSt['cert_code']))) ?>" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>Preview Certificate</span></a>
+                                    <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($certSt['cert_code']))) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-print"></i> <span>Print Certificate</span></a>
+                                    <?php if (!empty($r['cert_req_id'])): ?>
+                                        <a href="<?= e(instituteUrl('certificates/request_view.php?id=' . (int)$r['cert_req_id'])) ?>" class="action-dropdown-item view" target="_blank"><i class="fas fa-file-alt"></i> <span>Request Details</span></a>
+                                    <?php endif; ?>
+                                <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
                                     <div class="action-dropdown-divider"></div>
                                     <form method="POST" class="m-0">
                                         <?= instituteCsrfField() ?>
@@ -325,9 +339,8 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                     <?php if (in_array($r['cert_req_payment_status'], ['unpaid', 'payment_submitted', 'partially_paid'], true)): ?>
                                         <a href="<?= e(instituteUrl('payments/pay.php?request_id=' . (int)$r['cert_req_id'])) ?>" class="action-dropdown-item success"><i class="fas fa-rupee-sign"></i> <span>Make Payment</span></a>
                                     <?php endif; ?>
-                                <?php elseif (!empty($r['issued_certificate_id']) || ($r['cert_req_status'] ?? '') === 'issued'): ?>
+                                <?php elseif (!empty($r['cert_req_id'])): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['issued_certificate_id'])) ?>" class="action-dropdown-item success" target="_blank"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>
                                     <a href="<?= e(instituteUrl('certificates/request_view.php?id=' . (int)$r['cert_req_id'])) ?>" class="action-dropdown-item view" target="_blank"><i class="fas fa-file-alt"></i> <span>Request Details</span></a>
                                 <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
@@ -373,13 +386,24 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             </div>
                             <div class="mv-meta-item">
                                 <span class="mv-meta-label">Certificate</span>
-                                <span class="mv-meta-val font-mono"><?= !empty($r['issued_certificate_id']) ? e($r['issued_certificate_id']) : (!empty($r['cert_req_no']) ? e($r['cert_req_no']) : 'Not Requested') ?></span>
+                                <?php $mCertSt = getInstituteEnrollmentCertificateState($r, INSTITUTE_CENTRE_ID); ?>
+                                <span class="mv-meta-val"><?= renderListingStatusPill($mCertSt['label'], $mCertSt['tone']) ?></span>
                             </div>
                         </div>
-                        <div class="mv-card-actions justify-end">
+                        <div class="mv-card-actions justify-between gap-2">
+                            <?php if (!empty($mCertSt['can_preview'])): ?>
+                                <div class="inline-flex gap-1.5">
+                                    <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($mCertSt['cert_code']))) ?>" class="btn btn-xs btn-outline-primary font-semibold"><i class="fas fa-eye mr-1"></i>Preview</a>
+                                    <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($mCertSt['cert_code']))) ?>" target="_blank" class="btn btn-xs btn-outline-success font-semibold"><i class="fas fa-print mr-1"></i>Print</a>
+                                </div>
+                            <?php endif; ?>
                             <?php ob_start(); ?>
                             <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
-                            <?php if ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
+                            <?php if (!empty($mCertSt['can_preview'])): ?>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($mCertSt['cert_code']))) ?>" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>Preview Certificate</span></a>
+                                <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($mCertSt['cert_code']))) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-print"></i> <span>Print Certificate</span></a>
+                            <?php elseif ($st === 'completed' && empty($r['cert_req_no']) && empty($r['issued_certificate_id']) && !instituteIsReadOnly()): ?>
                                 <div class="action-dropdown-divider"></div>
                                 <form method="POST" class="m-0">
                                     <?= instituteCsrfField() ?>
@@ -393,9 +417,8 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                 <?php if (in_array($r['cert_req_payment_status'], ['unpaid', 'payment_submitted', 'partially_paid'], true)): ?>
                                     <a href="<?= e(instituteUrl('payments/pay.php?request_id=' . (int)$r['cert_req_id'])) ?>" class="action-dropdown-item success"><i class="fas fa-rupee-sign"></i> <span>Make Payment</span></a>
                                 <?php endif; ?>
-                            <?php elseif (!empty($r['issued_certificate_id']) || ($r['cert_req_status'] ?? '') === 'issued'): ?>
+                            <?php elseif (!empty($r['cert_req_id'])): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . (int)$r['issued_certificate_id'])) ?>" class="action-dropdown-item success" target="_blank"><i class="fas fa-certificate"></i> <span>View Certificate</span></a>
                                 <a href="<?= e(instituteUrl('certificates/request_view.php?id=' . (int)$r['cert_req_id'])) ?>" class="action-dropdown-item view" target="_blank"><i class="fas fa-file-alt"></i> <span>Request Details</span></a>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>

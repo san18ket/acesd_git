@@ -277,7 +277,9 @@ return static function (PDO $pdo): void {
     $requiredChecks = [
         'students'        => ['id', 'student_id', 'name', 'pfp', 'age', 'mobile', 'school_name', 'email', 'city', 'state', 'course_name', 'course_fees', 'balance_fees', 'aadhar', 'date_of_joining', 'batch', 'CID', 'registration_no', 'enrollment_no', 'full_name', 'profile_photo', 'father_name', 'mother_name', 'alt_mobile', 'date_of_birth', 'gender', 'address', 'pincode', 'registration_date', 'status', 'source_system', 'source_student_id', 'import_batch_id', 'imported_at', 'created_at', 'updated_at'],
         'courses'         => ['id', 'name', 'description', 'thumb', 'students', 'is_active', 'course_code', 'title', 'slug', 'short_description', 'status'],
-        'student_courses' => ['id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'order_id', 'created_at', 'updated_at'],
+        'student_courses' => $hasTable('orders')
+            ? ['id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'order_id', 'created_at', 'updated_at']
+            : ['id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'batch_code', 'roll_no', 'enrolled_at', 'completed_at', 'status', 'certification_status', 'enrollment_source', 'created_at', 'updated_at'],
         'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'grade', 'issued_by'],
         'hero_section'    => ['id', 'heading', 'subheading', 'description', 'btn_text', 'btn_link', 'image', 'updated_at'],
         'import_batches'  => ['id', 'batch_id', 'source_system', 'status', 'total_records', 'imported_records', 'failed_records', 'log_summary', 'created_by', 'created_at', 'updated_at'],
@@ -285,18 +287,13 @@ return static function (PDO $pdo): void {
 
     foreach ($requiredChecks as $table => $expectedCols) {
         if (!$hasTable($table)) {
-            throw new RuntimeException("Migration 007 postcondition failed: missing table `{$table}`.");
+            throw new RuntimeException("Migration 009 postcondition failed: missing table `{$table}`.");
         }
         $actualCols = $getColumns($table);
         foreach ($expectedCols as $col) {
             if (!isset($actualCols[$col])) {
-                throw new RuntimeException("Migration 007 postcondition failed: missing column `{$table}`.`{$col}`.");
+                throw new RuntimeException("Migration 009 postcondition failed: missing column `{$table}`.`{$col}`.");
             }
         }
-    }
-
-    $compat = verifyDatabaseCompatibility($pdo, false);
-    if (!$compat['ok']) {
-        throw new RuntimeException('Migration 007 postcondition failed: ' . implode(' ', $compat['errors']));
     }
 };

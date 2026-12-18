@@ -781,6 +781,21 @@ function listInstituteEnrollments(int $centreId, array $filters = [], int $page 
         $where[] = 'sc.`course_id` = :cid';
         $params[':cid'] = (int)$filters['course_id'];
     }
+    $compDate = trim((string)($filters['completion_date'] ?? ''));
+    if ($compDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $compDate)) {
+        $where[] = 'DATE(sc.`completed_at`) = :comp_date';
+        $params[':comp_date'] = $compDate;
+    }
+    $dateFrom = trim((string)($filters['date_from'] ?? ''));
+    if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+        $where[] = 'DATE(sc.`completed_at`) >= :comp_from';
+        $params[':comp_from'] = $dateFrom;
+    }
+    $dateTo = trim((string)($filters['date_to'] ?? ''));
+    if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+        $where[] = 'DATE(sc.`completed_at`) <= :comp_to';
+        $params[':comp_to'] = $dateTo;
+    }
 
     $whereSql  = implode(' AND ', $where);
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM `student_courses` sc INNER JOIN `students` s ON s.`id` = sc.`student_id` WHERE {$whereSql}");
@@ -798,12 +813,24 @@ function listInstituteEnrollments(int $centreId, array $filters = [], int $page 
                COALESCE(NULLIF(co.`title`, ''), co.`name`) AS course_title,
                co.`course_code`, co.`certification_fee`,
                cr.`id` AS cert_req_id, cr.`request_no` AS cert_req_no, cr.`status` AS cert_req_status, cr.`payment_status` AS cert_req_payment_status,
-               cert.`certificate_id` AS issued_cert_code, cert.`certificate_id` AS issued_certificate_id
+               cr.`fee_waived` AS cert_req_fee_waived,
+               COALESCE(cr.`certification_fee`, co.`certification_fee`, 0) AS req_fee_effective,
+               COALESCE((SELECT SUM(ipa.`allocated_amount`) FROM `institute_payment_allocations` ipa INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id` WHERE ipa.`certificate_request_id` = cr.`id` AND ip.`status` = 'verified'), 0) AS req_verified_paid,
+               COALESCE((SELECT SUM(ipa.`allocated_amount`) FROM `institute_payment_allocations` ipa INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id` WHERE ipa.`certificate_request_id` = cr.`id` AND ip.`status` = 'pending_verification'), 0) AS req_pending_paid,
+               cert.`id` AS issued_cert_db_id,
+               cert.`certificate_id` AS issued_cert_code, cert.`certificate_id` AS issued_certificate_id,
+               cert.`status` AS cert_status,
+               COALESCE(cert.`shared_with_institute`, 0) AS cert_shared_with_institute,
+               cert.`shared_centre_id` AS cert_shared_centre_id,
+               cert.`shared_at` AS cert_shared_at
         FROM `student_courses` sc
         INNER JOIN `students` s ON s.`id` = sc.`student_id`
         INNER JOIN `courses` co ON co.`id` = sc.`course_id`
         LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`active_student_course_id` = sc.`id`
-        LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id` AND cert.`status` = 'valid'
+        LEFT JOIN `certificates` cert ON cert.`id` = COALESCE(
+            cr.`certificate_id`,
+            (SELECT c2.`id` FROM `certificates` c2 WHERE c2.`student_course_id` = sc.`id` ORDER BY c2.`id` DESC LIMIT 1)
+        )
         WHERE {$whereSql}
         ORDER BY sc.`id` DESC
         LIMIT :limit OFFSET :offset
@@ -843,15 +870,68 @@ function getInstituteStudentScoped(int $centreId, int $studentDbId): ?array
     $eStmt = $pdo->prepare('
         SELECT sc.*, COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`, co.`certification_fee`,
                cr.`id` AS cert_req_id, cr.`request_no` AS cert_req_no, cr.`status` AS cert_req_status, cr.`payment_status` AS cert_req_payment_status,
-               cert.`certificate_id` AS issued_cert_code, cert.`issue_date` AS cert_issue_date, cert.`grade` AS cert_grade
+               cr.`fee_waived` AS cert_req_fee_waived,
+               COALESCE(cr.`certification_fee`, co.`certification_fee`, 0) AS req_fee_effective,
+               COALESCE((SELECT SUM(ipa.`allocated_amount`) FROM `institute_payment_allocations` ipa INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id` WHERE ipa.`certificate_request_id` = cr.`id` AND ip.`status` = "verified"), 0) AS req_verified_paid,
+               COALESCE((SELECT SUM(ipa.`allocated_amount`) FROM `institute_payment_allocations` ipa INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id` WHERE ipa.`certificate_request_id` = cr.`id` AND ip.`status` = "pending_verification"), 0) AS req_pending_paid,
+               cert.`id` AS issued_cert_db_id,
+               cert.`certificate_id` AS issued_cert_code, cert.`certificate_id` AS issued_certificate_id,
+               cert.`issue_date` AS cert_issue_date, cert.`grade` AS cert_grade,
+               cert.`status` AS cert_status,
+               COALESCE(cert.`shared_with_institute`, 0) AS cert_shared_with_institute,
+               cert.`shared_centre_id` AS cert_shared_centre_id,
+               cert.`shared_at` AS cert_shared_at
         FROM `student_courses` sc
         INNER JOIN `courses` co ON co.`id` = sc.`course_id`
         LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`active_student_course_id` = sc.`id`
-        LEFT JOIN `certificates` cert ON cert.`id` = cr.`certificate_id` AND cert.`status` = "valid"
+        LEFT JOIN `certificates` cert ON cert.`id` = COALESCE(
+            cr.`certificate_id`,
+            (SELECT c2.`id` FROM `certificates` c2 WHERE c2.`student_course_id` = sc.`id` ORDER BY c2.`id` DESC LIMIT 1)
+        )
         WHERE sc.`student_id` = :sid AND sc.`centre_id` = :cid
         ORDER BY sc.`id` DESC
     ');
     $eStmt->execute([':sid' => $studentDbId, ':cid' => $centreId]);
     $student['institute_enrollments'] = $eStmt->fetchAll();
     return $student;
+}
+
+/**
+ * Authoritative institute enrollment certificate column state for Student Records.
+ */
+function getInstituteEnrollmentCertificateState(array $r, int $centreId): array
+{
+    $certCode   = trim((string)($r['issued_cert_code'] ?? $r['issued_certificate_id'] ?? ''));
+    $certStatus = strtolower((string)($r['cert_status'] ?? ''));
+    $shared     = (int)($r['cert_shared_with_institute'] ?? 0) === 1 && (int)($r['cert_shared_centre_id'] ?? 0) === $centreId;
+
+    if ($certCode !== '' && $certStatus === 'revoked') {
+        return ['key' => 'revoked', 'label' => 'Revoked', 'tone' => 'danger', 'can_preview' => false, 'cert_code' => $certCode];
+    }
+    if ($certCode !== '' && $certStatus === 'valid' && $shared) {
+        return ['key' => 'received', 'label' => 'Received', 'tone' => 'success', 'can_preview' => true, 'cert_code' => $certCode];
+    }
+
+    $reqNo = trim((string)($r['cert_req_no'] ?? ''));
+    $reqSt = (string)($r['cert_req_status'] ?? '');
+    if ($reqNo === '' || $reqSt === 'rejected') {
+        return ['key' => 'not_requested', 'label' => 'Not Requested', 'tone' => 'muted', 'can_preview' => false, 'cert_code' => ''];
+    }
+
+    $feeMinor      = moneyToMinorUnits((string)($r['req_fee_effective'] ?? $r['certification_fee'] ?? '0'));
+    $verifiedMinor = moneyToMinorUnits((string)($r['req_verified_paid'] ?? '0'));
+    $pendingMinor  = moneyToMinorUnits((string)($r['req_pending_paid'] ?? '0'));
+    $waived        = (int)($r['cert_req_fee_waived'] ?? 0) === 1;
+    $settled       = $waived || $verifiedMinor >= $feeMinor;
+
+    if ($certCode !== '' && $certStatus === 'valid' && !$shared) {
+        return ['key' => 'awaiting_certificate', 'label' => 'Awaiting Certificate', 'tone' => 'info', 'can_preview' => false, 'cert_code' => ''];
+    }
+    if ($settled) {
+        return ['key' => 'awaiting_certificate', 'label' => 'Awaiting Certificate', 'tone' => 'info', 'can_preview' => false, 'cert_code' => ''];
+    }
+    if ($pendingMinor > 0 || $verifiedMinor > 0) {
+        return ['key' => 'processing', 'label' => 'Processing', 'tone' => 'warning', 'can_preview' => false, 'cert_code' => ''];
+    }
+    return ['key' => 'payment_pending', 'label' => 'Payment Pending', 'tone' => 'danger', 'can_preview' => false, 'cert_code' => ''];
 }

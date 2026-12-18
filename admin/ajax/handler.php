@@ -129,28 +129,20 @@ switch ($action) {
         exit;
 
     case 'mark_student_certified':
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'Invalid student']);
-            exit;
-        }
-        $res = certifyStudent($id, (int)$_SESSION['admin_id']);
-        if (!empty($res['success'])) {
-            logAdminActivity('certificate_issued', 'certificate', $id, 'Certified student #' . $id . ' (' . ($res['certificate_id'] ?? '') . ')');
-        }
-        echo json_encode($res);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Bulk legacy certification bypass is disabled. Issue certificates per course via Certificate Requests (after payment & verification) or verified direct enrollment.',
+        ]);
         exit;
 
     case 'revoke_certificate':
         $certId = trim((string)($_POST['certificate_id'] ?? ''));
+        $reason = trim((string)($_POST['reason'] ?? ''));
         if ($certId === '') {
             echo json_encode(['success' => false, 'message' => 'Invalid certificate']);
             exit;
         }
-        $ok = revokeCertificateByCode($certId);
-        if ($ok) {
-            logAdminActivity('certificate_revoked', 'certificate', null, 'Revoked certificate ' . $certId);
-        }
+        $ok = revokeCertificateByCode($certId, (int)($_SESSION['admin_id'] ?? 0), $reason);
         echo json_encode(['success' => $ok]);
         exit;
 

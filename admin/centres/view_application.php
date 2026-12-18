@@ -115,20 +115,17 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
 <head>
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <title><?= e($inquiry['institute_name']) ?> — Application Details</title>
+    <?php
+    $createdAtDisplay = !empty($inquiry['created_at']) ? date('d M Y, h:i A', strtotime((string)$inquiry['created_at'])) : 'Not Set';
+    $updatedAtDisplay = !empty($inquiry['updated_at']) ? date('d M Y, h:i A', strtotime((string)$inquiry['updated_at'])) : 'Not Set';
+    $vappStatusClass = match ($st) {
+        'approved'     => 'completed',
+        'rejected'     => 'cancelled',
+        'under_review' => 'in-progress',
+        default        => 'pending',
+    };
+    ?>
     <style>
-        .app-detail-section { margin-bottom: 1.5rem; }
-        .app-detail-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 600; margin-bottom: 0.25rem; }
-        .app-detail-value { font-size: 0.9rem; color: #1e293b; }
-        .app-detail-value.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
-        .info-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem; }
-        .status-badge { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; }
-        .status-badge.is-active { background: #dcfce7; color: #166534; }
-        .status-badge.is-inactive { background: #fee2e2; color: #991b1b; }
-        .status-badge.is-info { background: #dbeafe; color: #1e40af; }
-        .status-badge.is-warning { background: #fef3c7; color: #92400e; }
-        .doc-link { display: inline-flex; align-items: center; gap: 0.375rem; color: #002d54; font-weight: 600; font-size: 0.825rem; text-decoration: none; }
-        .doc-link:hover { color: #00478a; text-decoration: underline; }
         .modal-header.bg-emerald-50 { background: #f0fdf4; border-bottom: 1px solid #bbf7d0; }
         .modal-header.bg-rose-50 { background: #fdf2f2; border-bottom: 1px solid #fecaca; }
     </style>
@@ -137,324 +134,441 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
     <?php include __DIR__ . '/../includes/header.php'; ?>
 
     <div class="bookings-page-view">
-    <?= renderListingMobileHeader([
-        'title'       => e($inquiry['institute_name']),
-        'back_url'    => adminUrl('centres/applications.php'),
-        'action_html' => '',
-        'show_search' => false,
-    ]) ?>
+        <?php if ($flashSuccess): ?>
+        <script>
+          document.addEventListener('DOMContentLoaded', function() {
+            if (window.AcesdToast) {
+              AcesdToast.success('Success', <?= json_encode($flashSuccess, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
+            }
+          });
+        </script>
+        <?php endif; ?>
+        <?php if ($flashError): ?>
+        <script>
+          document.addEventListener('DOMContentLoaded', function() {
+            if (window.AcesdToast) {
+              AcesdToast.error('Error', <?= json_encode($flashError, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
+            }
+          });
+        </script>
+        <?php endif; ?>
 
-    <?php
-    $hdrActions = '';
-    if (!empty($inquiry['centre_id']) && userCanAccess('centres_manage')) {
-        $hdrActions .= '<a href="details.php?id=' . (int)$inquiry['centre_id'] . '" class="btn btn-primary"><i class="fa-solid fa-building"></i><span>Open Institute</span></a>';
-    }
-    $hdrActions .= '<a href="applications.php" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i><span>Back to Applications</span></a>';
-
-    echo renderListingPageHeader([
-        'title'       => e($inquiry['institute_name']),
-        'description' => 'Inquiry No: ' . e($inquiry['inquiry_no']) . ' • Status: ' . e($statusLabel),
-        'breadcrumbs' => [
-            ['label' => 'Admin', 'url' => adminUrl('index.php')],
-            ['label' => 'Centres Management', 'url' => adminUrl('centres/index.php?type=authorised_centre')],
-            ['label' => 'Institute Applications', 'url' => adminUrl('centres/applications.php')],
-            ['label' => e($inquiry['inquiry_no'])],
-        ],
-        'actions'     => $hdrActions,
-    ]);
-    ?>
-
-    <?php if ($flashSuccess): ?>
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        if (window.AcesdToast) {
-          AcesdToast.success('Success', <?= json_encode($flashSuccess, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
-        }
-      });
-    </script>
-    <?php endif; ?>
-    <?php if ($flashError): ?>
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        if (window.AcesdToast) {
-          AcesdToast.error('Error', <?= json_encode($flashError, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
-        }
-      });
-    </script>
-    <?php endif; ?>
-
-    <?php if ($credBannerData): ?>
-    <div class="glass-card mb-4 border-2 border-emerald-400 bg-emerald-50">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h5 class="font-bold text-emerald-900 mb-1"><i class="fas fa-key mr-1"></i> Authorized Partner Credentials Created (Shown Once)</h5>
-                <p class="text-xs text-emerald-800 mb-2">Deliver these initial credentials securely to <strong><?= e($credBannerData['centre_name']) ?></strong>. First login will require a mandatory password change.</p>
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-                    <div class="bg-white rounded-lg p-2 border border-emerald-200">
-                        <div class="text-slate-500">Centre Code</div>
-                        <div class="font-mono font-bold text-slate-900"><?= e($credBannerData['centre_code']) ?></div>
-                    </div>
-                    <div class="bg-white rounded-lg p-2 border border-emerald-200">
-                        <div class="text-slate-500">Authorization Ref</div>
-                        <div class="font-mono font-bold text-slate-900"><?= e($credBannerData['authorization_ref']) ?></div>
-                    </div>
-                    <div class="bg-white rounded-lg p-2 border border-emerald-200">
-                        <div class="text-slate-500">Username</div>
-                        <div class="font-mono font-bold text-slate-900"><?= e($credBannerData['username']) ?></div>
-                    </div>
-                    <div class="bg-white rounded-lg p-2 border border-emerald-200">
-                        <div class="text-slate-500">Temporary Password</div>
-                        <div class="font-mono font-bold text-rose-700"><?= e($credBannerData['temp_password']) ?></div>
+        <div class="vapp-pms-wrap">
+            <!-- Compact Header Banner -->
+            <div class="client-header">
+                <div class="header-content">
+                    <div class="header-with-actions">
+                        <div class="header-title-section">
+                            <div class="client-title-row">
+                                <h1 class="client-title"><?= e($inquiry['institute_name']) ?></h1>
+                                <span class="header-status-pill"><?= e($statusLabel) ?></span>
+                            </div>
+                            <div class="client-meta">
+                                <span class="client-meta-item">
+                                    <i class="fa-solid fa-hashtag"></i>
+                                    <span><?= e($inquiry['inquiry_no']) ?></span>
+                                </span>
+                                <?php if (!empty($inquiry['institute_type'])): ?>
+                                <span class="client-meta-item">
+                                    <i class="fa-solid fa-building"></i>
+                                    <span><?= e($inquiry['institute_type']) ?></span>
+                                </span>
+                                <?php endif; ?>
+                                <span class="client-meta-item">
+                                    <i class="fa-solid fa-envelope"></i>
+                                    <span><?= e($inquiry['email']) ?></span>
+                                </span>
+                                <span class="client-meta-item">
+                                    <i class="fa-solid fa-phone"></i>
+                                    <span><?= e($inquiry['mobile']) ?></span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
+                                <button type="button" class="vapp-btn-action is-approve" data-bs-toggle="modal" data-bs-target="#approveModal">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    <span>Approve</span>
+                                </button>
+                                <button type="button" class="vapp-btn-action is-reject" data-bs-toggle="modal" data-bs-target="#rejectModal">
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                    <span>Reject</span>
+                                </button>
+                            <?php elseif (!empty($inquiry['centre_id']) && userCanAccess('centres_manage')): ?>
+                                <a href="details.php?id=<?= (int)$inquiry['centre_id'] ?>" class="vapp-btn-action">
+                                    <i class="fa-solid fa-building"></i>
+                                    <span>Open Institute</span>
+                                </a>
+                                <a href="edit.php?id=<?= (int)$inquiry['centre_id'] ?>" class="vapp-btn-action">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>Edit Profile</span>
+                                </a>
+                            <?php endif; ?>
+                            <a href="applications.php" class="vapp-btn-action">
+                                <i class="fa-solid fa-arrow-left"></i>
+                                <span>Back to Applications</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>
-            <a href="details.php?id=<?= (int)$credBannerData['centre_id'] ?>" class="btn btn-sm btn-success">Open Institute Details</a>
-        </div>
-    </div>
-    <?php endif; ?>
 
-    <!-- Status Header Card -->
-    <div class="glass-card mb-4">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-3 mb-2">
-                    <span class="status-badge <?= $statusPillClass ?>"><?= e($statusLabel) ?></span>
-                    <code class="tbl-code-pill font-bold text-sm"><?= e($inquiry['inquiry_no']) ?></code>
-                    <?php if (!empty($inquiry['centre_id'])): ?>
-                        <span class="badge bg-emerald-100 text-emerald-800">Approved as Centre</span>
-                    <?php endif; ?>
+            <?php if ($credBannerData): ?>
+            <!-- One-Time Credentials Card -->
+            <div class="info-card" style="border: 1px solid #86EFAC;">
+                <div class="card-header-modern" style="background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);">
+                    <div class="card-title-section">
+                        <div class="card-icon-modern creds">
+                            <i class="fa-solid fa-key"></i>
+                        </div>
+                        <h3 class="card-title-modern">Authorized Partner Credentials (Shown Once)</h3>
+                    </div>
+                    <a href="details.php?id=<?= (int)$credBannerData['centre_id'] ?>" class="btn btn-sm btn-success">Open Institute Details</a>
                 </div>
-                <p class="text-slate-600 text-sm mb-0">Submitted on <?= e(date('d M Y, h:i A', strtotime((string)$inquiry['created_at']))) ?></p>
+                <div class="card-body-modern">
+                    <p class="text-xs text-emerald-800 mb-3">Deliver these initial credentials securely to <strong><?= e($credBannerData['centre_name']) ?></strong>. First login requires a password change.</p>
+                    <div class="info-grid">
+                        <div class="info-item-modern" style="border-left-color: #10B981;">
+                            <span class="info-label-modern"><i class="fa-solid fa-barcode" style="color:#10B981;"></i>Centre Code</span>
+                            <span class="info-value-modern mono"><?= e($credBannerData['centre_code']) ?></span>
+                        </div>
+                        <div class="info-item-modern" style="border-left-color: #10B981;">
+                            <span class="info-label-modern"><i class="fa-solid fa-shield-halved" style="color:#10B981;"></i>Authorization Ref</span>
+                            <span class="info-value-modern mono"><?= e($credBannerData['authorization_ref']) ?></span>
+                        </div>
+                        <div class="info-item-modern" style="border-left-color: #10B981;">
+                            <span class="info-label-modern"><i class="fa-solid fa-user-check" style="color:#10B981;"></i>Username</span>
+                            <span class="info-value-modern mono"><?= e($credBannerData['username']) ?></span>
+                        </div>
+                        <div class="info-item-modern" style="border-left-color: #EF4444;">
+                            <span class="info-label-modern"><i class="fa-solid fa-lock" style="color:#EF4444;"></i>Temporary Password</span>
+                            <span class="info-value-modern mono text-rose-700"><?= e($credBannerData['temp_password']) ?></span>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-                <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
-                    <?php if ($st === 'pending'): ?>
-                    <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#markReviewModal">
-                        <i class="fas fa-search mr-1"></i> Mark Under Review
-                    </button>
-                    <?php endif; ?>
-                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#approveModal">
-                        <i class="fas fa-check-circle mr-1"></i> Approve Application
-                    </button>
-                    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                        <i class="fas fa-times-circle mr-1"></i> Reject Application
-                    </button>
-                <?php endif; ?>
-            </div>
-        </div>
-    </div>
-
-    <!-- Main Content Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- Left Column: Institute Details -->
-        <div class="lg:col-span-2 space-y-4">
-            <!-- Institute Identity -->
-            <section class="glass-card app-detail-section">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-building text-sky-600"></i> Institute Identity</h5>
-                <div class="info-grid">
-                    <div class="info-card">
-                        <div class="app-detail-label">Institute Name</div>
-                        <div class="app-detail-value font-semibold"><?= e($inquiry['institute_name']) ?></div>
-                    </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Institute Type</div>
-                        <div class="app-detail-value"><?= e($inquiry['institute_type']) ?></div>
-                    </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Registration No.</div>
-                        <div class="app-detail-value mono"><?= e($inquiry['registration_no'] ?: '—') ?></div>
-                    </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Website</div>
-                        <div class="app-detail-value"><?= !empty($inquiry['website']) ? '<a href="' . e($inquiry['website']) . '" target="_blank" class="doc-link"><i class="fas fa-external-link-alt"></i> ' . e($inquiry['website']) . '</a>' : '—' ?></div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Contact Information -->
-            <section class="glass-card app-detail-section">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-user-tie text-sky-600"></i> Contact &amp; Owner Information</h5>
-                <div class="flex flex-col sm:flex-row items-start gap-4">
-                    <div class="shrink-0">
-                        <?php if (!empty($inquiry['owner_photo'])): ?>
-                            <img src="<?= e(adminUrl('centres/photo.php?inq_id=' . $inquiryId)) ?>" alt="Institute Owner Photograph" class="w-20 h-20 rounded-2xl object-cover border border-slate-200 shadow-sm" />
-                        <?php else: ?>
-                            <div class="w-20 h-20 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
-                                <i class="fas fa-user-tie text-2xl"></i>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                    <div class="info-grid flex-1 w-full">
-                        <div class="info-card">
-                            <div class="app-detail-label">Contact Person / Owner</div>
-                            <div class="app-detail-value font-semibold"><?= e($inquiry['contact_person']) ?></div>
-                        </div>
-                        <div class="info-card">
-                            <div class="app-detail-label">Mobile</div>
-                            <div class="app-detail-value mono"><a href="tel:<?= e($inquiry['mobile']) ?>" class="doc-link"><?= e($inquiry['mobile']) ?></a></div>
-                        </div>
-                        <div class="info-card">
-                            <div class="app-detail-label">Email</div>
-                            <div class="app-detail-value"><a href="mailto:<?= e($inquiry['email']) ?>" class="doc-link"><?= e($inquiry['email']) ?></a></div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Address -->
-            <section class="glass-card app-detail-section">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-map-marker-alt text-sky-600"></i> Address</h5>
-                <div class="info-grid">
-                    <div class="info-card lg:col-span-2">
-                        <div class="app-detail-label">Full Address</div>
-                        <div class="app-detail-value">
-                            <?= e($inquiry['address']) ?><br>
-                            <?= e($inquiry['city']) ?>, <?= e($inquiry['state']) ?> - <?= e($inquiry['pincode']) ?>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Message / Additional Info -->
-            <?php if (!empty($inquiry['message'])): ?>
-            <section class="glass-card app-detail-section">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-comment-alt text-sky-600"></i> Message from Applicant</h5>
-                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-                    <p class="text-slate-700 text-sm whitespace-pre-wrap mb-0"><?= e($inquiry['message']) ?></p>
-                </div>
-            </section>
-            <?php endif; ?>
-        </div>
-
-        <!-- Right Column: Actions & Review Info -->
-        <div class="space-y-4">
-            <!-- Quick Actions -->
-            <section class="glass-card">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-bolt text-amber-600"></i> Quick Actions</h5>
-                <div class="space-y-2">
-                    <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
-                        <?php if ($st === 'pending'): ?>
-                        <button type="button" class="btn btn-outline-info w-100" data-bs-toggle="modal" data-bs-target="#markReviewModal">
-                            <i class="fas fa-search mr-1"></i> Mark Under Review
-                        </button>
-                        <?php endif; ?>
-                        <button type="button" class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#approveModal">
-                            <i class="fas fa-check-circle mr-1"></i> Approve Application
-                        </button>
-                        <button type="button" class="btn btn-danger w-100" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                            <i class="fas fa-times-circle mr-1"></i> Reject Application
-                        </button>
-                    <?php elseif ($st === 'approved' && !empty($inquiry['centre_id'])): ?>
-                        <a href="details.php?id=<?= (int)$inquiry['centre_id'] ?>" class="btn btn-primary w-100">
-                            <i class="fas fa-building mr-1"></i> Open Institute Portal
-                        </a>
-                        <a href="edit.php?id=<?= (int)$inquiry['centre_id'] ?>" class="btn btn-outline w-100">
-                            <i class="fas fa-pen mr-1"></i> Edit Institute Profile
-                        </a>
-                    <?php else: ?>
-                        <div class="text-center py-2 text-slate-500 text-sm">
-                            <i class="fas fa-info-circle mr-1"></i> No actions available for this status
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </section>
-
-            <!-- Review Information -->
-            <?php if (in_array($st, ['under_review', 'approved', 'rejected'], true)): ?>
-            <section class="glass-card">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-clipboard-check text-emerald-600"></i> Review Information</h5>
-                <div class="info-grid">
-                    <div class="info-card">
-                        <div class="app-detail-label">Reviewed By</div>
-                        <div class="app-detail-value font-medium"><?= e($reviewerName) ?></div>
-                    </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Reviewed At</div>
-                        <div class="app-detail-value mono"><?= !empty($inquiry['reviewed_at']) ? e(date('d M Y, h:i A', strtotime((string)$inquiry['reviewed_at']))) : '—' ?></div>
-                    </div>
-                    <?php if (!empty($inquiry['review_notes'])): ?>
-                    <div class="info-card lg:col-span-2">
-                        <div class="app-detail-label">Review Notes</div>
-                        <div class="app-detail-value">
-                            <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
-                                <p class="text-slate-700 text-sm whitespace-pre-wrap mb-0"><?= e($inquiry['review_notes']) ?></p>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($st === 'rejected' && !empty($inquiry['rejection_reason'])): ?>
-                    <div class="info-card lg:col-span-2">
-                        <div class="app-detail-label">Rejection Reason</div>
-                        <div class="app-detail-value">
-                            <div class="bg-rose-50 rounded-xl p-2 border border-rose-200">
-                                <p class="text-rose-800 text-sm whitespace-pre-wrap mb-0"><?= e($inquiry['rejection_reason']) ?></p>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </section>
             <?php endif; ?>
 
-            <!-- Centre Information (if approved) -->
-            <?php if (!empty($inquiry['centre_id']) && $centre): ?>
-            <section class="glass-card">
-                <h5 class="font-bold mb-3 flex items-center gap-2"><i class="fas fa-certificate text-emerald-600"></i> Approved Centre Details</h5>
-                <div class="info-grid">
-                    <div class="info-card">
-                        <div class="app-detail-label">Centre Code</div>
-                        <div class="app-detail-value mono font-bold"><?= e($centre['centre_code'] ?? '—') ?></div>
+            <!-- Institute Details -->
+            <div class="info-card">
+                <div class="card-header-modern">
+                    <div class="card-title-section">
+                        <div class="card-icon-modern client">
+                            <i class="fa-solid fa-building"></i>
+                        </div>
+                        <h3 class="card-title-modern">Institute Details</h3>
                     </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Authorization Ref</div>
-                        <div class="app-detail-value mono font-bold"><?= e($centre['authorization_ref'] ?? '—') ?></div>
+                    <div class="card-badge">
+                        ID: #<?= e(str_pad((string)$inquiryId, 5, '0', STR_PAD_LEFT)) ?>
                     </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Authorized Date</div>
-                        <div class="app-detail-value mono"><?= !empty($centre['authorized_at']) ? e(date('d M Y', strtotime((string)$centre['authorized_at']))) : '—' ?></div>
-                    </div>
-                    <div class="info-card">
-                        <div class="app-detail-label">Auth Status</div>
-                        <div class="app-detail-value">
-                            <span class="status-badge <?= $centre['auth_status'] === 'active' ? 'is-active' : ($centre['auth_status'] === 'suspended' ? 'is-info' : 'is-inactive') ?>">
-                                <?= e(ucfirst((string)$centre['auth_status'])) ?>
+                </div>
+                <div class="card-body-modern">
+                    <div class="info-grid">
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-building"></i>Institute Name
+                            </span>
+                            <span class="info-value-modern"><?= e($inquiry['institute_name']) ?></span>
+                        </div>
+
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-layer-group"></i>Institute Type
+                            </span>
+                            <span class="info-value-modern"><?= e($inquiry['institute_type'] ?: 'Not Set') ?></span>
+                        </div>
+
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-receipt"></i>Registration No.
+                            </span>
+                            <span class="info-value-modern mono"><?= e($inquiry['registration_no'] ?: 'Not Provided') ?></span>
+                        </div>
+
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-globe"></i>Website
+                            </span>
+                            <span class="info-value-modern">
+                                <?php if (!empty($inquiry['website'])): ?>
+                                    <a href="<?= e($inquiry['website']) ?>" target="_blank" rel="noopener noreferrer">
+                                        <?= e($inquiry['website']) ?> <i class="fa-solid fa-arrow-up-right-from-square ms-1 text-xs"></i>
+                                    </a>
+                                <?php else: ?>
+                                    Not Provided
+                                <?php endif; ?>
                             </span>
                         </div>
-                    </div>
-                </div>
-            </section>
-            <?php endif; ?>
-        </div>
-    </div>
-    </div>
 
-    <!-- Mark Under Review Modal -->
-    <?php if ($st === 'pending'): ?>
-    <div class="modal fade" id="markReviewModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form method="POST" class="modal-content">
-                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
-                <input type="hidden" name="action" value="mark_review" />
-                <input type="hidden" name="inquiry_id" value="<?= $inquiryId ?>" />
-                <div class="modal-header bg-sky-50">
-                    <h5 class="modal-title font-bold text-sky-900"><i class="fas fa-search mr-1"></i> Mark Under Review</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="text-sm mb-3">Mark application <strong><?= e($inquiry['inquiry_no']) ?></strong> for <strong><?= e($inquiry['institute_name']) ?></strong> as Under Review.</p>
-                    <div>
-                        <label class="form-label text-xs font-semibold">Review Notes (Optional)</label>
-                        <textarea name="review_notes" rows="3" class="form-control" placeholder="Internal notes for the review team..."></textarea>
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-circle-plus"></i>Submitted
+                            </span>
+                            <span class="info-value-modern"><?= e($createdAtDisplay) ?></span>
+                        </div>
+
+                        <div class="info-item-modern">
+                            <span class="info-label-modern">
+                                <i class="fa-solid fa-pen-to-square"></i>Last Updated
+                            </span>
+                            <span class="info-value-modern"><?= e($updatedAtDisplay) ?></span>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-info"><i class="fas fa-search mr-1"></i> Mark Under Review</button>
+            </div>
+
+            <!-- Contact & Owner Information -->
+            <div class="info-card">
+                <div class="card-header-modern">
+                    <div class="card-title-section">
+                        <div class="card-icon-modern contact">
+                            <i class="fa-solid fa-phone"></i>
+                        </div>
+                        <h3 class="card-title-modern">Contact Information</h3>
+                    </div>
+                    <div class="card-badge">
+                        <?= e($inquiry['inquiry_no']) ?>
+                    </div>
                 </div>
-            </form>
+                <div class="card-body-modern">
+                    <div class="contact-layout">
+                        <div class="owner-photo-box">
+                            <?php if (!empty($inquiry['owner_photo'])): ?>
+                                <img src="<?= e(adminUrl('centres/photo.php?inq_id=' . $inquiryId)) ?>" alt="Institute Owner Photograph" />
+                            <?php else: ?>
+                                <i class="fa-solid fa-user-tie text-3xl"></i>
+                            <?php endif; ?>
+                        </div>
+                        <div class="info-grid">
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-user"></i>Contact Person
+                                </span>
+                                <span class="info-value-modern"><?= e($inquiry['contact_person']) ?></span>
+                            </div>
+
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-envelope"></i>Email
+                                </span>
+                                <span class="info-value-modern">
+                                    <a href="mailto:<?= e($inquiry['email']) ?>"><?= e($inquiry['email']) ?></a>
+                                </span>
+                            </div>
+
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-phone"></i>Mobile
+                                </span>
+                                <span class="info-value-modern mono">
+                                    <a href="tel:<?= e($inquiry['mobile']) ?>"><?= e($inquiry['mobile']) ?></a>
+                                </span>
+                            </div>
+
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-map"></i>State
+                                </span>
+                                <span class="info-value-modern"><?= e($inquiry['state'] ?: 'Not Set') ?></span>
+                            </div>
+
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-city"></i>City
+                                </span>
+                                <span class="info-value-modern"><?= e($inquiry['city'] ?: 'Not Set') ?></span>
+                            </div>
+
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-location-pin"></i>PIN Code
+                                </span>
+                                <span class="info-value-modern mono"><?= e($inquiry['pincode'] ?: 'Not Set') ?></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Address Information -->
+            <div class="info-card">
+                <div class="card-header-modern">
+                    <div class="card-title-section">
+                        <div class="card-icon-modern address">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+                        <h3 class="card-title-modern">Address Information</h3>
+                    </div>
+                </div>
+                <div class="card-body-modern">
+                    <?php
+                    $addressParts = [];
+                    if (!empty($inquiry['address'])) {
+                        $addressParts[] = e($inquiry['address']);
+                    }
+                    if (!empty($inquiry['city'])) {
+                        $addressParts[] = e($inquiry['city']);
+                    }
+                    if (!empty($inquiry['state'])) {
+                        $addressParts[] = e($inquiry['state']);
+                    }
+                    if (!empty($inquiry['pincode'])) {
+                        $addressParts[] = e($inquiry['pincode']);
+                    }
+                    ?>
+                    <div class="address-box">
+                        <div class="address-content">
+                            <?= !empty($addressParts) ? implode(', ', $addressParts) : 'No address provided.' ?>
+                        </div>
+                    </div>
+
+                    <?php if (!empty($inquiry['message'])): ?>
+                    <div class="address-box mt-4" style="border-left-color: #002d54;">
+                        <div class="address-content">
+                            <div class="box-subtitle">Message from Applicant</div>
+                            <div style="white-space: pre-wrap;"><?= e($inquiry['message']) ?></div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Review & Authorization Status -->
+            <div class="info-card">
+                <div class="card-header-modern">
+                    <div class="card-title-section">
+                        <div class="card-icon-modern projects">
+                            <i class="fa-solid fa-clipboard-check"></i>
+                        </div>
+                        <h3 class="card-title-modern">Review &amp; Authorization</h3>
+                    </div>
+                    <div class="card-badge">
+                        <?= e($statusLabel) ?>
+                    </div>
+                </div>
+                <div class="card-body-modern">
+                    <?php if (!empty($inquiry['centre_id']) && $centre): ?>
+                        <div class="project-list">
+                            <div class="project-item">
+                                <div>
+                                    <div class="project-name">
+                                        <?php if (userCanAccess('centres_manage')): ?>
+                                            <a href="details.php?id=<?= (int)$inquiry['centre_id'] ?>">
+                                                <?= e($centre['centre_name'] ?? $inquiry['institute_name']) ?>
+                                            </a>
+                                        <?php else: ?>
+                                            <?= e($centre['centre_name'] ?? $inquiry['institute_name']) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="project-meta-info">
+                                        Centre Code: <strong><?= e($centre['centre_code'] ?? '—') ?></strong>
+                                        &bull; Authorization Ref: <strong><?= e($centre['authorization_ref'] ?? '—') ?></strong>
+                                        &bull; Authorized Date: <?= !empty($centre['authorized_at']) ? e(date('d M Y', strtotime((string)$centre['authorized_at']))) : '—' ?>
+                                    </div>
+                                </div>
+                                <div class="project-actions">
+                                    <?php
+                                    $authStatusClass = ($centre['auth_status'] ?? '') === 'active'
+                                        ? 'completed'
+                                        : (($centre['auth_status'] ?? '') === 'suspended' ? 'in-progress' : 'cancelled');
+                                    ?>
+                                    <span class="project-status <?= $authStatusClass ?>">
+                                        <?= e(ucfirst((string)($centre['auth_status'] ?? 'Unknown'))) ?>
+                                    </span>
+                                    <?php if (userCanAccess('centres_manage')): ?>
+                                        <a href="details.php?id=<?= (int)$inquiry['centre_id'] ?>" class="btn btn-sm btn-primary">
+                                            <i class="fa-solid fa-building me-1"></i>Open
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="info-grid mt-2">
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-user-check"></i>Reviewed By
+                                </span>
+                                <span class="info-value-modern"><?= e($reviewerName) ?></span>
+                            </div>
+                            <div class="info-item-modern">
+                                <span class="info-label-modern">
+                                    <i class="fa-solid fa-calendar-check"></i>Reviewed At
+                                </span>
+                                <span class="info-value-modern"><?= !empty($inquiry['reviewed_at']) ? e(date('d M Y, h:i A', strtotime((string)$inquiry['reviewed_at']))) : '—' ?></span>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($inquiry['review_notes'])): ?>
+                        <div class="address-box mt-4">
+                            <div class="address-content">
+                                <div class="box-subtitle">Review Notes</div>
+                                <div style="white-space: pre-wrap;"><?= e($inquiry['review_notes']) ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    <?php elseif ($st === 'rejected'): ?>
+                        <div class="project-list">
+                            <div class="project-item" style="border-left-color: #EF4444;">
+                                <div>
+                                    <div class="project-name">Application Rejected</div>
+                                    <div class="project-meta-info">
+                                        Reviewed By: <strong><?= e($reviewerName) ?></strong>
+                                        &bull; Reviewed At: <?= !empty($inquiry['reviewed_at']) ? e(date('d M Y, h:i A', strtotime((string)$inquiry['reviewed_at']))) : '—' ?>
+                                    </div>
+                                </div>
+                                <div class="project-actions">
+                                    <span class="project-status <?= $vappStatusClass ?>"><?= e($statusLabel) ?></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($inquiry['rejection_reason'])): ?>
+                        <div class="address-box is-danger mt-2">
+                            <div class="address-content">
+                                <div class="box-subtitle" style="color:#991B1B;">Rejection Reason</div>
+                                <div style="white-space: pre-wrap;"><?= e($inquiry['rejection_reason']) ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($inquiry['review_notes'])): ?>
+                        <div class="address-box mt-3">
+                            <div class="address-content">
+                                <div class="box-subtitle">Review Notes</div>
+                                <div style="white-space: pre-wrap;"><?= e($inquiry['review_notes']) ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <div class="empty-state">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                            <h4>Application <?= e($statusLabel) ?></h4>
+                            <p>This institute application is awaiting final approval or rejection.</p>
+                            <?php if (!empty($inquiry['review_notes'])): ?>
+                            <div class="address-box text-start mt-3 mb-3">
+                                <div class="address-content">
+                                    <div class="box-subtitle">Internal Review Notes</div>
+                                    <div style="white-space: pre-wrap;"><?= e($inquiry['review_notes']) ?></div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                            <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
+                            <div class="empty-state-actions">
+                                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#approveModal">
+                                    <i class="fa-solid fa-circle-check me-2"></i>Approve Application
+                                </button>
+                                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">
+                                    <i class="fa-solid fa-circle-xmark me-2"></i>Reject Application
+                                </button>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
     </div>
-    <?php endif; ?>
 
     <!-- Approve Modal -->
     <?php if (in_array($st, ['pending', 'under_review'], true)): ?>
@@ -470,7 +584,7 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                 </div>
                 <div class="modal-body space-y-3">
                     <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs">
-                        Application <strong><?= e($inquiry['inquiry_no']) ?></strong> • <span><?= e($inquiry['city'] . ', ' . $inquiry['state']) ?></span> • Email: <span><?= e($inquiry['email']) ?></span>
+                        Application <strong><?= e($inquiry['inquiry_no']) ?></strong> &bull; <span><?= e($inquiry['city'] . ', ' . $inquiry['state']) ?></span> &bull; Email: <span><?= e($inquiry['email']) ?></span>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>

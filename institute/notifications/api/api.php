@@ -91,6 +91,6 @@ try {
             echo json_encode(['success' => false, 'message' => 'Invalid action.']);
     }
 } catch (Throwable $e) {
-    logAppError('Institute Notification API error: ' $e->getMessage());
+    logAppError('Institute Notification API error: ' . $e->getMessage());
     echo json_encode(['success' => false, 'message' => 'Server error.']);
 }

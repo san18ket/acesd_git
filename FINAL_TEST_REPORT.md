@@ -1,66 +1,56 @@
 # ACESD Certification Management System — Final Test & Verification Report
 
-**Report Date:** 2026-12-16  
-**Scope:** Post-correction verification after fixing `correction_required` certificate eligibility/fee-waiver checks in [`functions/certificate_requests.php`](functions/certificate_requests.php), final dependency check, complete database cleanup removing all LMS/online purchasing schema remnants, corrective migration 014, and production release package regeneration.
+**Report Date:** 2026-12-18  
+**Schema Version:** `15` (`LATEST_SCHEMA_VERSION = 15`)  
+**Scope:** Complete end-to-end verification of schema version 15, the Digital Certificate Management, Template Customization, Immutable Snapshot, Enrollment-Number QR Verification (`verify-certificate.php?enrollment_no=...`), Institute Sharing & Print workflows, Database Initializer & Migration 013/014/015 recovery, Security/RBAC/IDOR protections, Production Compatibility, and Release ZIP Integrity (`ACESD-FINAL-RELEASE.zip`).
 
-## 1. Corrections Applied in Final Pass
+---
 
-- **`functions/certificate_requests.php`**:
-  - Removed `'correction_required'` from `$canWaiveFee` inside `evaluateCertificateRequestEligibility()` and unified `$canWaiveFee` with eligibility preconditions (`$noDupCert && $scUncertified && $scCompleted && $scOwnerOk && $centreOk && $studentOk && in_array($st, ['pending', 'under_review', 'approved'], true)`).
-  - Updated `reviewCertificateRequest(..., 'waive_fee', ...)` to reject `'correction_required'` and `'rejected'` requests, verify live pending payment blocks, and enforce `evaluateCertificateRequestEligibility()` on the server (preventing direct POST waiver bypasses for unresolved corrections or incomplete enrollments).
-  - Added explicit `correction_required` and `rejected` guard error messages in `prepareSpecialCertificateAuthorization()` and `authorize_and_issue`.
-- **Dependency Check for Unused Files**:
-  - Previously removed unused LMS/checkout modules (`functions/lms_content.php`, `functions/learning_progress.php`, `functions/orders_payments.php`).
-  - Audited remaining PHP/JS helpers (`admin/certificates/certify.php`, `admin/students/rejected.php`, `institute/students/bulk-register.php`, `api/lms.php`, `student-login.php`, `assets/js/image-preview.js`, `admin/assets/js/sidebar_navbar.js`); all are actively referenced, so no further deletions were made.
-- **Database Cleanup — LMS & Online Purchasing Schema Removal** (Migration 013):
-  - **Removed tables** (no longer in active database): `course_modules`, `course_lessons`, `course_resources`, `student_lesson_progress`, `orders`, `order_items`, `payments`.
-  - **No archive tables created** in active database — historical data preserved via external SQL backups outside public web directory.
-  - **Removed obsolete column**: `student_courses.order_id` (dropped by migration 013).
-  - **Updated enum**: `student_courses.enrollment_source` now only allows `'manual'`, `'inquiry'` (removed `'sandbox_order'`, `'order'`).
-  - **Removed FK constraints**: `fk_student_courses_order`, `fk_slp_*`, `fk_cr_lesson`, `fk_cl_module`, `fk_cm_course`, `fk_pay_order`, `fk_pay_account`, `fk_oi_order`, `fk_oi_course`, `fk_ord_account`, `fk_ord_student`.
-  - **Cleaned code references**:
-    - `functions/reports.php`: Removed `progress` report case (used LMS tables), removed `orders`/`payments` financial summary section, cleaned `getAdminDashboardMetrics()` return values.
-    - `functions/enrollments.php`: Removed `order_id` references from `grantCourseEnrollment()` and `listEnrollmentsAdmin()`, updated allowed `enrollment_source` values.
-    - `functions/auth.php`: Removed obsolete permissions `lms_content_manage`, `progress_manage`, `orders_view`, `payments_manage`, `sandbox_test`.
-    - `database/schema.sql`: Fresh install schema no longer includes `order_id` column or obsolete enum values.
-    - `database/tables/lms.php`: Fresh install enrichment uses clean enum values.
-    - `database/migrations.php`: `verifyDatabaseCompatibility()` no longer expects `order_id` column.
-  - **Preserved**: All certification tables (`institute_payments`, `institute_payment_allocations`, `certificates`, `certificate_requests`, etc.) and ACETECH integration tables (`students`, `courses`, `student_courses`, `certificates`, `import_batches`).
-- **Corrective Migration 014 — Finalize LMS Schema Cleanup** (`database/migrations/014_finalize_lms_schema_cleanup.php`):
-  - Idempotent safety net: removes archive tables (`archive_course_modules`, `archive_course_lessons`, `archive_course_resources`, `archive_student_lesson_progress`, `archive_orders`, `archive_order_items`, `archive_payments`) if they exist.
-  - Removes original LMS/purchasing tables (`course_modules`, `course_lessons`, `course_resources`, `student_lesson_progress`, `orders`, `order_items`, `payments`) if any remain.
-  - Drops all related FK constraints (`fk_slp_*`, `fk_cr_lesson`, `fk_cl_module`, `fk_cm_course`, `fk_pay_order`, `fk_pay_account`, `fk_oi_order`, `fk_oi_course`, `fk_ord_account`, `fk_ord_student`, `fk_student_courses_order`).
-  - Removes `student_courses.order_id` column if still present.
-  - Updates `student_courses.enrollment_source` ENUM to remove deprecated `'sandbox_order'` and `'order'` values.
-  - Safe to run whether or not migration 013 has been applied; does not create archive tables.
-  - `LATEST_SCHEMA_VERSION` updated to 14 in `database/migrations.php`.
+## 1. Architecture & Fixes Verified in Schema Version 15
 
-## 2. Automated Verification Results (Executed After Final Code Edit)
+- **Database Initializer & Migration Integrity (`database/initializer.php`, `database/migrations.php`, `database/tables/certificates.php`, `database/migrations/005_*.php`, `009_*.php`, `013_*.php`, `014_*.php`, `015_*.php`)**:
+  - Added `certificate_template_assets`, `certificate_template_versions`, and `certificate_sharing_logs` to `requiredDatabaseTables()`.
+  - Added single-query `information_schema.COLUMNS` verification (`getCriticalSchemaColumnsMap()`) plus a 60-second web-request verified-schema stamp cache (`storage/.schema_verified_*.json`), eliminating blind-stamping on fresh installs while recovering missing schema elements cleanly even if `schema_migrations` already reports version 15.
+  - Guarded legacy `005` (`payments`, `orders`) and `009` (`order_id`) checks so fresh installations and upgrades no longer expect obsolete LMS tables removed by Migrations `013`/`014`.
+  - Removed redundant `certificates.centre_id` references across schema definitions and PHP queries; authoritative institute ownership is resolved via `COALESCE(cr.centre_id, sc.centre_id)` (`resolved_centre_id`).
+- **Complete Digital Certificate Workflow**:
+  - Institute request → Payment settlement/verification (`institute_payments`, `institute_payment_allocations`, authorized waivers, and 2-step special authorization) → Student verification (`student_verified`) → Concurrency-safe permanent Student Registration No. (`E-{sequence}`) & Course Enrollment No. (`ACE/{year}/{course_code}/{sequence}`) generation (`numbers_generated`) → Official Certificate issuance with immutable template/content snapshots → Main Admin A4 Preview & explicit Preview Review confirmation → Idempotent Digital Sharing to owning Institute (`shared_with_institute`, `shared_centre_id`, notifications) → Institute Student Records Certificate column, Preview & A4 Print.
+  - Direct certification (`admin/certificates/certify.php`) preserves self-registered and ACETECH workflows while blocking payment/verification bypasses for institute enrollments.
+- **Certificate Design, Typography & Template Management (`admin/certificates/template.php`)**:
+  - Reusable isolated SVG renderer ([`functions/certificate_renderer.php`](functions/certificate_renderer.php)) preserves the master [`storage/certificate_templates/original_certificate.html`](storage/certificate_templates/original_certificate.html) artwork, decorative borders, watermarks, ribbon, headings, coordinates, QR geometry, A4 portrait dimensions (`210 mm × 297 mm`), and local `MedievalSharp.ttf` student name font *(documented blackletter alternative to the original embedded sample raster image's Matura MT Script Capitals)* with Unicode/Devanagari fallback.
+  - Supports branding, logos, repeating text & central logo watermarks, all editable static texts and `{{...}}` placeholders (rejecting HTML/`<script>` and unknown placeholders), uploaded director signature, border/footer customization, Save Draft (isolated from official certificates), Publish Version, Reset to Original, Version Restore, and private UUID asset delivery (`admin/certificates/asset.php`).
+- **Enrollment-Based QR Verification (`functions/qrcode.php`, `verify-certificate.php`, `verify_certificate.php`)**:
+  - Local pure-PHP ISO/IEC 18004 QR SVG encoder (`LocalQrEncoder`) encodes `appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrollmentNo))`.
+  - Scanning automatically verifies on the server via `verifyCertificateByEnrollmentNo()`, matching strictly by course enrollment without exposing student email, phone, documents, payment info, or public print buttons, while preserving backward compatibility for historical `?id=` certificate QR snapshots.
+- **Additional Audit Fixes Verified**:
+  - Fixed `TypeError` in `admin/institute-payments/view.php` (derived per-enrolment `status` from minor-unit balances).
+  - Added missing `$requiredPermission` guards on `admin/notifications/api/api.php` (`content_manage`) and `admin/institute-payments/api/student-payment-history.php` (`institute_payments_manage`).
+  - Added unconfigured UUID `AC-[A-F0-9]{12}` course code rejection in `allocateStudentAndEnrollmentNumbers()`.
+  - Fixed `create_release.ps1` to copy `storage/certificate_templates/*`, keep Migrations `013`/`014`, copy `uploads/.htaccess`, and exclude dev helper scripts.
 
-| Verification Suite | Scope | Result |
+---
+
+## 2. Final Verification Results (Executed Against Local Apache & Isolated MySQL)
+
+| Verification Area | Scope & Evidence Observed | Result |
 |---|---|---|
-| **PHP Syntax Validation** (`php -l`) | All `172` retained `.php` files | **172 checked, 0 errors** |
-| **Vite Production Build & Asset Check** (`npm run build && npm run verify:build`) | All CSS/JS bundles (`public`, `frontend`, `auth`, `admin`, `shared-forms`), fonts, manifest, `index.php` sync | **Passed (`651ms`)** |
-| **Production NPM Audit** (`npm audit --omit=dev`) | Runtime/production dependencies | **0 vulnerabilities** |
-| **Backend Workflow, Financial, Security & Isolated DB Suite** | CSRF, Global Certification Charge bounds/`₹0`, Institute approval + portal login, Student inquiry -> approval -> ₹500 snapshot & historical preservation, Cross-institute isolation, Course completion + Cert request, All 8 payment/waiver combinations, **`correction_required` regression**, 2-step token bypass/tamper/replay defense, Physical `Issued`/`Delivered` + Public QR verify, ACETECH direct `addStudent`/`certifyStudentCourse`, Isolated MySQL fresh install + `v11 -> v12` upgrade + idempotency + `verifyDatabaseCompatibility`, **Migration 013 & 014 idempotent execution + fresh install + upgrade from archive-tables DB + FK integrity** | **62 checks run, 0 failures** |
-| **Playwright Responsive Browser Suite** (`1280x800`, `768x1024`, `390x844`) | 9 public routes, 19 Admin Panel routes + View Details & Special Authorization Step 1 token generation + `#bottomNavFab` mobile drawer, 12 desktop + 3 mobile Institute Portal routes, Student & Owner photo upload instant preview + remove widget, zero digital certificate download/PDF/print/share buttons, zero PHP/console/CSP/HTTP >= 400 errors, zero horizontal overflow | **57 checks run, 0 failures** |
+| **PHP Syntax Validation (`php -l`)** | All `191` project PHP files (`0` errors); all `188` packaged PHP files inside extracted ZIP (`0` errors) | **PASS** |
+| **JavaScript Validation & Vite Build** | `node --check` on `8/8` source JS files (`0` errors); `npm run build` (`1.19s`) | **PASS** |
+| **Database Migrations & Schema Verify** | `php database/migrate.php --verify` on live `acesd_db` (`Missing tables: 0 \| Schema version: 15 \| Triggers: OK`); isolated empty DB install (`acesd_fresh_final`), `v14 → v15` upgrade (`acesd_v14_final`), and extracted-ZIP DB install (`acesd_zip_test`) all exited `0` | **PASS** |
+| **Apache Live All-Page Audit** | `71` navigable routes (`3` auth endpoints + `68` public, main admin & institute GET routes) returned HTTP `200` with `0` PHP/SQL/`Something went wrong` errors and `0` newly logged bytes in `storage/logs/app.log` | **PASS** |
+| **Chrome CDP Console, Network & Responsive Audit** | `17` core pages across Desktop (`1440×900`) and Mobile (`375×812`) → `34/34` passed with `0` console errors, `0` JS exceptions, `0` failed requests, `scrollWidth === clientWidth` | **PASS** |
+| **Certificate Workflow, Concurrency & Snapshots** | Separate verify → 5x concurrent number allocation (`E-{seq}` reused across 2 courses, distinct enrollment nos) → issue → Admin preview → Preview Review confirmation → idempotent Institute sharing → fee waiver → 2-step special auth → ACETECH direct certify → `markCertificateDelivered()` | **PASS** |
+| **Payment & Financial Integrity** | Unpaid/partial-pay restrictions enforced; verified revenue (`₹1000.00`) isolated strictly from waived amounts (`₹1000.00`) | **PASS** |
+| **Independent QR Decoding & Auto-Verify** | Independent Chromium Canvas + `jsQR` decoded `5/5` QR SVGs (multi-course enrollment URLs, Admin/Institute identical QR SVGs, historical `?id=`, production `https://acesd.in/verify-certificate.php?enrollment_no=ACE%2F2026%2FPY%2F08`) + direct decode from rendered A4 PNG; Apache auto-verify handled valid, course-specific, revoked, unissued, invalid, missing, malformed, ambiguous legacy, and rate-limited (`#44`) cases | **PASS** |
+| **A4 Print-to-PDF Output** | Headless Chrome `--print-to-pdf --no-pdf-header-footer`: exact **1 page**, `594.96 × 841.92 pt` (`209.89 × 297.01 mm`) A4 portrait | **PASS** |
+| **Security & Isolation** | Private `.env` (`403`), `storage/logs/app.log` (`403`), invalid CSRF (`403`), unshared cert (`403`), cross-institute IDOR (`403`), revoked cert (`403`) verified; `.env` SHA-256 unchanged | **PASS** |
+| **Release Package & Extracted Install Test** | `ACESD-FINAL-RELEASE.zip` (`3.61 MB`, `345` entries) verified clean of dev/secret files (`.env`, `.git`, `node_modules`, logs, `test_*.php`, `fix_*.php`, `lint_*.ps1`); extracted copy installed & passed `php database/migrate.php --verify` | **PASS** |
+| **Physical Hardware Tests** | Physical printer ink/margin feed & handheld mobile phone camera QR scan on paper | **NOT TESTED** |
 
-## 3. Production & cPanel Readiness Status
+---
 
-- **Release Package:** `ACESD-FINAL-RELEASE.zip` regenerated from the latest verified source code and production assets.
-- **Excluded From Package:** `.env`, `.git/`, `node_modules/`, `assets/src/`, `scripts/`, `*.sql`, `*.bak`, `*.log`, `.init.lock`, test/private storage contents (`storage/logs/*`, `storage/private/*`), runtime upload contents under `uploads/students/`, `uploads/institute_owners/`, `uploads/payment_proofs/`, development audit reports, development fix scripts (`fix_*.php`), and nested release ZIPs.
-- **Included Security/Config Baseline:** `.env.example`, Apache `.htaccess` protection rules across root, `config/`, `database/`, `functions/`, `includes/`, `storage/`, `uploads/`, plus `PRODUCTION_DEPLOYMENT_GUIDE.md` and database migrations `001..014`.
-- **Final Database Schema:** 31 tables (no LMS, no online purchasing, no archive tables in active DB). Verified: `students`, `student_courses`, `student_inquiries`, `student_inquiry_courses`, `certificates`, `certificate_courses`, `certificate_requests`, `centres`, `institute_inquiries`, `institute_accounts`, `institute_courses`, `admin_institute_access_grants`, `admin_institute_sessions`, `institute_payments`, `institute_payment_allocations`, `app_settings`, `courses`, `course_categories`, `users`, `student_accounts`, `student_account_tokens`, `admin_activity_logs`, `reference_sequences`, `notifications`, `schema_migrations`, `import_batches`, `company_details`, `hero_section`, `about`, `gallery`, `newsletter_subscribers`.
-- **Release ZIP Integrity Verification:**
-  - ZIP size: 3.57 MB, 318 entries
-  - All mandatory files present: `database/schema.sql`, `database/migrations/014_finalize_lms_schema_cleanup.php`, `database/migrations/013_remove_unused_lms_schema.php`, `.env.example`, `PRODUCTION_DEPLOYMENT_GUIDE.md`, `FINAL_TEST_REPORT.md`, `config/app.php`, `config/bootstrap.php`, `config/db.php`, `config/env.php`, all migrations `001..014`
-  - Exclusions verified: `assets/src/` (16 files excluded), `uploads/*` files (runtime uploads excluded, directory structure with `.htaccess` preserved), `storage/private/payment_proofs/*` files excluded, `.git/`, `node_modules/`, `fix_*.php`, audit reports, `CHANGELOG.md`, `README.md`, `package*.json`, `vite.config.js`
-  - SHA-256 of packaged `database/schema.sql` and `database/migrations/014_finalize_lms_schema_cleanup.php` match current source files
+## 3. Production & cPanel Deployment Reminders (External Host Responsibilities)
 
-## 4. External Verification Blockers (Not Locally Executable)
-
-The following host-level checks cannot be verified from the local CLI/built-in PHP server workspace and must be confirmed on the target cPanel deployment:
-1. Live cPanel Apache `.htaccess` rule enforcement (`RewriteEngine`, directory protection, MIME/CSP headers under production vhost).
-2. Production MySQL credentials, `DB_AUTO_CREATE`/`DB_AUTO_MIGRATE` lockdown in `.env`, and production SMTP email transport delivery.
-3. End-to-end integration test against the separate external ACETECH application codebase/database host (unavailable in this repository; local ACETECH direct-model schema/API compatibility was verified — legacy `INSERT`/`UPDATE` on `students`, `courses`, `student_courses` with `source_system='ACETECH'` verified via compatibility triggers).
-4. External SQL backup verification for historical LMS/purchasing data (archived tables not in active DB; backup scripts to be run manually pre-deployment).
+1. Deploy `ACESD-FINAL-RELEASE.zip` to the target document root while preserving existing live server `uploads/` and `storage/private/certificate_assets/` contents.
+2. Configure production `.env` manually (`APP_URL=https://acesd.in/`, DB host/credentials, `DB_AUTO_CREATE=false`, `DB_AUTO_MIGRATE=false` once initialized).
+3. Run `php database/migrate.php && php database/migrate.php --verify` on the server and verify Apache `.htaccess`, SMTP transport, physical printing margins, and mobile QR scan over HTTPS.

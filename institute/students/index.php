@@ -272,13 +272,16 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             <td title="<?= !empty($r['completion_grade']) ? 'Grade: ' . e($r['completion_grade']) : '' ?>">
                                 <span class="cust-toggle-pill <?= $pillCls ?>"><?= e(ucfirst($st)) ?></span>
                             </td>
-                            <td class="col-priority-2 font-mono text-xs">
-                                <?php if (!empty($r['issued_certificate_id'])): ?>
-                                    <span class="font-bold text-emerald-700"><?= e($r['issued_certificate_id']) ?></span>
-                                <?php elseif (!empty($r['cert_req_no'])): ?>
-                                    <span class="text-sky-700" title="Status: <?= e($r['cert_req_status']) ?>"><?= e($r['cert_req_no']) ?></span>
+                            <td class="col-priority-2 text-xs">
+                                <?php $certSt = getInstituteEnrollmentCertificateState($r, INSTITUTE_CENTRE_ID); ?>
+                                <?php if (!empty($certSt['can_preview'])): ?>
+                                    <div class="inline-flex flex-wrap items-center gap-1">
+                                        <?= renderListingStatusPill('Received', 'success') ?>
+                                        <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($certSt['cert_code']))) ?>" class="btn btn-xs btn-outline-primary font-semibold" title="Preview Certificate"><i class="fas fa-eye"></i> Preview</a>
+                                        <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($certSt['cert_code']))) ?>" target="_blank" class="btn btn-xs btn-outline-success font-semibold" title="Print A4 Certificate"><i class="fas fa-print"></i> Print</a>
+                                    </div>
                                 <?php else: ?>
-                                    <span class="text-slate-400">—</span>
+                                    <?= renderListingStatusPill($certSt['label'], $certSt['tone']) ?>
                                 <?php endif; ?>
                             </td>
                             <td class="table-col-actions text-right">
@@ -341,13 +344,18 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                             </div>
                             <div class="mv-meta-item">
                                 <span class="mv-meta-label">Certificate</span>
-                                <span class="mv-meta-val font-mono"><?= !empty($r['issued_certificate_id']) ? e($r['issued_certificate_id']) : (!empty($r['cert_req_no']) ? e($r['cert_req_no']) : 'Not Requested') ?></span>
+                                <?php $mCertSt = getInstituteEnrollmentCertificateState($r, INSTITUTE_CENTRE_ID); ?>
+                                <span class="mv-meta-val"><?= renderListingStatusPill($mCertSt['label'], $mCertSt['tone']) ?></span>
                             </div>
                         </div>
                         <div class="mv-card-actions justify-end">
                             <?php ob_start(); ?>
                             <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['student_db_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
-                            <?php if ($st === 'active' && !instituteIsReadOnly()): ?>
+                            <?php if (!empty($certSt['can_preview'])): ?>
+                                <div class="action-dropdown-divider"></div>
+                                <a href="<?= e(instituteUrl('certificates/view.php?id=' . urlencode($certSt['cert_code']))) ?>" class="action-dropdown-item success"><i class="fas fa-certificate"></i> <span>Preview Certificate</span></a>
+                                <a href="<?= e(instituteUrl('certificates/print.php?id=' . urlencode($certSt['cert_code']))) ?>" target="_blank" class="action-dropdown-item view"><i class="fas fa-print"></i> <span>Print Certificate</span></a>
+                            <?php elseif ($st === 'active' && !instituteIsReadOnly()): ?>
                                 <div class="action-dropdown-divider"></div>
                                 <button type="button" class="action-dropdown-item success js-open-mark-complete"
                                     data-bs-toggle="modal" data-bs-target="#markCompleteModal"
