@@ -170,7 +170,7 @@ $initialCat   = ($requestedCat !== '' && in_array($requestedCat, $validSlugs, tr
             id="courses-grid"
             data-show-all="true"
             data-initial-category="<?= e($initialCat) ?>"
-            class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-6' ?>"
+            class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-3 sm:gap-6' ?>"
           >
             <?php foreach ($courseViewItems as $item): ?>
               <?php renderCourseCard($item); ?>

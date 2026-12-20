@@ -130,46 +130,47 @@ $isEnrollActive  = $activePage === 'enroll';
         </div>
       </nav>
 
-      <div id="n3-mobile-menu" class="n3-frame hidden pb-5 lg:hidden">
-        <ul class="flex flex-col border-t border-[#171717]/10 pt-2">
+      <div id="n3-mobile-menu" data-open="false" aria-hidden="true" class="n3-mobile-menu n3-frame lg:hidden">
+        <div class="n3-mobile-menu-inner">
+        <ul class="flex flex-col border-t border-[#171717]/10 pt-2 text-center">
           <li>
             <a
               href="<?= e($topHref) ?>"
               <?= $isHomePage ? 'aria-current="page"' : '' ?>
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] <?= $isHomePage ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] <?= $isHomePage ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
             >Home</a>
           </li>
           <li>
             <a
               href="<?= e($coursesHref) ?>"
               <?= $isCoursesActive ? 'aria-current="page"' : '' ?>
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] <?= $isCoursesActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] <?= $isCoursesActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
             >Courses</a>
           </li>
           <li>
             <a
               href="<?= e($certHref) ?>"
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] text-[#171717]"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] text-[#171717]"
             >Certificate</a>
           </li>
           <li>
             <a
               href="<?= e($verifyHref) ?>"
               <?= $isVerifyActive ? 'aria-current="page"' : '' ?>
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] <?= $isVerifyActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
             >Verify Certificate</a>
           </li>
           <li>
             <a
               href="<?= e($partnerHref) ?>"
               <?= $isPartnerActive ? 'aria-current="page"' : '' ?>
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] <?= $isPartnerActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] <?= $isPartnerActive ? 'font-semibold text-[#1C5973]' : 'text-[#171717]' ?>"
             >Become a Partner</a>
           </li>
           <li>
             <a
               href="<?= e($contactHref) ?>"
-              class="mobile-nav-link flex h-11 items-center text-[15.5px] text-[#171717]"
+              class="mobile-nav-link flex h-11 items-center justify-center text-[15.5px] text-[#171717]"
             >Contact</a>
           </li>
           <li class="mt-2 grid grid-cols-1 gap-2 border-t border-[#171717]/10 pt-3 sm:grid-cols-2">
@@ -186,6 +187,7 @@ $isEnrollActive  = $activePage === 'enroll';
             >Register Student</a>
           </li>
         </ul>
+        </div>
       </div>
     </div>
   </header>

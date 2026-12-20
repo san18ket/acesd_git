@@ -467,26 +467,24 @@ $courseViewItems = buildCourseCardItems($activeCourses);
     </div>
 
     <!-- Responsive Centered Grid with Progressive Row Loading -->
-    <div id="courses-grid" class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-6' ?>">
+    <div id="courses-grid" class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-3 sm:gap-6' ?>">
       <?php foreach ($courseViewItems as $item): ?>
         <?php renderCourseCard($item); ?>
       <?php endforeach; ?>
     </div>
 
     <div id="courses-more-wrap" class="mt-9 hidden flex-col items-center justify-center gap-2.5">
-      <button
-        type="button"
+      <a
+        href="<?= e(appUrl('courses.php')) ?>"
         id="courses-toggle-btn"
-        aria-expanded="false"
-        aria-controls="courses-grid"
         class="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full border border-[#1C5973]/30 bg-white px-6 py-2.5 text-sm font-semibold text-[#1C5973] shadow-[0_6px_18px_-10px_rgba(28,89,115,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973] hover:bg-[#1C5973] hover:text-white hover:shadow-[0_12px_24px_-12px_rgba(28,89,115,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973]"
       >
         <span id="courses-toggle-label">Show More Courses</span>
         <span id="courses-toggle-badge" class="inline-flex items-center rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-xs font-semibold text-[#1C5973] transition-colors group-hover:bg-white/20 group-hover:text-white"></span>
-        <span id="courses-toggle-icon" class="inline-flex items-center transition-transform duration-300">
-          <i data-lucide="chevron-down" class="size-4"></i>
+        <span id="courses-toggle-icon" class="inline-flex items-center transition-transform duration-200 group-hover:translate-x-0.5">
+          <i data-lucide="arrow-right" class="size-4"></i>
         </span>
-      </button>
+      </a>
       <p id="courses-showing-meta" class="text-xs font-medium text-[#74716c]"></p>
     </div>
   </div>

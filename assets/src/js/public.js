@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const updateNavScroll = () => {
     if (!navBar) return;
-    const isMenuOpen = mobileMenu && !mobileMenu.classList.contains('hidden');
+    const isMenuOpen = mobileMenu && mobileMenu.dataset.open === 'true';
     navBar.classList.toggle('n3-nav-bar-scrolled', window.scrollY > 12 || isMenuOpen);
   };
 
@@ -147,17 +147,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (mobileToggle && mobileMenu) {
-    mobileToggle.addEventListener('click', () => {
-      const opening = mobileMenu.classList.toggle('hidden') === false;
-      mobileToggle.setAttribute('aria-expanded', String(opening));
+    const setMobileMenuOpen = (open) => {
+      mobileMenu.dataset.open = open ? 'true' : 'false';
+      mobileMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+      mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       updateNavScroll();
+    };
+    const closeMobileMenu = () => {
+      if (mobileMenu.dataset.open !== 'true') return;
+      setMobileMenuOpen(false);
+    };
+    mobileToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = mobileMenu.dataset.open !== 'true';
+      setMobileMenuOpen(opening);
     });
     mobileMenu.querySelectorAll('.mobile-nav-link').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileMenu.classList.add('hidden');
-        mobileToggle.setAttribute('aria-expanded', 'false');
-        updateNavScroll();
-      });
+      link.addEventListener('click', closeMobileMenu);
+    });
+    document.addEventListener('click', (e) => {
+      if (mobileMenu.dataset.open !== 'true') return;
+      const target = e.target;
+      if (target instanceof Node && (mobileMenu.contains(target) || mobileToggle.contains(target))) {
+        return;
+      }
+      closeMobileMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobileMenu.dataset.open === 'true') {
+        closeMobileMenu();
+      }
     });
   }
 
@@ -363,21 +382,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const w = window.innerWidth;
     if (w >= 1280) return 4;
     if (w >= 1024) return 3;
-    if (w >= 640) return 2;
-    return 1;
+    return 2;
   };
+
+  const getInitialRows = () => (window.innerWidth < 640 ? 2 : 1);
 
   const showAllCourses = coursesGrid?.dataset.showAll === 'true';
   let activeCategory = coursesGrid?.dataset.initialCategory || 'All Courses';
-  let visibleRows = 1;
-  let lastPerRow = getCoursesPerRow();
+  let lastLimit = getCoursesPerRow() * getInitialRows();
+  const baseCoursesHref = toggleBtn?.getAttribute('href') || './courses.php';
 
-  const clearCardReveal = (card) => {
-    card.classList.remove('course-card-reveal');
-    card.style.animationDelay = '';
-  };
-
-  const renderCourses = (animateFromIndex = -1) => {
+  const renderCourses = () => {
     const q = (searchInput?.value || '').trim().toLowerCase();
     const matchedCards = [];
 
@@ -390,28 +405,18 @@ document.addEventListener('DOMContentLoaded', () => {
         matchedCards.push(card);
       } else {
         card.classList.add('hidden');
-        clearCardReveal(card);
       }
     });
 
-    const perRow = getCoursesPerRow();
-    lastPerRow = perRow;
+    const limit = getCoursesPerRow() * getInitialRows();
+    lastLimit = limit;
     const totalMatched = matchedCards.length;
-    const maxVisible = showAllCourses ? totalMatched : (visibleRows * perRow);
+    const maxVisible = showAllCourses ? totalMatched : limit;
     const shownCount = Math.min(totalMatched, maxVisible);
     const remaining = Math.max(0, totalMatched - shownCount);
 
     matchedCards.forEach((card, idx) => {
-      const shouldShow = idx < maxVisible;
-      card.classList.toggle('hidden', !shouldShow);
-      if (shouldShow && animateFromIndex >= 0 && idx >= animateFromIndex) {
-        clearCardReveal(card);
-        void card.offsetWidth;
-        card.style.animationDelay = `${(idx - animateFromIndex) * 55}ms`;
-        card.classList.add('course-card-reveal');
-      } else if (!shouldShow) {
-        clearCardReveal(card);
-      }
+      card.classList.toggle('hidden', idx >= maxVisible);
     });
 
     if (emptyMsgEl) {
@@ -434,53 +439,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (moreWrap && toggleBtn) {
-      const needsToggle = !showAllCourses && totalMatched > perRow;
-      moreWrap.classList.toggle('hidden', !needsToggle);
-      moreWrap.classList.toggle('flex', needsToggle);
+      const needsLink = !showAllCourses && remaining > 0;
+      moreWrap.classList.toggle('hidden', !needsLink);
+      moreWrap.classList.toggle('flex', needsLink);
 
-      if (needsToggle) {
-        if (remaining > 0) {
-          const nextBatch = Math.min(perRow, remaining);
-          toggleBtn.setAttribute('aria-expanded', 'false');
-          if (toggleLabel) toggleLabel.textContent = 'Show More Courses';
-          if (toggleBadge) {
-            toggleBadge.textContent = `+${nextBatch}`;
-            toggleBadge.classList.remove('hidden');
-          }
-          if (toggleIcon) toggleIcon.classList.remove('rotate-180');
-          if (showingMeta) showingMeta.textContent = `Showing ${shownCount} of ${totalMatched} courses`;
-        } else {
-          toggleBtn.setAttribute('aria-expanded', 'true');
-          if (toggleLabel) toggleLabel.textContent = 'Show Less';
-          if (toggleBadge) toggleBadge.classList.add('hidden');
-          if (toggleIcon) toggleIcon.classList.add('rotate-180');
-          if (showingMeta) showingMeta.textContent = `Showing all ${totalMatched} courses`;
+      if (needsLink) {
+        const targetHref = activeCategory !== 'All Courses'
+          ? `${baseCoursesHref}${baseCoursesHref.includes('?') ? '&' : '?'}category=${encodeURIComponent(activeCategory)}`
+          : baseCoursesHref;
+        toggleBtn.setAttribute('href', targetHref);
+        if (toggleLabel) toggleLabel.textContent = 'Show More Courses';
+        if (toggleBadge) {
+          toggleBadge.textContent = `+${remaining}`;
+          toggleBadge.classList.remove('hidden');
         }
+        if (showingMeta) showingMeta.textContent = `Showing ${shownCount} of ${totalMatched} courses`;
       }
     }
   };
 
   const filterCourses = () => {
-    visibleRows = 1;
     renderCourses();
   };
-
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      const isExpandedAll = toggleBtn.getAttribute('aria-expanded') === 'true';
-      if (isExpandedAll) {
-        visibleRows = 1;
-        renderCourses();
-        if (coursesSection && coursesSection.getBoundingClientRect().top < 0) {
-          coursesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      } else {
-        const prevCount = visibleRows * getCoursesPerRow();
-        visibleRows += 1;
-        renderCourses(prevCount);
-      }
-    });
-  }
 
   catButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -508,8 +488,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (coursesGrid) {
     renderCourses();
     window.addEventListener('resize', () => {
-      const currentPerRow = getCoursesPerRow();
-      if (currentPerRow !== lastPerRow) {
+      const currentLimit = getCoursesPerRow() * getInitialRows();
+      if (currentLimit !== lastLimit) {
         renderCourses();
       }
     });
