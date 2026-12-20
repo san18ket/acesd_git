@@ -16,7 +16,7 @@ $studentMe        = $publicShell['publicConfig']['studentMe'] ?? null;
 $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && is_array($studentMe);
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

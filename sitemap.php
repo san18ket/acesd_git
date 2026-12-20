@@ -9,6 +9,7 @@ header('X-Content-Type-Options: nosniff');
 $courses = function_exists('getAllActiveCourses') ? getAllActiveCourses() : [];
 $urls    = [
     ['loc' => appFullUrl(''), 'changefreq' => 'daily', 'priority' => '1.0'],
+    ['loc' => appFullUrl('courses.php'), 'changefreq' => 'daily', 'priority' => '0.9'],
     ['loc' => appFullUrl('verify-certificate.php'), 'changefreq' => 'weekly', 'priority' => '0.8'],
     ['loc' => appFullUrl('enroll.php'), 'changefreq' => 'weekly', 'priority' => '0.8'],
 ];

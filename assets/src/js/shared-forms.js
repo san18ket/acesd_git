@@ -187,8 +187,143 @@ function initStudentInstituteCourseSelect() {
   }
 }
 
+function initCourseMultiselect(root) {
+  const trigger = root.querySelector('[data-ms-trigger]');
+  const panel = root.querySelector('[data-ms-panel]');
+  const chipsWrap = root.querySelector('[data-ms-chips]');
+  const placeholder = root.querySelector('[data-ms-placeholder]');
+  const countBadge = root.querySelector('[data-ms-count]');
+  const chevron = root.querySelector('[data-ms-chevron]');
+  const searchInput = root.querySelector('[data-ms-search]');
+  const selectAllBtn = root.querySelector('[data-ms-select-all]');
+  const clearBtn = root.querySelector('[data-ms-clear]');
+  const emptyMsg = root.querySelector('[data-ms-empty]');
+  const options = Array.from(root.querySelectorAll('[data-ms-option]'));
+  if (!trigger || !panel || !chipsWrap || options.length === 0) return;
+
+  const setOpen = (open) => {
+    panel.classList.toggle('hidden', !open);
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : '';
+    if (open && searchInput) {
+      setTimeout(() => searchInput.focus(), 20);
+    }
+  };
+
+  const syncChips = () => {
+    chipsWrap.querySelectorAll('[data-ms-chip]').forEach((el) => el.remove());
+    let checkedCount = 0;
+
+    options.forEach((opt) => {
+      const cb = opt.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      opt.classList.toggle('bg-[#1C5973]/8', cb.checked);
+      opt.classList.toggle('is-selected', cb.checked);
+      if (cb.checked) {
+        checkedCount += 1;
+        const chip = document.createElement('span');
+        chip.setAttribute('data-ms-chip', '');
+        chip.className = 'ms-chip inline-flex max-w-full items-center gap-1 rounded-lg bg-[#1C5973]/10 px-2.5 py-1 text-xs font-semibold text-[#1C5973]';
+        const txt = document.createElement('span');
+        txt.className = 'truncate';
+        txt.textContent = opt.getAttribute('data-ms-label') || '';
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', `Remove ${txt.textContent}`);
+        rm.className = 'ml-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#1C5973]/80 transition hover:bg-[#1C5973]/20 hover:text-[#1C5973]';
+        rm.textContent = '×';
+        rm.addEventListener('click', (e) => {
+          e.stopPropagation();
+          cb.checked = false;
+          syncChips();
+        });
+        chip.append(txt, rm);
+        chipsWrap.appendChild(chip);
+      }
+    });
+
+    if (placeholder) placeholder.classList.toggle('hidden', checkedCount > 0);
+    if (countBadge) {
+      countBadge.classList.toggle('hidden', checkedCount === 0);
+      countBadge.textContent = `${checkedCount} selected`;
+    }
+  };
+
+  const applyFilter = () => {
+    const q = (searchInput?.value || '').trim().toLowerCase();
+    let visible = 0;
+    options.forEach((opt) => {
+      const hay = opt.getAttribute('data-ms-search-text') || '';
+      const show = !q || hay.includes(q);
+      opt.classList.toggle('hidden', !show);
+      if (show) visible += 1;
+    });
+    if (emptyMsg) emptyMsg.classList.toggle('hidden', visible > 0);
+  };
+
+  trigger.addEventListener('click', () => {
+    const isOpen = !panel.classList.contains('hidden');
+    setOpen(!isOpen);
+  });
+
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const isOpen = !panel.classList.contains('hidden');
+      setOpen(!isOpen);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  });
+
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+
+  options.forEach((opt) => {
+    const cb = opt.querySelector('input[type="checkbox"]');
+    if (cb) cb.addEventListener('change', syncChips);
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyFilter);
+    searchInput.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  selectAllBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    options.forEach((opt) => {
+      if (opt.classList.contains('hidden')) return;
+      const cb = opt.querySelector('input[type="checkbox"]');
+      if (cb) cb.checked = true;
+    });
+    syncChips();
+  });
+
+  clearBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    options.forEach((opt) => {
+      const cb = opt.querySelector('input[type="checkbox"]');
+      if (cb) cb.checked = false;
+    });
+    syncChips();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!root.contains(e.target)) {
+      setOpen(false);
+    }
+  });
+
+  syncChips();
+}
+
 export function initSharedForms() {
   document.querySelectorAll('[data-photo-widget]').forEach(initPhotoWidget);
+  document.querySelectorAll('[data-course-multiselect]').forEach(initCourseMultiselect);
   initStudentInstituteCourseSelect();
 }
 

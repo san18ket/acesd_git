@@ -23,21 +23,28 @@ $directoryInstitutes = listPublicAuthorisedInstitutes([
     'course_id' => $dirCourseId,
 ]);
 
-// Shared institute registration handler
+// Shared institute registration handler (PRG with one-time session flash)
 $formValues       = defaultInstituteFormValues();
 $fieldErrors      = [];
 $formError        = '';
 $submissionResult = null;
 
+if (isset($_SESSION['partner_submission_flash']) && is_array($_SESSION['partner_submission_flash'])) {
+    $submissionResult = $_SESSION['partner_submission_flash'];
+    unset($_SESSION['partner_submission_flash']);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['partner_apply_fallback'])) {
     $res = handleInstituteRegistrationSubmit($_POST, $_FILES, 'public');
-    $formValues = (array)($res['values'] ?? $formValues);
     if (!empty($res['success'])) {
-        $submissionResult = [
+        $_SESSION['partner_submission_flash'] = [
             'inquiry_no'     => (string)$res['inquiry_no'],
             'institute_name' => (string)$res['institute_name'],
         ];
+        header('Location: ' . appUrl('become-a-partner.php') . '#partner-apply-section', true, 303);
+        exit;
     } else {
+        $formValues = (array)($res['values'] ?? $formValues);
         $code = (int)($res['code'] ?? 422);
         if ($code === 429 && !empty($res['retry_after'])) {
             header('Retry-After: ' . (int)$res['retry_after']);
@@ -52,7 +59,7 @@ $publicConfig = $publicShell['publicConfig'];
 $publicConfig['partnerApiUrl'] = appUrl('api/partner.php');
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -186,50 +193,8 @@ $publicConfig['partnerApiUrl'] = appUrl('api/partner.php');
           <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div>
               <!-- Success Panel -->
-              <div
-                id="partner-success-panel"
-                class="<?= $submissionResult ? '' : 'hidden ' ?>rounded-3xl border border-[#1C5973]/25 bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8"
-                role="status"
-                aria-live="polite"
-              >
-                <div class="flex items-start gap-4">
-                  <div class="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#1C5973] text-white">
-                    <i data-lucide="check-circle-2" class="size-6"></i>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <p class="text-xs font-semibold tracking-[0.12em] text-[#1C5973] uppercase">Application Received</p>
-                    <h2 class="mt-1 text-2xl font-medium tracking-[-0.02em] text-[#171717]">Partnership Application Submitted</h2>
-                    <p id="partner-success-message" class="mt-2 text-sm leading-relaxed text-[#74716c]">
-                      <?php if ($submissionResult): ?>
-                        Thank you. Your application for <strong><?= e($submissionResult['institute_name']) ?></strong> has been logged for administrative verification. Submitting an application does not confer automatic authorization; our review team will evaluate your details before issuing an official Centre Code.
-                      <?php endif; ?>
-                    </p>
-                    <div class="mt-5 grid gap-3 rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-4 sm:grid-cols-2">
-                      <div>
-                        <p class="text-[11px] font-semibold tracking-[0.08em] text-[#74716c] uppercase">Application Reference No.</p>
-                        <p id="partner-success-ref" class="mt-1 font-mono text-base font-semibold text-[#1C5973]">
-                          <?= e($submissionResult['inquiry_no'] ?? 'PART-XXXX') ?>
-                        </p>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-semibold tracking-[0.08em] text-[#74716c] uppercase">Current Status</p>
-                        <p class="mt-1 text-sm font-medium text-[#171717]">Pending Review</p>
-                      </div>
-                    </div>
-                    <div class="mt-6 flex flex-wrap gap-3">
-                      <a href="<?= e(appUrl('become-a-partner.php')) ?>" class="inline-flex h-11 items-center rounded-full border border-[#d9d6d0] bg-white px-5 text-sm font-medium text-[#171717] transition-colors hover:border-[#1C5973]">
-                        Submit Another Inquiry
-                      </a>
-                      <a href="<?= e(appUrl('')) ?>" class="inline-flex h-11 items-center rounded-full bg-[#1C5973] px-5 text-sm font-medium text-white">
-                        Return to Homepage
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Application Form Card -->
-              <div id="partner-form-card" class="<?= $submissionResult ? 'hidden ' : '' ?>rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8">
+              <!-- Application Form Card (always fresh after PRG redirect) -->
+              <div id="partner-form-card" class="scroll-mt-24 rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8">
                 <div class="border-b border-[#d9d6d0]/80 pb-5 mb-6">
                   <p class="text-xs font-semibold tracking-[0.12em] text-[#1C5973] uppercase">New Partner Application</p>
                   <h2 class="mt-1 text-2xl font-medium tracking-[-0.02em] text-[#171717]">Institute Authorization Inquiry Form</h2>
@@ -506,21 +471,15 @@ $publicConfig['partnerApiUrl'] = appUrl('api/partner.php');
 
               <div class="flex flex-wrap items-center justify-end gap-3 border-t border-[#d9d6d0]/70 pt-4">
                 <a
-                  href="<?= e(appUrl('become-a-partner.php')) ?>"
-                  class="inline-flex h-10.5 items-center justify-center rounded-full border border-[#d9d6d0] bg-white px-4.5 text-sm font-medium text-[#171717] transition hover:border-[#1C5973]"
-                >
-                  Submit Another Inquiry
-                </a>
-                <a
                   href="<?= e(appUrl('')) ?>"
-                  class="inline-flex h-10.5 items-center justify-center gap-1.5 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-4.5 text-sm font-medium text-[#171717] transition hover:border-[#1C5973]"
+                  class="inline-flex h-10.5 items-center justify-center gap-1.5 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-5 text-sm font-medium text-[#171717] transition hover:border-[#1C5973] hover:text-[#1C5973]"
                 >
                   Homepage
                 </a>
                 <button
                   type="button"
                   data-close-partner-modal
-                  class="inline-flex h-10.5 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1C5973] px-5 text-sm font-medium text-white transition hover:bg-[#17485d]"
+                  class="inline-flex h-10.5 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1C5973] px-6 text-sm font-medium text-white transition hover:bg-[#17485d]"
                 >
                   <span>Done</span>
                   <i data-lucide="check" class="size-4"></i>

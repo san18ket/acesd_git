@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/bootstrap.php';
 require_once INCLUDES_PATH . '/public_shell.php';
+require_once INCLUDES_PATH . '/course_card.php';
 
 $activePublicPage = 'home';
 $publicShell      = getPublicShellState();
@@ -42,50 +43,10 @@ try {
     // Keep zero fallback safely
 }
 
-$courseViewItems = [];
-foreach ($activeCourses as $course) {
-    $cid     = (int)$course['id'];
-    $pricing = resolveCoursePricing($course);
-    $thumb   = !empty($course['thumbnail_path'])
-        ? resolveUploadUrl('courses_thumbnails', (string)$course['thumbnail_path'])
-        : '';
-
-    $rawIncludes = is_array($course['includes'] ?? null) ? array_values($course['includes']) : [];
-    $bullets     = array_slice($rawIncludes, 0, 2);
-    if (empty($bullets) && !empty($course['short_description'])) {
-        $lines = preg_split('/\r\n|\r|\n/', trim((string)$course['short_description'])) ?: [];
-        $bullets = array_slice(array_values(array_filter(array_map('trim', $lines), static fn($l) => $l !== '')), 0, 2);
-    }
-
-    $searchParts = [
-        (string)($course['title'] ?? ''),
-        (string)($course['course_code'] ?? ''),
-        (string)($course['short_description'] ?? ''),
-        (string)($course['full_syllabus'] ?? ''),
-        (string)($course['duration'] ?? ''),
-        (string)($course['eligibility'] ?? ''),
-        implode(' ', $rawIncludes),
-    ];
-
-    $courseViewItems[] = [
-        'id'            => $cid,
-        'course_code'   => (string)($course['course_code'] ?? ''),
-        'title'         => (string)($course['title'] ?? ''),
-        'category_slug' => (string)($course['category_slug'] ?? ''),
-        'category_name' => (string)($course['category_name'] ?? ''),
-        'duration'      => (string)($course['duration'] ?? ''),
-        'eligibility'  => (string)($course['eligibility'] ?? ''),
-        'start_date'   => !empty($course['start_date']) ? date('d M Y', strtotime((string)$course['start_date'])) : '',
-        'enrolled'     => (int)($course['enrolled_students_count'] ?? 0),
-        'thumb_url'    => $thumb,
-        'bullets'      => $bullets,
-        'pricing'      => $pricing,
-        'search_blob'  => strtolower(trim(implode(' ', $searchParts))),
-    ];
-}
+$courseViewItems = buildCourseCardItems($activeCourses);
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -506,89 +467,9 @@ foreach ($activeCourses as $course) {
     </div>
 
     <!-- Responsive Centered Grid with Progressive Row Loading -->
-    <div id="courses-grid" class="mt-7 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-5' ?>">
+    <div id="courses-grid" class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-6' ?>">
       <?php foreach ($courseViewItems as $item): ?>
-        <article
-          data-course-card
-          data-category="<?= e($item['category_slug']) ?>"
-          data-search="<?= e($item['search_blob']) ?>"
-          class="course-grid-card group grid shrink-0 grid-rows-2 overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 backdrop-blur-xs shadow-[0_4px_16px_-12px_rgba(23,23,23,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1C5973]/45 hover:shadow-[0_14px_28px_-14px_rgba(28,89,115,0.22)]"
-        >
-          <div class="relative flex h-full min-h-[188px] items-center justify-center overflow-hidden bg-[#142630] p-2">
-            <?php if ($item['thumb_url'] !== ''): ?>
-              <img
-                src="<?= e($item['thumb_url']) ?>"
-                alt="<?= e($item['title']) ?>"
-                loading="lazy"
-                class="size-full object-contain transition-transform duration-500 group-hover:scale-105"
-              />
-            <?php endif; ?>
-            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15"></div>
-            <?php if ($item['course_code'] !== ''): ?>
-              <span class="absolute top-2.5 left-2.5 rounded-full bg-white/92 px-2.5 py-0.5 text-[11px] font-semibold text-[#171717] backdrop-blur-xs">
-                <?= e($item['course_code']) ?>
-              </span>
-            <?php endif; ?>
-            <div class="absolute right-2.5 bottom-2 left-2.5 flex items-center justify-between text-[11px] font-medium text-white">
-              <span class="inline-flex items-center gap-1 rounded-full bg-[#1C5973]/90 px-2 py-0.5">
-                <i data-lucide="award" class="size-3 text-[#ffb07c]"></i>
-                Certified
-              </span>
-            </div>
-          </div>
-
-          <div class="flex h-full flex-col justify-between p-3.5">
-            <div>
-              <div class="flex items-center justify-between gap-2 text-[11px] font-medium text-[#74716c]">
-                <span class="truncate"><?= e($item['eligibility'] !== '' ? 'Eligibility: ' . $item['eligibility'] : 'Open Eligibility') ?></span>
-                <span class="inline-flex shrink-0 items-center gap-1">
-                  <i data-lucide="clock" class="size-3 text-[#ff7a2f]"></i>
-                  <?= e($item['duration'] !== '' ? $item['duration'] : 'Flexible') ?>
-                </span>
-              </div>
-
-              <h3 class="mt-1 line-clamp-2 min-h-[2.4rem] text-sm leading-snug font-semibold text-[#171717]">
-                <?= e($item['title']) ?>
-              </h3>
-
-              <ul class="mt-1.5 space-y-1 text-xs text-[#4a4845]">
-                <?php foreach ($item['bullets'] as $bullet): ?>
-                  <li class="flex items-start gap-1.5">
-                    <i data-lucide="check-circle-2" class="mt-0.5 size-3.5 shrink-0 text-[#1C5973]"></i>
-                    <span class="line-clamp-1"><?= e($bullet) ?></span>
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            </div>
-
-            <div>
-              <div class="mt-2 flex items-center justify-between border-t border-[#efede7] pt-2 text-[11px] text-[#74716c]">
-                <span class="inline-flex items-center gap-1">
-                  <i data-lucide="users" class="size-3 text-[#1C5973]"></i>
-                  <?= $item['enrolled'] ?> enrolled
-                </span>
-                <span class="truncate pl-2"><?= e($item['start_date'] !== '' ? $item['start_date'] : 'Active Course') ?></span>
-              </div>
-
-              <div class="mt-2.5 flex items-center justify-end gap-2">
-                <div class="flex items-center gap-1.5 w-full [&>a]:flex-1">
-                  <a
-                    href="<?= e(appUrl('syllabus.php?id=' . $item['id'])) ?>"
-                    class="inline-flex min-h-[34px] items-center justify-center rounded-full border border-[#d9d6d0] px-3 py-1.5 text-[11px] font-medium text-[#171717] transition-colors hover:border-[#171717]"
-                  >
-                    Syllabus
-                  </a>
-                  <a
-                    href="<?= e(appUrl('enroll.php?id=' . $item['id'])) ?>"
-                    class="inline-flex min-h-[34px] items-center justify-center rounded-full bg-[#ff7a2f] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#e86920]"
-                  >
-                    Enroll
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
+        <?php renderCourseCard($item); ?>
       <?php endforeach; ?>
     </div>
 
@@ -675,7 +556,7 @@ foreach ($activeCourses as $course) {
   <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
     <div class="grid items-center gap-7 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
       <!-- Left: Compact Specimen + Live Name Preview -->
-      <div class="mx-auto w-full max-w-[400px] lg:mx-0">
+      <div class="mx-auto w-full max-w-[350px] lg:justify-self-center">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex rounded-full border border-[#d9d6d0] bg-[#f8f7f3] p-0.5">
             <button
@@ -698,12 +579,12 @@ foreach ($activeCourses as $course) {
           <span class="text-[11px] font-medium text-[#74716c]">Reg. No.: E-3864</span>
         </div>
 
-        <div id="cert-panel-specimen" class="overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-2.5 shadow-[0_12px_32px_-20px_rgba(23,23,23,0.28)]">
-          <div class="overflow-hidden rounded-xl border border-[#c7d4d8] bg-white">
+        <div id="cert-panel-specimen" class="mx-auto w-full overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-2.5 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.3)]">
+          <div class="acesd-keep-light overflow-hidden rounded-xl border border-[#c7d4d8] bg-white aspect-[723/1024] w-full">
             <img
               src="<?= e($certAssetUrl) ?>"
               alt="Official ACESD Accreditation Diploma and Certificate Specimen"
-              class="mx-auto block max-h-[380px] w-full object-contain"
+              class="block size-full object-cover object-center"
             />
           </div>
           <div class="mt-2 flex items-center justify-between gap-2 px-1 text-[11px] text-[#74716c]">
@@ -722,15 +603,15 @@ foreach ($activeCourses as $course) {
           </div>
         </div>
 
-        <div id="cert-panel-interactive" class="hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-3 shadow-[0_12px_32px_-20px_rgba(23,23,23,0.25)]">
-          <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div id="cert-panel-interactive" class="hidden w-full rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-3 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.28)]">
+          <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <input
               id="cert-name-input"
               type="text"
               value="Aarav Sharma"
               placeholder="Your name"
               aria-label="Student Name"
-              class="h-8 w-full rounded-lg border border-[#d9d6d0] bg-white px-2.5 text-xs text-[#171717] focus:border-[#1C5973] focus:outline-none"
+              class="h-8.5 w-full rounded-lg border border-[#d9d6d0] bg-white px-2.5 text-xs text-[#171717] focus:border-[#1C5973] focus:outline-none sm:col-span-2"
             />
             <select
               id="cert-course-select"
@@ -756,7 +637,7 @@ foreach ($activeCourses as $course) {
             </select>
           </div>
 
-          <div class="relative overflow-hidden rounded-xl border-4 border-double border-[#1c5973] bg-white p-4 text-center shadow-inner">
+          <div class="acesd-keep-light relative overflow-hidden rounded-xl border-4 border-double border-[#1c5973] bg-white p-4 text-center shadow-inner">
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]">
               <img src="<?= e($logoAssetUrl) ?>" alt="" class="w-40 object-contain" />
             </div>
@@ -855,212 +736,27 @@ foreach ($activeCourses as $course) {
   </div>
 </section>
 
-<section id="governance" aria-labelledby="governance-title" class="border-t border-[#d9d6d0] py-8 sm:py-12">
-  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-
-    <!-- Section Masthead: Title + Institutional Identity -->
-    <div class="flex flex-col gap-3 border-b border-[#d9d6d0] pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-      <div class="max-w-2xl">
-        <p class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#1C5973] uppercase">
-          <span aria-hidden="true" class="h-px w-7 bg-[#ff7a2f]"></span>
-          <i data-lucide="building-2" class="size-3.5"></i>
-          Academic Heritage &amp; Institutional Governance
-        </p>
-        <h2 id="governance-title" class="mt-2 text-2xl leading-tight font-medium tracking-[-0.02em] text-[#171717] sm:text-3xl">
-          Statutory trust governance &amp; rigorous engineering standards
-        </h2>
-      </div>
-      <p class="max-w-xl text-[13px] leading-relaxed text-[#74716c] sm:text-sm lg:border-l lg:border-[#d9d6d0] lg:pl-6">
-        Association for Computer Education and Skill Development (<span class="font-medium text-[#171717]">संगणक शिक्षा एवं कौशल विकास समिति</span>) is governed as a registered educational trust dedicated to structured, verifiable Computer Science &amp; Engineering education.
-      </p>
-    </div>
-
-    <!-- Institutional Pillars: Single Divided Strip -->
-    <div class="mt-4 grid divide-y divide-[#e9e6de] overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/90 shadow-xs backdrop-blur-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
-          <i data-lucide="shield-check" class="size-4.5"></i>
-        </span>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 class="text-sm font-semibold text-[#171717]">Statutory Trust Mandate</h3>
-            <span class="hidden rounded-full bg-[#1C5973]/8 px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">Reg. No. E-3864</span>
-          </div>
-          <p class="mt-1 text-xs leading-snug text-[#74716c]">
-            Registered under the Indian Trust Act 1950 (Article 29) and incorporated under the Ministry of Corporate Affairs (MCA), Govt. of India.
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
-          <i data-lucide="map-pin" class="size-4.5"></i>
-        </span>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 class="text-sm font-semibold text-[#171717]">Centralised Heritage &amp; Reach</h3>
-            <span class="hidden rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#74716c] min-[480px]:inline-flex">Nagpur, MH</span>
-          </div>
-          <p class="mt-1 text-xs leading-snug text-[#74716c]">
-            Headquartered in Nagpur, Maharashtra, governing live nationwide online CSE tuition cohorts alongside authorised regional offices and centres.
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-start gap-3 p-3.5 transition-colors duration-300 hover:bg-[#f8f7f3] sm:p-4">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
-          <i data-lucide="badge-check" class="size-4.5"></i>
-        </span>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 class="text-sm font-semibold text-[#171717]">Accountable Credential Audit</h3>
-            <span class="hidden rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">Public Registry</span>
-          </div>
-          <p class="mt-1 text-xs leading-snug text-[#74716c]">
-            Every diploma and certificate binds a permanent Registration No., Enrollment No., Student ID, and QR-linked Certificate ID in our verification ledger.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Central Academic Directorate & Academic & Industry Standards -->
-    <div class="mt-4 grid gap-4 lg:grid-cols-2">
-      <!-- Central Academic Directorate -->
-      <article class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#1C5973]/45 sm:p-5">
-        <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
-          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#1C5973] text-white shadow-xs">
-            <i data-lucide="book-open" class="size-4.5"></i>
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-[10px] font-semibold tracking-[0.12em] text-[#1C5973] uppercase">Academic Governance</p>
-            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Central Academic Directorate</h3>
-          </div>
-          <span class="hidden shrink-0 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#1C5973] sm:inline-flex">
-            Directorate Oversight
-          </span>
-        </div>
-
-        <p class="mt-3 text-xs leading-relaxed text-[#74716c] sm:text-[13px]">
-          The Central Academic Directorate sets curriculum policy, mentor review protocols, examination scheduling, and official credential authentication across every <?= e($siteName) ?> batch.
-        </p>
-
-        <ul class="mt-3 grid gap-2 text-xs leading-snug text-[#4a4845] sm:text-[13px]">
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-            <span><strong class="font-semibold text-[#171717]">Curriculum &amp; Syllabus Board:</strong> Standardises structured module outlines, coding assignments, and downloadable official syllabuses per track.</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-            <span><strong class="font-semibold text-[#171717]">Examination &amp; Evaluation Cell:</strong> Conducts proctored assessments, practical evaluations, and viva grading strictly on the <strong class="font-semibold text-[#171717]">A+ to C</strong> performance scale.</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-            <span><strong class="font-semibold text-[#171717]">Signatory &amp; Issuance Control:</strong> Validates final student progress before issuing sealed transcripts endorsed by the Director of ACESD.</span>
-          </li>
-        </ul>
-      </article>
-
-      <!-- Academic & Industry Standards -->
-      <article class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#ff7a2f]/45 sm:p-5">
-        <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
-          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ff7a2f] text-white shadow-xs">
-            <i data-lucide="code-2" class="size-4.5"></i>
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-[10px] font-semibold tracking-[0.12em] text-[#c25418] uppercase">Benchmark &amp; Outcomes</p>
-            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Academic &amp; Industry Standards</h3>
-          </div>
-          <span class="hidden shrink-0 rounded-full border border-[#ff7a2f]/25 bg-[#ff7a2f]/10 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#c25418] sm:inline-flex">
-            Engineering Aligned
-          </span>
-        </div>
-
-        <p class="mt-3 text-xs leading-relaxed text-[#74716c] sm:text-[13px]">
-          Every course aligns university semester theory for B.Tech, BCA, MCA &amp; Diploma students with hands-on software engineering expectations.
-        </p>
-
-        <ul class="mt-3 grid gap-2 text-xs leading-snug text-[#4a4845] sm:text-[13px]">
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
-            <span><strong class="font-semibold text-[#171717]">Core CSE Depth:</strong> Balances Operating Systems, DBMS, Computer Networks, and OOP alongside Data Structures, Algorithms, Java, C++, and Python.</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
-            <span><strong class="font-semibold text-[#171717]">Practical &amp; Capstone Rigour:</strong> Mandates supervised lab coding, code-quality checkpoints, and applied system builds instead of rote theory alone.</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
-            <span><strong class="font-semibold text-[#171717]">Employer &amp; Academic Portability:</strong> Produces clean technical portfolios and publicly verifiable ACESD credentials accepted for internships and placements.</span>
-          </li>
-        </ul>
-      </article>
-    </div>
-
-    <!-- Key Institutional Facts: Single-Line Assurance Strip -->
-    <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-[#d9d6d0] bg-[#1C5973] px-4 py-3.5 text-white shadow-xs sm:px-5 lg:flex lg:flex-wrap lg:items-center lg:gap-x-6 lg:gap-y-2">
-      <div class="flex items-start gap-2">
-        <i data-lucide="shield-check" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
-        <div class="min-w-0">
-          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Registration</dt>
-          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Reg. No. E-3864</dd>
-        </div>
-      </div>
-      <div class="flex items-start gap-2">
-        <i data-lucide="file-text" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
-        <div class="min-w-0">
-          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Legal Framework</dt>
-          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Indian Trust Act 1950 · Art. 29</dd>
-        </div>
-      </div>
-      <div class="flex items-start gap-2">
-        <i data-lucide="building-2" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
-        <div class="min-w-0">
-          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Incorporated</dt>
-          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">MCA, Govt. of India</dd>
-        </div>
-      </div>
-      <div class="flex items-start gap-2">
-        <i data-lucide="map-pin" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
-        <div class="min-w-0">
-          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Headquarters</dt>
-          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">Nagpur, Maharashtra</dd>
-        </div>
-      </div>
-      <div class="flex items-start gap-2">
-        <i data-lucide="file-badge" class="mt-px size-4 shrink-0 text-[#ffb07c]"></i>
-        <div class="min-w-0">
-          <dt class="text-[10px] font-medium tracking-wide text-white/70 uppercase">Credentials</dt>
-          <dd class="text-xs leading-tight font-semibold lg:whitespace-nowrap">QR-Verified Registry</dd>
-        </div>
-      </div>
-      <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20 lg:col-span-1 lg:ml-auto lg:justify-start">
-        Verify Certificate <i data-lucide="arrow-right" class="size-3.5"></i>
-      </a>
-    </dl>
-  </div>
-</section>
-
 <section id="contact" aria-labelledby="contact-title" class="border-t border-[#d9d6d0] py-8 sm:py-12">
   <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
 
-    <!-- Section Masthead: Title + Admissions Summary -->
+    <!-- Section Masthead: Title + Office Location Summary -->
     <div class="flex flex-col gap-3 border-b border-[#d9d6d0] pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
       <div class="max-w-2xl">
         <p class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#c25418] uppercase">
           <span aria-hidden="true" class="h-px w-7 bg-[#ff7a2f]"></span>
-          <i data-lucide="phone" class="size-3.5"></i>
-          Contact &amp; Admissions Desk
+          <i data-lucide="map-pin" class="size-3.5"></i>
+          Head Office &amp; Location
         </p>
         <h2 id="contact-title" class="mt-2 text-2xl leading-tight font-medium tracking-[-0.02em] text-[#171717] sm:text-3xl">
-          Questions about CSE batches, syllabus, or centres?
+          Visit our headquarters &amp; connect with us
         </h2>
       </div>
       <p class="max-w-xl text-[13px] leading-relaxed text-[#74716c] sm:text-sm lg:border-l lg:border-[#d9d6d0] lg:pl-6">
-        Connect directly with the <?= e($siteName) ?> academic desk for batch timings, fee details, or authorised examination centre guidance.
+        Find official <?= e($siteName) ?> office details, counselling hours, authorised centres, and live directions on the map.
       </p>
     </div>
 
-    <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+    <div class="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
       <!-- Left: Official Contact Details & Centres -->
       <div class="flex flex-col gap-4">
         <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#ff7a2f]/45 sm:p-5">
@@ -1201,163 +897,69 @@ foreach ($activeCourses as $course) {
         <?php endif; ?>
       </div>
 
-      <!-- Right: Quick Inquiry / Callback Form -->
-      <div class="rounded-2xl border border-[#d9d6d0] bg-white/92 p-4 shadow-xs backdrop-blur-xs sm:p-5">
-        <div class="flex items-start justify-between gap-3 border-b border-[#efede7] pb-3.5">
-          <div class="min-w-0">
-            <h3 class="text-base font-semibold text-[#171717] sm:text-lg">Request a Callback or Batch Inquiry</h3>
-            <p class="mt-1 text-xs leading-snug text-[#74716c]">Submit your details and our admissions team will share batch schedules &amp; syllabus info.</p>
-          </div>
-          <span class="hidden shrink-0 rounded-full bg-[#f8f7f3] px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#74716c] sm:inline-flex">
-            Fast Response
-          </span>
-        </div>
-
-        <?php if (!empty($courseViewItems)): ?>
-        <form id="contact-inquiry-form" novalidate class="mt-4 space-y-3.5">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label for="contact-full-name" class="block text-xs font-semibold text-[#171717]">Full Name <span class="text-[#ff7a2f]">*</span></label>
-              <input
-                id="contact-full-name"
-                type="text"
-                required
-                autocomplete="name"
-                placeholder="e.g. Aarav Sharma"
-                class="mt-1.5 h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div>
-              <label for="contact-mobile" class="block text-xs font-semibold text-[#171717]">Mobile Number <span class="text-[#ff7a2f]">*</span></label>
-              <input
-                id="contact-mobile"
-                type="tel"
-                required
-                autocomplete="tel"
-                inputmode="numeric"
-                placeholder="10-digit mobile number"
-                class="mt-1.5 h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
-              />
+      <!-- Right: Professional Interactive Location Map -->
+      <?php
+        $mapQuery      = $contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra, India';
+        $mapEmbedUrl   = 'https://www.google.com/maps?q=' . rawurlencode($mapQuery) . '&output=embed';
+        $mapExtUrl     = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery);
+        $mapDirUrl     = 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($mapQuery);
+      ?>
+      <div class="acesd-map-card flex h-full flex-col overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 p-3 shadow-[0_2px_10px_-4px_rgba(23,23,23,0.06),0_18px_36px_-18px_rgba(28,89,115,0.18)] backdrop-blur-xs transition-colors duration-300 hover:border-[#1C5973]/40 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#efede7] px-1 pb-3.5">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="relative grid size-10 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
+              <i data-lucide="map-pin" class="size-4.5"></i>
+              <span aria-hidden="true" class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-white bg-[#ff7a2f]"></span>
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="truncate text-sm leading-tight font-semibold text-[#171717] sm:text-base"><?= e($siteName) ?> Location Map</h3>
+                <span class="hidden shrink-0 rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#1C5973] uppercase sm:inline-flex">HQ</span>
+              </div>
+              <p class="mt-0.5 truncate text-[11px] leading-tight text-[#74716c]"><?= e($mapQuery) ?></p>
             </div>
           </div>
 
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label for="contact-email" class="block text-xs font-semibold text-[#171717]">Email Address <span class="text-[#ff7a2f]">*</span></label>
-              <input
-                id="contact-email"
-                type="email"
-                required
-                autocomplete="email"
-                placeholder="student@college.edu"
-                class="mt-1.5 h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div>
-              <label for="contact-course-id" class="block text-xs font-semibold text-[#171717]">Course / Batch Interest <span class="text-[#ff7a2f]">*</span></label>
-              <select
-                id="contact-course-id"
-                required
-                class="mt-1.5 h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3 text-sm text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
-              >
-                <?php foreach ($courseViewItems as $ci): ?>
-                  <option value="<?= (int)$ci['id'] ?>"><?= e($ci['title']) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="contact-message" class="block text-xs font-semibold text-[#171717]">City &amp; Question / Preferred Batch Timing</label>
-            <textarea
-              id="contact-message"
-              rows="3"
-              maxlength="480"
-              placeholder="Share your city, college/semester, preferred morning or evening batch, or any question..."
-              class="mt-1.5 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/70 px-3.5 py-2 text-sm text-[#171717] placeholder:text-[#74716c]/70 focus:border-[#1C5973] focus:bg-white focus:outline-none"
-            ></textarea>
-          </div>
-
-          <p id="contact-form-status" role="alert" class="hidden rounded-xl bg-[#f8f7f3] px-3.5 py-2 text-xs font-medium"></p>
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-[11px] leading-snug text-[#74716c]">Generates an official admissions reference ID immediately.</p>
-            <button
-              type="submit"
-              id="contact-submit-btn"
-              class="n3-flip inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-5 text-[13px] font-medium text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <span class="n3-flip-box">
-                <span class="n3-flip-face gap-2"><span id="contact-submit-label">Send Inquiry</span> <i data-lucide="arrow-right" class="size-4"></i></span>
-                <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2">Send Inquiry <i data-lucide="arrow-right" class="size-4"></i></span>
-              </span>
-            </button>
-          </div>
-        </form>
-
-        <div id="contact-success-box" class="mt-4 hidden rounded-2xl border border-[#1C5973]/25 bg-[#f8f7f3] p-4 text-center">
-          <span class="mx-auto grid size-10 place-items-center rounded-full bg-[#1C5973]/10 text-[#1C5973]">
-            <i data-lucide="check-circle-2" class="size-5"></i>
-          </span>
-          <h4 class="mt-2 text-sm font-semibold text-[#171717] sm:text-base">Inquiry Received</h4>
-          <p class="mt-1 text-xs text-[#74716c]">
-            Your admissions reference number is
-            <strong id="contact-success-ref" class="font-mono text-[#1C5973]"></strong>.
-            Our team will follow up shortly.
-          </p>
-          <button
-            type="button"
-            id="contact-reset-btn"
-            class="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-white px-4 py-1.5 text-xs font-semibold text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+          <a
+            href="<?= e($mapDirUrl) ?>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#1C5973] px-3.5 text-[11.5px] font-semibold whitespace-nowrap text-white shadow-xs transition-all duration-200 hover:bg-[#144257]"
           >
-            Send Another Inquiry
-          </button>
+            <span>Get Directions</span>
+            <i data-lucide="arrow-right" class="size-3.5"></i>
+          </a>
         </div>
-        <?php else: ?>
-        <div class="mt-4 rounded-xl border border-dashed border-[#d9d6d0] bg-[#f8f7f3] p-4 text-[13px] leading-relaxed text-[#74716c]">
-          Course inquiry submissions open automatically as soon as batches are published. In the meantime, please reach out using the official head office details on the left.
-        </div>
-        <?php endif; ?>
-      </div>
-    </div>
 
-    <?php
-      $mapQuery    = $contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra, India';
-      $mapEmbedUrl = 'https://www.google.com/maps?q=' . rawurlencode($mapQuery) . '&output=embed';
-      $mapExtUrl   = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery);
-    ?>
-    <div class="mt-4 rounded-2xl border border-[#d9d6d0] bg-white/92 p-3.5 shadow-xs backdrop-blur-xs sm:p-4">
-      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2.5 px-0.5 sm:px-1">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
-            <i data-lucide="map-pin" class="size-4.5"></i>
-          </span>
-          <div class="min-w-0">
-            <h3 class="text-sm leading-tight font-semibold text-[#171717] sm:text-base"><?= e($siteName) ?> Head Office &amp; Jurisdiction Map</h3>
-            <p class="text-[11px] leading-tight text-[#74716c]"><?= e($mapQuery) ?></p>
+        <div class="relative mt-3 flex-1 overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#efede7] min-h-[290px] sm:min-h-[340px] lg:min-h-[360px]">
+          <iframe
+            title="<?= e($siteName) ?> Head Office Map — <?= e($mapQuery) ?>"
+            src="<?= e($mapEmbedUrl) ?>"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+            class="acesd-map-iframe absolute inset-0 block size-full border-0"
+          ></iframe>
+
+          <div class="acesd-map-overlay pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d9d6d0]/90 bg-white/88 px-3.5 py-2.5 shadow-[0_10px_28px_-12px_rgba(23,23,23,0.32)] backdrop-blur-md">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="size-2 shrink-0 rounded-full bg-[#ff7a2f] shadow-[0_0_0_4px_rgba(255,122,47,0.2)]"></span>
+              <div class="min-w-0">
+                <p class="truncate text-xs font-semibold text-[#171717]"><?= e($siteName) ?> Head Office</p>
+                <p class="truncate text-[10.5px] text-[#74716c]"><?= e($mapQuery) ?></p>
+              </div>
+            </div>
+            <a
+              href="<?= e($mapExtUrl) ?>"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="pointer-events-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+            >
+              <i data-lucide="globe" class="size-3 text-[#1C5973]"></i>
+              Open Maps
+            </a>
           </div>
         </div>
-        <a
-          href="<?= e($mapExtUrl) ?>"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
-        >
-          <i data-lucide="globe" class="size-3 text-[#1C5973]"></i>
-          Open in Google Maps
-          <i data-lucide="arrow-right" class="size-3"></i>
-        </a>
-      </div>
-
-      <div class="overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#efede7]">
-        <iframe
-          title="<?= e($siteName) ?> Head Office Map — <?= e($mapQuery) ?>"
-          src="<?= e($mapEmbedUrl) ?>"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          allowfullscreen
-          class="block h-[220px] w-full border-0 sm:h-[260px] lg:h-[280px]"
-        ></iframe>
       </div>
     </div>
   </div>

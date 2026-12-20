@@ -111,7 +111,7 @@ if (!$course) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -144,7 +144,7 @@ if (!$course) {
                 The requested course syllabus is unavailable, unpublished, or the link is invalid. Please browse our active courses to view available syllabuses.
               </p>
               <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <a href="<?= e(appUrl('#courses')) ?>" class="n3-flip inline-flex h-12 items-center rounded-full bg-[#1C5973] px-6 text-sm font-medium text-white">
+                <a href="<?= e(appUrl('courses.php')) ?>" class="n3-flip inline-flex h-12 items-center rounded-full bg-[#1C5973] px-6 text-sm font-medium text-white">
                   <span class="n3-flip-box">
                     <span class="n3-flip-face gap-2"><i data-lucide="arrow-left" class="size-4"></i> Back to Courses</span>
                     <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2"><i data-lucide="arrow-left" class="size-4"></i> Back to Courses</span>
@@ -163,13 +163,13 @@ if (!$course) {
               <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-medium text-[#74716c] sm:text-sm">
                 <a href="<?= e(appUrl('')) ?>" class="transition-colors hover:text-[#1C5973]">Home</a>
                 <span aria-hidden="true">/</span>
-                <a href="<?= e(appUrl('#courses')) ?>" class="transition-colors hover:text-[#1C5973]">Courses</a>
+                <a href="<?= e(appUrl('courses.php')) ?>" class="transition-colors hover:text-[#1C5973]">Courses</a>
                 <span aria-hidden="true">/</span>
                 <span class="font-semibold text-[#171717]" aria-current="page"><?= e($course['title']) ?></span>
               </nav>
 
               <a
-                href="<?= e(appUrl('#courses')) ?>"
+                href="<?= e(appUrl('courses.php')) ?>"
                 class="inline-flex items-center gap-1.5 rounded-full border border-[#d9d6d0] bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
               >
                 <i data-lucide="arrow-left" class="size-3.5"></i>

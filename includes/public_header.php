@@ -10,7 +10,7 @@ $activePage   = (string)($activePublicPage ?? 'home');
 $isHomePage      = $activePage === 'home';
 $homeBase        = $isHomePage ? '' : appUrl('');
 $topHref         = $isHomePage ? '#top' : appUrl('');
-$coursesHref     = $homeBase . '#courses';
+$coursesHref     = appUrl('courses.php');
 $certHref        = $homeBase . '#certificate';
 $contactHref     = $homeBase . '#contact';
 $verifyHref      = appUrl('verify-certificate.php');
@@ -20,7 +20,7 @@ $headerSite      = (string)($publicShell['siteName'] ?? 'ACESD');
 $headerLogo      = (string)($publicShell['logoAssetUrl'] ?? appUrl('assets/images/acesd-logo.jpg'));
 $headerEnroll    = (string)($publicShell['enrollHref'] ?? appUrl('enroll.php'));
 
-$isCoursesActive = $activePage === 'syllabus';
+$isCoursesActive = in_array($activePage, ['courses', 'syllabus'], true);
 $isVerifyActive  = $activePage === 'verify-certificate';
 $isPartnerActive = $activePage === 'become-a-partner';
 $isEnrollActive  = $activePage === 'enroll';
@@ -29,7 +29,7 @@ $isEnrollActive  = $activePage === 'enroll';
     <div id="acesd-navbar-bar" class="n3-nav-bar">
       <nav aria-label="Primary" class="n3-frame mx-auto flex h-18 max-w-360 items-center justify-between gap-3 lg:h-22">
         <a href="<?= e($topHref) ?>" aria-label="<?= e($headerSite) ?> home" class="flex shrink-0 items-center gap-2.5 text-[#171717]">
-          <div class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] p-0.5 shadow-xs sm:size-11">
+          <div class="acesd-logo-badge flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] p-0.5 shadow-xs sm:size-11">
             <img src="<?= e($headerLogo) ?>" alt="<?= e($headerSite) ?> Official Logo" class="size-full object-contain mix-blend-multiply" />
           </div>
           <div class="flex flex-col">
@@ -82,6 +82,22 @@ $isEnrollActive  = $activePage === 'enroll';
         </ul>
 
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode"
+            class="theme-toggle-btn relative grid size-9.5 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-[#d9d6d0] bg-white/90 text-[#171717] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973]/50 hover:text-[#1C5973] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973] sm:size-10"
+          >
+            <span class="theme-icon theme-icon-moon inline-flex items-center justify-center">
+              <i data-lucide="moon" class="size-[17px]"></i>
+            </span>
+            <span class="theme-icon theme-icon-sun inline-flex items-center justify-center">
+              <i data-lucide="sun" class="size-[17px]"></i>
+            </span>
+          </button>
+
           <a
             href="<?= e($instLoginHref) ?>"
             class="hidden h-9.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#1C5973]/25 bg-[#1C5973]/8 px-3 text-[12.5px] xl:text-[13px] font-medium text-[#1C5973] transition-colors duration-200 hover:bg-[#1C5973] hover:text-white md:inline-flex"

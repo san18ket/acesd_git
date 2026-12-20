@@ -7,6 +7,15 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
 }
 
 /**
+ * Returns SSR theme attribute for <html> from cookie (CSP-safe, zero FOUC).
+ */
+function getPublicThemeAttr(): string
+{
+    $theme = isset($_COOKIE['acesd_theme']) ? strtolower(trim((string)$_COOKIE['acesd_theme'])) : '';
+    return $theme === 'dark' ? ' data-theme="dark"' : '';
+}
+
+/**
  * Shared public state loader for all public pages.
  */
 function getPublicShellState(?int $enrollCourseId = null): array

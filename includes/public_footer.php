@@ -9,10 +9,9 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
 $isHomePage    = ($activePublicPage ?? 'home') === 'home';
 $homeBase      = $isHomePage ? '' : appUrl('');
 $topHref       = $isHomePage ? '#top' : appUrl('');
-$coursesHref   = $homeBase . '#courses';
+$coursesHref   = appUrl('courses.php');
 $certHref      = $homeBase . '#certificate';
 $howHref       = $homeBase . '#how-it-works';
-$governanceHref = $homeBase . '#governance';
 $contactHref   = $homeBase . '#contact';
 $verifyHref    = appUrl('verify-certificate.php');
 $loginHref     = appUrl('student-login.php');
@@ -28,7 +27,7 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
   <div class="mx-auto grid max-w-360 grid-cols-2 gap-x-6 gap-y-12 px-5 pt-14 pb-12 sm:gap-x-10 sm:px-8 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] lg:px-14">
     <div class="col-span-2 md:col-span-1">
       <a href="<?= e($topHref) ?>" class="inline-flex items-center gap-2.5 rounded-sm text-base font-semibold tracking-tight">
-        <span class="flex size-9 items-center justify-center overflow-hidden rounded-lg border border-[#d9d6d0] bg-white p-0.5">
+        <span class="acesd-logo-badge flex size-9 items-center justify-center overflow-hidden rounded-lg border border-[#d9d6d0] bg-white p-0.5">
           <img src="<?= e($footerLogo) ?>" alt="<?= e($footerSite) ?> Official Logo" class="size-full object-contain mix-blend-multiply" />
         </span>
         <span><?= e($footerSite) ?></span>
@@ -161,11 +160,6 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
         <li>
           <a href="<?= e(appUrl('enroll.php')) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
             Register Student
-          </a>
-        </li>
-        <li>
-          <a href="<?= e($governanceHref) ?>" class="rounded-sm text-sm text-muted-foreground transition-colors hover:text-[#1C5973]">
-            Governance &amp; Standards
           </a>
         </li>
         <li>

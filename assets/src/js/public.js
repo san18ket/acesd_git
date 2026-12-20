@@ -6,6 +6,70 @@ import '../css/toast.css';
 document.addEventListener('DOMContentLoaded', () => {
   createIcons();
 
+  // ───── Theme Toggle (Light / Luxury Dark) ─────
+  const themeToggleBtn = document.getElementById('theme-toggle-btn');
+  const rootHtml = document.documentElement;
+  const THEME_KEY = 'acesd_theme';
+  let themeTransitionTimer = null;
+
+  const persistTheme = (theme) => {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+    try {
+      document.cookie = `${THEME_KEY}=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch {
+      // Ignore cookie errors
+    }
+  };
+
+  const syncThemeToggleUi = (isDark) => {
+    if (!themeToggleBtn) return;
+    const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    themeToggleBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    themeToggleBtn.setAttribute('aria-label', label);
+    themeToggleBtn.setAttribute('title', label);
+  };
+
+  const applyTheme = (theme, animate = false) => {
+    const isDark = theme === 'dark';
+    if (animate) {
+      rootHtml.classList.add('theme-transitioning');
+      if (themeTransitionTimer) clearTimeout(themeTransitionTimer);
+      themeTransitionTimer = setTimeout(() => {
+        rootHtml.classList.remove('theme-transitioning');
+      }, 340);
+    }
+    if (isDark) {
+      rootHtml.setAttribute('data-theme', 'dark');
+    } else {
+      rootHtml.removeAttribute('data-theme');
+    }
+    syncThemeToggleUi(isDark);
+  };
+
+  let initialTheme = rootHtml.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === 'dark' || savedTheme === 'light') {
+      initialTheme = savedTheme;
+    }
+  } catch {
+    // Keep SSR state
+  }
+  applyTheme(initialTheme, false);
+  persistTheme(initialTheme);
+
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
+      const nextTheme = rootHtml.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(nextTheme, true);
+      persistTheme(nextTheme);
+    });
+  }
+
   const configEl = document.getElementById('acesd-public-config');
   let appConfig = {
     apiUrl: './api/lms.php',
@@ -303,7 +367,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return 1;
   };
 
-  let activeCategory = 'All Courses';
+  const showAllCourses = coursesGrid?.dataset.showAll === 'true';
+  let activeCategory = coursesGrid?.dataset.initialCategory || 'All Courses';
   let visibleRows = 1;
   let lastPerRow = getCoursesPerRow();
 
@@ -332,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const perRow = getCoursesPerRow();
     lastPerRow = perRow;
     const totalMatched = matchedCards.length;
-    const maxVisible = visibleRows * perRow;
+    const maxVisible = showAllCourses ? totalMatched : (visibleRows * perRow);
     const shownCount = Math.min(totalMatched, maxVisible);
     const remaining = Math.max(0, totalMatched - shownCount);
 
@@ -369,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (moreWrap && toggleBtn) {
-      const needsToggle = totalMatched > perRow;
+      const needsToggle = !showAllCourses && totalMatched > perRow;
       moreWrap.classList.toggle('hidden', !needsToggle);
       moreWrap.classList.toggle('flex', needsToggle);
 
@@ -1688,14 +1753,16 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Shared centered success modal controller (partner & enrollment pages)
-  const bindCenteredSuccessModal = (modalId, closeAttr, copyBtnId, copyTextId, inlinePanel) => {
+  const bindCenteredSuccessModal = (modalId, closeAttr, copyBtnId, copyTextId, focusTargetEl) => {
     const modal = document.getElementById(modalId);
     if (!modal) return null;
     const closeModal = () => {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       document.body.style.overflow = '';
-      inlinePanel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (focusTargetEl) {
+        focusTargetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     };
     const openModal = () => {
       modal.classList.remove('hidden');
@@ -1705,7 +1772,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!modal.classList.contains('hidden')) {
       document.body.style.overflow = 'hidden';
     }
-    document.querySelectorAll(`[${closeAttr}]`).forEach((btn) => btn.addEventListener('click', closeModal));
+    document.querySelectorAll(`[${closeAttr}]`).forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeModal();
+      });
+    });
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
     });
@@ -1716,20 +1788,58 @@ document.addEventListener('DOMContentLoaded', () => {
     copyBtn?.addEventListener('click', async () => {
       const refText = (document.getElementById(copyTextId)?.textContent || '').trim();
       if (!refText) return;
+      let copied = false;
       try {
-        await navigator.clipboard.writeText(refText);
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(refText);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = refText;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.pointerEvents = 'none';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch {
+          copied = false;
+        }
+      }
+      if (copied) {
         const span = copyBtn.querySelector('span');
         if (span) {
           const old = span.textContent;
           span.textContent = 'Copied!';
           setTimeout(() => { span.textContent = old || 'Copy Ref'; }, 1800);
         }
-      } catch {
-        /* ignore clipboard restrictions */
       }
     });
     return openModal;
   };
+
+  // Always bind shared SSR/PRG success modals regardless of form variant ID
+  const openPartnerSuccessModal = bindCenteredSuccessModal(
+    'partner-success-modal',
+    'data-close-partner-modal',
+    'partner-modal-copy-btn',
+    'partner-modal-ref',
+    document.getElementById('partner-form-card')
+  );
+  const openEnrollSuccessModalGlobal = bindCenteredSuccessModal(
+    'enroll-success-modal',
+    'data-close-enroll-modal',
+    'enroll-modal-copy-btn',
+    'enroll-modal-ref',
+    document.getElementById('enroll-form-card')
+  );
 
   // ───── Become a Partner Form & Live Directory ─────
   const partnerForm = document.getElementById('partner-application-form');
@@ -1864,7 +1974,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    bindCenteredSuccessModal('partner-success-modal', 'data-close-partner-modal', 'partner-modal-copy-btn', 'partner-modal-ref', pSuccEl);
+    // Modal already bound unconditionally above
   }
 
   const dirForm = document.getElementById('directory-search-form');
@@ -1961,7 +2071,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const enrollErrEl = document.getElementById('enroll-form-error');
     const enrollCardEl = document.getElementById('enroll-form-card');
     const enrollSuccEl = document.getElementById('enroll-success-panel');
-    const openEnrollSuccessModal = bindCenteredSuccessModal('enroll-success-modal', 'data-close-enroll-modal', 'enroll-modal-copy-btn', 'enroll-modal-ref', enrollSuccEl);
+    const openEnrollSuccessModal = openEnrollSuccessModalGlobal;
     const showEnrollModal = ({ mode, kicker, title, refLabel, refVal, courseTitle, statusText, note, msgNodes }) => {
       const mKicker = document.getElementById('enroll-modal-kicker');
       const mTitle = document.getElementById('enroll-modal-title');
