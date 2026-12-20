@@ -278,10 +278,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ───── Courses Carousel & Filters ─────
-  const carousel = document.getElementById('courses-carousel');
-  const prevBtn = document.getElementById('carousel-prev');
-  const nextBtn = document.getElementById('carousel-next');
+  // ───── Courses Centered Grid, Progressive Row Loading & Filters ─────
+  const coursesSection = document.getElementById('courses');
+  const coursesGrid = document.getElementById('courses-grid');
   const searchInput = document.getElementById('course-search');
   const catButtons = document.querySelectorAll('.course-cat-btn');
   const courseCards = document.querySelectorAll('[data-course-card]');
@@ -289,27 +288,65 @@ document.addEventListener('DOMContentLoaded', () => {
   const emptyMsgEl = document.getElementById('courses-empty-msg');
   const resetBtn = document.getElementById('courses-reset');
   const countLabel = document.getElementById('course-count-label');
+  const moreWrap = document.getElementById('courses-more-wrap');
+  const toggleBtn = document.getElementById('courses-toggle-btn');
+  const toggleLabel = document.getElementById('courses-toggle-label');
+  const toggleBadge = document.getElementById('courses-toggle-badge');
+  const toggleIcon = document.getElementById('courses-toggle-icon');
+  const showingMeta = document.getElementById('courses-showing-meta');
 
-  let activeCategory = 'All Courses';
-
-  const updateScrollButtons = () => {
-    if (!carousel || !prevBtn || !nextBtn) return;
-    prevBtn.disabled = carousel.scrollLeft <= 4;
-    nextBtn.disabled = carousel.scrollLeft + carousel.clientWidth >= carousel.scrollWidth - 4;
+  const getCoursesPerRow = () => {
+    const w = window.innerWidth;
+    if (w >= 1280) return 4;
+    if (w >= 1024) return 3;
+    if (w >= 640) return 2;
+    return 1;
   };
 
-  const filterCourses = () => {
+  let activeCategory = 'All Courses';
+  let visibleRows = 1;
+  let lastPerRow = getCoursesPerRow();
+
+  const clearCardReveal = (card) => {
+    card.classList.remove('course-card-reveal');
+    card.style.animationDelay = '';
+  };
+
+  const renderCourses = (animateFromIndex = -1) => {
     const q = (searchInput?.value || '').trim().toLowerCase();
-    let visibleCount = 0;
+    const matchedCards = [];
 
     courseCards.forEach((card) => {
       const cat = card.getAttribute('data-category') || '';
       const text = card.getAttribute('data-search') || '';
       const matchCat = activeCategory === 'All Courses' || (cat !== '' && cat === activeCategory);
       const matchQuery = !q || text.includes(q);
-      const show = matchCat && matchQuery;
-      card.classList.toggle('hidden', !show);
-      if (show) visibleCount++;
+      if (matchCat && matchQuery) {
+        matchedCards.push(card);
+      } else {
+        card.classList.add('hidden');
+        clearCardReveal(card);
+      }
+    });
+
+    const perRow = getCoursesPerRow();
+    lastPerRow = perRow;
+    const totalMatched = matchedCards.length;
+    const maxVisible = visibleRows * perRow;
+    const shownCount = Math.min(totalMatched, maxVisible);
+    const remaining = Math.max(0, totalMatched - shownCount);
+
+    matchedCards.forEach((card, idx) => {
+      const shouldShow = idx < maxVisible;
+      card.classList.toggle('hidden', !shouldShow);
+      if (shouldShow && animateFromIndex >= 0 && idx >= animateFromIndex) {
+        clearCardReveal(card);
+        void card.offsetWidth;
+        card.style.animationDelay = `${(idx - animateFromIndex) * 55}ms`;
+        card.classList.add('course-card-reveal');
+      } else if (!shouldShow) {
+        clearCardReveal(card);
+      }
     });
 
     if (emptyMsgEl) {
@@ -325,14 +362,60 @@ document.addEventListener('DOMContentLoaded', () => {
       resetBtn.classList.toggle('hidden', courseCards.length === 0);
     }
 
-    if (emptyBox) emptyBox.classList.toggle('hidden', visibleCount > 0);
-    if (carousel) carousel.classList.toggle('hidden', visibleCount === 0);
+    if (emptyBox) emptyBox.classList.toggle('hidden', totalMatched > 0);
+    if (coursesGrid) coursesGrid.classList.toggle('hidden', totalMatched === 0);
     if (countLabel) {
-      countLabel.textContent = `${visibleCount} ${visibleCount === 1 ? 'course' : 'courses'}`;
+      countLabel.textContent = `${totalMatched} ${totalMatched === 1 ? 'course' : 'courses'}`;
     }
-    if (carousel) carousel.scrollTo({ left: 0 });
-    requestAnimationFrame(updateScrollButtons);
+
+    if (moreWrap && toggleBtn) {
+      const needsToggle = totalMatched > perRow;
+      moreWrap.classList.toggle('hidden', !needsToggle);
+      moreWrap.classList.toggle('flex', needsToggle);
+
+      if (needsToggle) {
+        if (remaining > 0) {
+          const nextBatch = Math.min(perRow, remaining);
+          toggleBtn.setAttribute('aria-expanded', 'false');
+          if (toggleLabel) toggleLabel.textContent = 'Show More Courses';
+          if (toggleBadge) {
+            toggleBadge.textContent = `+${nextBatch}`;
+            toggleBadge.classList.remove('hidden');
+          }
+          if (toggleIcon) toggleIcon.classList.remove('rotate-180');
+          if (showingMeta) showingMeta.textContent = `Showing ${shownCount} of ${totalMatched} courses`;
+        } else {
+          toggleBtn.setAttribute('aria-expanded', 'true');
+          if (toggleLabel) toggleLabel.textContent = 'Show Less';
+          if (toggleBadge) toggleBadge.classList.add('hidden');
+          if (toggleIcon) toggleIcon.classList.add('rotate-180');
+          if (showingMeta) showingMeta.textContent = `Showing all ${totalMatched} courses`;
+        }
+      }
+    }
   };
+
+  const filterCourses = () => {
+    visibleRows = 1;
+    renderCourses();
+  };
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const isExpandedAll = toggleBtn.getAttribute('aria-expanded') === 'true';
+      if (isExpandedAll) {
+        visibleRows = 1;
+        renderCourses();
+        if (coursesSection && coursesSection.getBoundingClientRect().top < 0) {
+          coursesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        const prevCount = visibleRows * getCoursesPerRow();
+        visibleRows += 1;
+        renderCourses(prevCount);
+      }
+    });
+  }
 
   catButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -357,13 +440,15 @@ document.addEventListener('DOMContentLoaded', () => {
       catButtons[0]?.click();
     });
   }
-  if (carousel) {
-    carousel.addEventListener('scroll', updateScrollButtons, { passive: true });
-    window.addEventListener('resize', updateScrollButtons);
-    updateScrollButtons();
+  if (coursesGrid) {
+    renderCourses();
+    window.addEventListener('resize', () => {
+      const currentPerRow = getCoursesPerRow();
+      if (currentPerRow !== lastPerRow) {
+        renderCourses();
+      }
+    });
   }
-  if (prevBtn && carousel) prevBtn.addEventListener('click', () => carousel.scrollBy({ left: -300, behavior: 'smooth' }));
-  if (nextBtn && carousel) nextBtn.addEventListener('click', () => carousel.scrollBy({ left: 300, behavior: 'smooth' }));
 
   // ───── Certificate Tabs & Live Preview ─────
   const certTabs = document.querySelectorAll('[data-cert-tab]');

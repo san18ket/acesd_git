@@ -490,25 +490,9 @@ foreach ($activeCourses as $course) {
       </div>
 
       <div class="flex items-center gap-2">
-        <span id="course-count-label" class="mr-1 text-xs font-medium text-[#74716c]">
+        <span id="course-count-label" class="rounded-full border border-[#d9d6d0] bg-white/80 px-3 py-1 text-xs font-medium text-[#74716c]">
           <?= $courseCount ?> <?= $courseCount === 1 ? 'course' : 'courses' ?>
         </span>
-        <button
-          type="button"
-          id="carousel-prev"
-          aria-label="Previous courses"
-          class="grid size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <i data-lucide="chevron-left" class="size-4"></i>
-        </button>
-        <button
-          type="button"
-          id="carousel-next"
-          aria-label="Next courses"
-          class="grid size-9 cursor-pointer place-items-center rounded-full border border-[#d9d6d0] bg-white text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <i data-lucide="chevron-right" class="size-4"></i>
-        </button>
       </div>
     </div>
 
@@ -521,14 +505,14 @@ foreach ($activeCourses as $course) {
       </button>
     </div>
 
-    <!-- Responsive Horizontal Carousel (Mobile, Tablet & Desktop) -->
-    <div id="courses-carousel" class="mt-7 <?= $courseCount === 0 ? 'hidden' : 'flex gap-4 snap-x snap-mandatory overflow-x-auto pb-3' ?> [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <!-- Responsive Centered Grid with Progressive Row Loading -->
+    <div id="courses-grid" class="mt-7 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-5' ?>">
       <?php foreach ($courseViewItems as $item): ?>
         <article
           data-course-card
           data-category="<?= e($item['category_slug']) ?>"
           data-search="<?= e($item['search_blob']) ?>"
-          class="group grid w-[82vw] max-w-[310px] shrink-0 snap-start grid-rows-2 overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 backdrop-blur-xs shadow-[0_4px_16px_-12px_rgba(23,23,23,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1C5973]/45 hover:shadow-[0_14px_28px_-14px_rgba(28,89,115,0.22)] sm:w-[290px] lg:w-[285px]"
+          class="course-grid-card group grid shrink-0 grid-rows-2 overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 backdrop-blur-xs shadow-[0_4px_16px_-12px_rgba(23,23,23,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1C5973]/45 hover:shadow-[0_14px_28px_-14px_rgba(28,89,115,0.22)]"
         >
           <div class="relative flex h-full min-h-[188px] items-center justify-center overflow-hidden bg-[#142630] p-2">
             <?php if ($item['thumb_url'] !== ''): ?>
@@ -606,6 +590,23 @@ foreach ($activeCourses as $course) {
           </div>
         </article>
       <?php endforeach; ?>
+    </div>
+
+    <div id="courses-more-wrap" class="mt-9 hidden flex-col items-center justify-center gap-2.5">
+      <button
+        type="button"
+        id="courses-toggle-btn"
+        aria-expanded="false"
+        aria-controls="courses-grid"
+        class="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full border border-[#1C5973]/30 bg-white px-6 py-2.5 text-sm font-semibold text-[#1C5973] shadow-[0_6px_18px_-10px_rgba(28,89,115,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973] hover:bg-[#1C5973] hover:text-white hover:shadow-[0_12px_24px_-12px_rgba(28,89,115,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973]"
+      >
+        <span id="courses-toggle-label">Show More Courses</span>
+        <span id="courses-toggle-badge" class="inline-flex items-center rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-xs font-semibold text-[#1C5973] transition-colors group-hover:bg-white/20 group-hover:text-white"></span>
+        <span id="courses-toggle-icon" class="inline-flex items-center transition-transform duration-300">
+          <i data-lucide="chevron-down" class="size-4"></i>
+        </span>
+      </button>
+      <p id="courses-showing-meta" class="text-xs font-medium text-[#74716c]"></p>
     </div>
   </div>
 </section>

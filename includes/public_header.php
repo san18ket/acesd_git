@@ -15,7 +15,6 @@ $certHref        = $homeBase . '#certificate';
 $contactHref     = $homeBase . '#contact';
 $verifyHref      = appUrl('verify-certificate.php');
 $partnerHref     = appUrl('become-a-partner.php');
-$loginHref       = appUrl('student-login.php');
 $instLoginHref   = function_exists('instituteUrl') ? instituteUrl('login.php') : appUrl('institute/login.php');
 $headerSite      = (string)($publicShell['siteName'] ?? 'ACESD');
 $headerLogo      = (string)($publicShell['logoAssetUrl'] ?? appUrl('assets/images/acesd-logo.jpg'));
@@ -24,7 +23,6 @@ $headerEnroll    = (string)($publicShell['enrollHref'] ?? appUrl('enroll.php'));
 $isCoursesActive = $activePage === 'syllabus';
 $isVerifyActive  = $activePage === 'verify-certificate';
 $isPartnerActive = $activePage === 'become-a-partner';
-$isLoginActive   = $activePage === 'student-login';
 $isEnrollActive  = $activePage === 'enroll';
 ?>
   <header id="acesd-header" class="n3-drop sticky top-0 z-50">
@@ -84,14 +82,6 @@ $isEnrollActive  = $activePage === 'enroll';
         </ul>
 
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <a
-            href="<?= e($loginHref) ?>"
-            <?= $isLoginActive ? 'aria-current="page"' : '' ?>
-            class="hidden h-9.5 items-center whitespace-nowrap rounded-full border border-[#d9d6d0] bg-white px-3 text-[12.5px] xl:text-[13px] transition-colors duration-200 hover:border-[#1C5973] hover:text-[#1C5973] md:inline-flex <?= $isLoginActive ? 'border-[#1C5973] font-semibold text-[#1C5973]' : 'font-medium text-[#171717]' ?>"
-          >
-            Student Login
-          </a>
-
           <a
             href="<?= e($instLoginHref) ?>"
             class="hidden h-9.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#1C5973]/25 bg-[#1C5973]/8 px-3 text-[12.5px] xl:text-[13px] font-medium text-[#1C5973] transition-colors duration-200 hover:bg-[#1C5973] hover:text-white md:inline-flex"
@@ -166,12 +156,7 @@ $isEnrollActive  = $activePage === 'enroll';
               class="mobile-nav-link flex h-11 items-center text-[15.5px] text-[#171717]"
             >Contact</a>
           </li>
-          <li class="mt-2 grid grid-cols-1 gap-2 border-t border-[#171717]/10 pt-3 sm:grid-cols-3">
-            <a
-              href="<?= e($loginHref) ?>"
-              <?= $isLoginActive ? 'aria-current="page"' : '' ?>
-              class="mobile-nav-link flex h-11 items-center justify-center rounded-xl border border-[#d9d6d0] bg-white px-4 text-[14.5px] font-medium text-[#171717]"
-            >Student Login</a>
+          <li class="mt-2 grid grid-cols-1 gap-2 border-t border-[#171717]/10 pt-3 sm:grid-cols-2">
             <a
               href="<?= e($instLoginHref) ?>"
               class="mobile-nav-link flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#1C5973]/30 bg-[#1C5973]/10 px-4 text-[14.5px] font-semibold text-[#1C5973]"
