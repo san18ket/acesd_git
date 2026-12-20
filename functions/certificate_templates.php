@@ -23,27 +23,189 @@ function getCertificatePrivateAssetsDir(): string
     return $dir;
 }
 
+/**
+ * Exact historical v1 settings (from original_certificate_v1_archive.html).
+ * Used ONLY when rendering locked historical v1 certificate snapshots so issued
+ * records remain visually unchanged.
+ */
+function getCertificateTemplateV1Defaults(): array
+{
+    return [
+        'layout_version'           => 1,
+        'base_design'              => 'original_certificate_html_v1',
+        // A. Branding & Organization
+        'header_logo_asset'        => 'builtin',
+        'header_logo_visible'      => true,
+        'header_logo_x'            => '92.250',
+        'header_logo_y'            => '20.5',
+        'header_logo_width'        => '25.5',
+        'header_logo_height'       => '20.053',
+        'org_name_english'         => 'Association for Computer Education and Skill Development',
+        'org_name_hindi'           => 'संगणक शिक्षा एवं कौशल विकास समिती',
+        'org_ribbon_bg'            => '#0070A3',
+        'org_ribbon_text_color'    => '#ffffff',
+        'org_heading_font_size'    => '5.5',
+        'org_hindi_font_size'      => '5.15',
+        'org_hindi_color'          => '#0070A3',
+        'org_reg_line_1'           => 'An autonomous technical training institute registered under Indian trust act 1950 article 29.',
+        'org_reg_line_2'           => 'Incorporated under the Ministry of Corporate Affairs, Govt. of India.',
+        'org_reg_color'            => '#00638e',
+        'org_reg_font_size'        => '3.85',
+        // B. Repeating Text Watermark
+        'text_watermark_enabled'     => true,
+        'text_watermark_text'        => 'ACESD',
+        'text_watermark_font_family' => 'Arial, sans-serif',
+        'text_watermark_font_size'   => '2.05',
+        'text_watermark_font_weight' => '700',
+        'text_watermark_color'       => '#536c65',
+        'text_watermark_opacity'     => '0.09',
+        'text_watermark_spacing_x'   => '9.5',
+        'text_watermark_spacing_y'   => '2.65',
+        'text_watermark_pos_x'       => '17',
+        'text_watermark_pos_y'       => '17',
+        'text_watermark_rect_x'      => '18.8',
+        'text_watermark_rect_y'      => '18.8',
+        'text_watermark_rect_w'      => '172.4',
+        'text_watermark_rect_h'      => '259.4',
+        // C. Central Logo Watermark
+        'logo_watermark_asset'     => 'builtin',
+        'logo_watermark_enabled'   => true,
+        'logo_watermark_width'     => '108',
+        'logo_watermark_height'    => '87.882',
+        'logo_watermark_opacity'   => '0.13',
+        'logo_watermark_pos_x'     => '51.0',
+        'logo_watermark_pos_y'     => '104.559',
+        'logo_watermark_grayscale' => false,
+        // D. Certificate Static Content & Placeholders
+        'label_reg_no'           => 'Reg No. :',
+        'label_enroll_no'        => 'Enroll. No. :',
+        'label_date'             => 'Date :',
+        'label_place'            => 'Place :',
+        'default_place'          => 'Nagpur, Maharashtra',
+        'date_format'            => 'd F Y',
+        'accreditation_heading'  => 'ACCREDITATION',
+        'intro_sentence'         => 'The Training Institute ACESD has Examined',
+        'student_name_tpl'       => '{{student_name}}',
+        'course_completion_line' => 'has completed training in {{course_name}} and passed with',
+        'grade_line'             => '{{grade}} Grade.',
+        'award_wording_line_1'   => 'Hereby, The Association of Computer Education and Skill',
+        'award_wording_line_2'   => 'Development awards this Diploma/Certificate to the ward.',
+        'qr_label'               => 'Verify Student Details',
+        'director_designation'   => 'Director of ACESD',
+        'grading_footer_text'    => 'A+, A indicates excellent performance. B+, B indicates good performance. C+, C indicates satisfactory performance.',
+        // E & F. Typography
+        'body_font_family'          => "'Times New Roman', Georgia, serif",
+        'hindi_font_family'         => "'Nirmala UI', 'Mangal', 'Noto Sans Devanagari', sans-serif",
+        'accreditation_font_size'   => '8.2',
+        'accreditation_color'       => '#454545',
+        'accreditation_stroke'      => '#454545',
+        'accreditation_stroke_w'    => '0.14',
+        'accreditation_y'           => '112',
+        'intro_font_size'           => '5.1',
+        'intro_font_weight'         => '700',
+        'intro_color'               => '#111111',
+        'intro_y'                   => '129',
+        'intro_text_length'         => '132',
+        'student_name_font_family'  => "'ACESDMedievalSharp', 'MedievalSharp', Georgia, serif",
+        'student_name_font_size'    => '11.2',
+        'student_name_font_weight'  => '700',
+        'student_name_font_style'   => 'normal',
+        'student_name_color'        => '#2c2c2c',
+        'student_name_align'        => 'middle',
+        'student_name_y'            => '146.5',
+        'student_name_stroke_w'     => '0.24',
+        'student_name_letter_spacing' => '0',
+        'course_font_size'          => '5.4',
+        'course_color'              => '#111111',
+        'course_y'                  => '160',
+        'course_text_length'        => '150',
+        'grade_y'                   => '169',
+        'award_line_1_y'            => '180',
+        'award_line_2_y'            => '189',
+        'award_text_length'         => '158',
+        'meta_font_size'            => '4.1',
+        'meta_color'                => '#111111',
+        'reg_no_x'                  => '24',
+        'reg_no_y'                  => '82',
+        'enroll_no_x'               => '24',
+        'enroll_no_y'               => '89',
+        'date_x'                    => '128',
+        'date_y'                    => '82',
+        'place_x'                   => '128',
+        'place_y'                   => '89',
+        // G. Director Signature
+        'signature_asset'           => '',
+        'signature_enabled'         => true,
+        'signature_x'               => '142',
+        'signature_y'               => '232',
+        'signature_width'           => '36',
+        'signature_height'          => '17',
+        'signature_line_x1'         => '135',
+        'signature_line_x2'         => '185',
+        'signature_line_y'          => '251',
+        'signature_line_color'      => '#454545',
+        'director_label_x'          => '160',
+        'director_label_y'          => '257',
+        'director_label_font_size'  => '4',
+        // H. Border & Layout
+        'border_asset'              => 'builtin',
+        'border_visible'            => true,
+        'border_x'                  => '4.8',
+        'border_y'                  => '4.8',
+        'border_width'              => '200.4',
+        'border_height'             => '287.4',
+        'inner_border_visible'      => true,
+        'inner_border_x'            => '18.2',
+        'inner_border_y'            => '18.2',
+        'inner_border_w'            => '173.6',
+        'inner_border_h'            => '260.6',
+        'inner_border_color'        => '#0070A3',
+        'inner_border_width'        => '.48',
+        'inner_border_dash'         => '.05 1.05',
+        'footer_divider_width'      => '120',
+        'footer_divider_y'          => '267',
+        'footer_divider_thickness'  => '1',
+        'footer_divider_color'      => '#454545',
+        'footer_text_y'             => '273.5',
+        'footer_text_font_size'     => '3.15',
+        'footer_text_length'        => '150',
+        'qr_x'                      => '24',
+        'qr_y'                      => '222',
+        'qr_size'                   => '31',
+        'qr_color'                  => '#111111',
+        'qr_label_offset_y'         => '3.0',
+        'qr_label_text_length'      => '24.297',
+        'org_text_length'           => '147',
+        'layout_locked'             => true,
+    ];
+}
+
+/**
+ * Canonical approved v2 settings (exact measurements from finalized certificate (1).html).
+ */
 function getDefaultCertificateTemplateSettings(): array
 {
     return [
+        'layout_version'           => 2,
+        'base_design'              => 'approved_certificate_html_v2',
         // A. Branding & Organization
-        'header_logo_asset'       => 'builtin',
-        'header_logo_visible'     => true,
-        'header_logo_x'           => '92.250',
-        'header_logo_y'           => '20.5',
-        'header_logo_width'       => '25.5',
-        'header_logo_height'      => '20.053',
-        'org_name_english'        => 'Association for Computer Education and Skill Development',
-        'org_name_hindi'          => 'संगणक शिक्षा एवं कौशल विकास समिती',
-        'org_ribbon_bg'           => '#0070A3',
-        'org_ribbon_text_color'   => '#ffffff',
-        'org_heading_font_size'   => '5.5',
-        'org_hindi_font_size'     => '5.15',
-        'org_hindi_color'         => '#0070A3',
-        'org_reg_line_1'          => 'An autonomous technical training institute registered under Indian trust act 1950 article 29.',
-        'org_reg_line_2'          => 'Incorporated under the Ministry of Corporate Affairs, Govt. of India.',
-        'org_reg_color'           => '#00638e',
-        'org_reg_font_size'       => '3.85',
+        'header_logo_asset'        => 'builtin',
+        'header_logo_visible'      => true,
+        'header_logo_x'            => '92.250',
+        'header_logo_y'            => '20.5',
+        'header_logo_width'        => '25.5',
+        'header_logo_height'       => '20.053',
+        'org_name_english'         => 'Association for Computer Education and Skill Development',
+        'org_name_hindi'           => 'संगणक शिक्षा एवं कौशल विकास समिती',
+        'org_ribbon_bg'            => '#0070A3',
+        'org_ribbon_text_color'    => '#ffffff',
+        'org_heading_font_size'    => '5.5',
+        'org_hindi_font_size'      => '5.15',
+        'org_hindi_color'          => '#0070A3',
+        'org_reg_line_1'           => 'An autonomous technical training institute registered under Indian trust act 1950 article 29.',
+        'org_reg_line_2'           => 'Incorporated under the Ministry of Corporate Affairs, Govt. of India.',
+        'org_reg_color'            => '#00638e',
+        'org_reg_font_size'        => '3.85',
 
         // B. Repeating Text Watermark
         'text_watermark_enabled'     => true,
@@ -57,6 +219,10 @@ function getDefaultCertificateTemplateSettings(): array
         'text_watermark_spacing_y'   => '2.65',
         'text_watermark_pos_x'       => '17',
         'text_watermark_pos_y'       => '17',
+        'text_watermark_rect_x'      => '16.4',
+        'text_watermark_rect_y'      => '17.5',
+        'text_watermark_rect_w'      => '177.2',
+        'text_watermark_rect_h'      => '262.5',
 
         // C. Central Logo Watermark
         'logo_watermark_asset'     => 'builtin',
@@ -87,47 +253,109 @@ function getDefaultCertificateTemplateSettings(): array
         'grading_footer_text'    => 'A+, A indicates excellent performance. B+, B indicates good performance. C+, C indicates satisfactory performance.',
 
         // E & F. Typography
-        'body_font_family'         => "'Times New Roman', Georgia, serif",
-        'hindi_font_family'        => "'Nirmala UI', 'Mangal', 'Noto Sans Devanagari', sans-serif",
-        'accreditation_font_size'  => '8.2',
-        'accreditation_color'      => '#454545',
-        'intro_font_size'          => '5.1',
-        'intro_color'              => '#111111',
-        'student_name_font_family' => "'ACESDMedievalSharp', 'MedievalSharp', Georgia, serif",
-        'student_name_font_size'   => '11.2',
-        'student_name_font_weight' => '700',
-        'student_name_color'       => '#2c2c2c',
-        'student_name_align'       => 'middle',
-        'student_name_y'           => '146.5',
-        'course_font_size'         => '5.4',
-        'course_color'             => '#111111',
-        'meta_font_size'           => '4.1',
-        'meta_color'               => '#111111',
+        'body_font_family'          => "'Times New Roman', Georgia, serif",
+        'hindi_font_family'         => "'Nirmala UI', 'Mangal', 'Noto Sans Devanagari', sans-serif",
+        'accreditation_font_size'   => '8.5',
+        'accreditation_color'       => '#101014',
+        'accreditation_stroke'      => '#111111',
+        'accreditation_stroke_w'    => '0.22',
+        'accreditation_y'           => '118.5',
+        'intro_font_size'           => '6.4',
+        'intro_font_weight'         => '700',
+        'intro_color'               => '#101014',
+        'intro_y'                   => '149',
+        'intro_text_length'         => '124',
+        'student_name_font_family'  => "'ACESDCormorantGaramond', 'Cormorant Garamond', Georgia, serif",
+        'student_name_font_size'    => '13.4',
+        'student_name_font_weight'  => '700',
+        'student_name_font_style'   => 'italic',
+        'student_name_color'        => '#000000',
+        'student_name_align'        => 'middle',
+        'student_name_y'            => '163.6',
+        'student_name_stroke_w'     => '0.24',
+        'student_name_letter_spacing' => '0.1',
+        'course_font_size'          => '6.4',
+        'course_color'              => '#101014',
+        'course_y'                  => '176',
+        'course_text_length'        => '151',
+        'grade_y'                   => '185.5',
+        'award_line_1_y'            => '195',
+        'award_line_2_y'            => '204',
+        'award_text_length'         => '160',
+        'meta_font_size'            => '4.8',
+        'meta_color'                => '#101014',
+        'reg_no_x'                  => '23.5',
+        'reg_no_y'                  => '88.7',
+        'enroll_no_x'               => '23.5',
+        'enroll_no_y'               => '96',
+        'date_x'                    => '128',
+        'date_y'                    => '89.2',
+        'place_x'                   => '125',
+        'place_y'                   => '97',
 
         // G. Director Signature
-        'signature_asset'      => '',
-        'signature_enabled'    => true,
-        'signature_x'          => '142',
-        'signature_y'          => '232',
-        'signature_width'      => '36',
-        'signature_height'     => '17',
-        'signature_line_color' => '#454545',
+        'signature_asset'           => '',
+        'signature_enabled'         => true,
+        'signature_x'               => '142.5',
+        'signature_y'               => '235.5',
+        'signature_width'           => '36',
+        'signature_height'          => '17',
+        'signature_line_x1'         => '139',
+        'signature_line_x2'         => '182',
+        'signature_line_y'          => '253.5',
+        'signature_line_color'      => '#454545',
+        'director_label_x'          => '160.5',
+        'director_label_y'          => '260',
+        'director_label_font_size'  => '4.8',
 
         // H. Border & Layout
-        'border_asset'             => 'builtin',
-        'border_visible'           => true,
-        'inner_border_visible'     => true,
-        'inner_border_color'       => '#0070A3',
-        'inner_border_width'       => '.48',
-        'inner_border_dash'        => '.05 1.05',
-        'footer_divider_width'     => '120',
-        'footer_divider_thickness' => '1',
-        'footer_divider_color'     => '#454545',
-        'qr_x'                     => '24',
-        'qr_y'                     => '222',
-        'qr_size'                  => '31',
-        'layout_locked'            => true,
+        'border_asset'              => 'builtin',
+        'border_visible'            => true,
+        'border_x'                  => '2',
+        'border_y'                  => '2',
+        'border_width'              => '206',
+        'border_height'             => '293',
+        'inner_border_visible'      => true,
+        'inner_border_x'            => '16',
+        'inner_border_y'            => '17',
+        'inner_border_w'            => '178',
+        'inner_border_h'            => '263.5',
+        'inner_border_color'        => '#0070A3',
+        'inner_border_width'        => '.48',
+        'inner_border_dash'         => '.05 1.05',
+        'footer_divider_width'      => '120',
+        'footer_divider_y'          => '272.5',
+        'footer_divider_thickness'  => '1',
+        'footer_divider_color'      => '#454545',
+        'footer_text_y'             => '277.5',
+        'footer_text_font_size'     => '3.15',
+        'footer_text_length'        => '154',
+        'qr_x'                      => '23.5',
+        'qr_y'                      => '226.5',
+        'qr_size'                   => '38',
+        'qr_color'                  => '#101014',
+        'qr_label_offset_y'         => '0',
+        'qr_label_text_length'      => '30',
+        'org_text_length'           => '147',
+        'layout_locked'             => true,
     ];
+}
+
+/**
+ * Merge stored template settings onto the matching layout baseline (v1 for locked
+ * historical v1 snapshots, approved v2 for current and new templates).
+ */
+function mergeCertificateTemplateSettingsWithBase(array $stored, string $rowBaseDesign = ''): array
+{
+    $explicitBase = (string)($stored['base_design'] ?? $rowBaseDesign);
+    $explicitVer  = isset($stored['layout_version']) ? (int)$stored['layout_version'] : 0;
+
+    $isLegacyV1 = ($explicitVer === 1)
+        || ($explicitBase === 'original_certificate_html_v1' && $explicitVer !== 2)
+        || ($explicitVer === 0 && $explicitBase === '' && !isset($stored['border_x']));
+
+    $base = $isLegacyV1 ? getCertificateTemplateV1Defaults() : getDefaultCertificateTemplateSettings();
+    return array_merge($base, $stored);
 }
 
 function getSupportedCertificatePlaceholders(): array
@@ -159,9 +387,11 @@ function getAllowedCertificateBodyFonts(): array
 function getAllowedCertificateStudentFonts(): array
 {
     return [
-        "'ACESDMedievalSharp', 'MedievalSharp', Georgia, serif" => 'MedievalSharp Blackletter (Local Host — Closest Open Alternative)',
-        "'Times New Roman', Georgia, serif"                       => 'Times New Roman Bold Serif',
-        'Georgia, serif'                                          => 'Georgia Classic Serif',
+        "'ACESDCormorantGaramond', 'Cormorant Garamond', Georgia, serif" => 'Cormorant Garamond Bold Italic (Approved SIL OFL — Local Host)',
+        "'ACESDAlmendra', 'Almendra', Georgia, serif"                    => 'Almendra Bold Italic (Previous SIL OFL Option — Local Host)',
+        "'ACESDMedievalSharp', 'MedievalSharp', Georgia, serif"          => 'MedievalSharp (Legacy v1 Snapshot Font — Local Host)',
+        "'Times New Roman', Georgia, serif"                              => 'Times New Roman Bold Serif',
+        'Georgia, serif'                                                 => 'Georgia Classic Serif',
     ];
 }
 
@@ -361,6 +591,19 @@ function sanitizeAndValidateCertificateTemplateSettings(array $raw, ?array $base
         $sf = trim((string)$raw['student_name_font_family']);
         if (array_key_exists($sf, getAllowedCertificateStudentFonts())) {
             $out['student_name_font_family'] = $sf;
+            if (str_contains($sf, 'CormorantGaramond')) {
+                $out['student_name_font_style'] = 'italic';
+                $out['student_name_stroke_w'] = '0.24';
+                $out['student_name_letter_spacing'] = '0.1';
+            } elseif (str_contains($sf, 'Almendra')) {
+                $out['student_name_font_style'] = 'italic';
+                $out['student_name_stroke_w'] = '0';
+                $out['student_name_letter_spacing'] = '0';
+            } else {
+                $out['student_name_font_style'] = 'normal';
+                $out['student_name_stroke_w'] = str_contains($sf, 'MedievalSharp') ? '0.24' : '0';
+                $out['student_name_letter_spacing'] = '0';
+            }
         }
     }
     if (array_key_exists('text_watermark_font_family', $raw)) {
@@ -417,7 +660,7 @@ function sanitizeAndValidateCertificateTemplateSettings(array $raw, ?array $base
         'signature_width'         => [14.0, 75.0, 2],
         'signature_height'        => [6.0, 40.0, 2],
         'signature_x'             => [110.0, 175.0, 2],
-        'signature_y'             => [215.0, 246.0, 2],
+        'signature_y'             => [215.0, 250.0, 2],
         'inner_border_width'      => [0.1, 2.0, 2],
         'footer_divider_width'    => [40.0, 170.0, 1],
         'footer_divider_thickness' => [0.2, 3.0, 2],
@@ -432,7 +675,7 @@ function sanitizeAndValidateCertificateTemplateSettings(array $raw, ?array $base
     $lockedBounds = [
         'header_logo_x'   => [20.0, 165.0, 3],
         'header_logo_y'   => [18.5, 36.0, 3],
-        'student_name_y'  => [132.0, 154.0, 2],
+        'student_name_y'  => [132.0, 170.0, 2],
         'qr_x'            => [20.0, 165.0, 2],
         'qr_y'            => [200.0, 245.0, 2],
         'qr_size'         => [18.0, 46.0, 2],
@@ -468,7 +711,7 @@ function getPublishedCertificateTemplate(?PDO $pdo = null): array
         if ($row) {
             $decoded = json_decode((string)$row['settings_json'], true);
             $row['settings'] = is_array($decoded)
-                ? array_merge(getDefaultCertificateTemplateSettings(), $decoded)
+                ? mergeCertificateTemplateSettingsWithBase($decoded, (string)($row['base_design'] ?? ''))
                 : getDefaultCertificateTemplateSettings();
             return $row;
         }
@@ -477,10 +720,10 @@ function getPublishedCertificateTemplate(?PDO $pdo = null): array
     }
     return [
         'id'             => 0,
-        'version_number' => 1,
-        'version_label'  => 'Original Approved ACESD Design',
+        'version_number' => 2,
+        'version_label'  => 'Approved ACESD Design v2',
         'status'         => 'published',
-        'base_design'    => 'original_certificate_html_v1',
+        'base_design'    => 'approved_certificate_html_v2',
         'settings'       => getDefaultCertificateTemplateSettings(),
         'published_at'   => null,
         'created_at'     => null,
@@ -502,7 +745,7 @@ function getDraftCertificateTemplate(?PDO $pdo = null): array
         if ($row) {
             $decoded = json_decode((string)$row['settings_json'], true);
             $row['settings'] = is_array($decoded)
-                ? array_merge(getDefaultCertificateTemplateSettings(), $decoded)
+                ? mergeCertificateTemplateSettingsWithBase($decoded, (string)($row['base_design'] ?? ''))
                 : getDefaultCertificateTemplateSettings();
             return $row;
         }
@@ -542,6 +785,7 @@ function saveCertificateTemplateDraft(array $input, int $adminId, string $label 
     $json = json_encode($check['settings'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $cleanLabel = mb_substr(trim($label) !== '' ? trim($label) : 'Draft Template', 0, 150);
     $cleanNotes = mb_substr(trim($notes), 0, 500);
+    $baseDesign = (string)($check['settings']['base_design'] ?? 'approved_certificate_html_v2');
 
     $pdo->beginTransaction();
     try {
@@ -550,10 +794,11 @@ function saveCertificateTemplateDraft(array $input, int $adminId, string $label 
         if ($existingDraft) {
             $pdo->prepare("
                 UPDATE `certificate_template_versions`
-                SET `version_label` = :lbl, `settings_json` = :json, `notes` = :notes, `created_by` = :aid
+                SET `version_label` = :lbl, `base_design` = :bd, `settings_json` = :json, `notes` = :notes, `created_by` = :aid
                 WHERE `id` = :id
             ")->execute([
                 ':lbl'   => $cleanLabel,
+                ':bd'    => $baseDesign,
                 ':json'  => $json,
                 ':notes' => $cleanNotes !== '' ? $cleanNotes : null,
                 ':aid'   => $adminId > 0 ? $adminId : null,
@@ -568,10 +813,11 @@ function saveCertificateTemplateDraft(array $input, int $adminId, string $label 
                 INSERT INTO `certificate_template_versions`
                 (`version_number`, `version_label`, `status`, `base_design`, `settings_json`, `notes`, `created_by`)
                 VALUES
-                (:vno, :lbl, 'draft', 'original_certificate_html_v1', :json, :notes, :aid)
+                (:vno, :lbl, 'draft', :bd, :json, :notes, :aid)
             ")->execute([
                 ':vno'   => $vno,
                 ':lbl'   => $cleanLabel,
+                ':bd'    => $baseDesign,
                 ':json'  => $json,
                 ':notes' => $cleanNotes !== '' ? $cleanNotes : null,
                 ':aid'   => $adminId > 0 ? $adminId : null,
@@ -619,6 +865,7 @@ function publishCertificateTemplate(array $input, int $adminId, string $label = 
     $json = json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $cleanLabel = mb_substr(trim($label) !== '' ? trim($label) : 'Published Template', 0, 150);
     $cleanNotes = mb_substr(trim($notes), 0, 500);
+    $baseDesign = (string)($s['base_design'] ?? 'approved_certificate_html_v2');
 
     $pdo->beginTransaction();
     try {
@@ -631,10 +878,11 @@ function publishCertificateTemplate(array $input, int $adminId, string $label = 
             INSERT INTO `certificate_template_versions`
             (`version_number`, `version_label`, `status`, `base_design`, `settings_json`, `notes`, `created_by`, `published_by`, `published_at`)
             VALUES
-            (:vno, :lbl, 'published', 'original_certificate_html_v1', :json, :notes, :aid1, :aid2, NOW())
+            (:vno, :lbl, 'published', :bd, :json, :notes, :aid1, :aid2, NOW())
         ")->execute([
             ':vno'   => $vno,
             ':lbl'   => $cleanLabel === 'Published Template' ? "Published Template v{$vno}" : $cleanLabel,
+            ':bd'    => $baseDesign,
             ':json'  => $json,
             ':notes' => $cleanNotes !== '' ? $cleanNotes : null,
             ':aid1'  => $adminId > 0 ? $adminId : null,
@@ -671,8 +919,8 @@ function publishCertificateTemplate(array $input, int $adminId, string $label = 
 function resetCertificateTemplateToOriginal(int $adminId, bool $publishImmediately = false): array
 {
     $defaults = getDefaultCertificateTemplateSettings();
-    $label    = 'Original Approved ACESD Design';
-    $notes    = 'Reset to original approved certificate.html master layout and text';
+    $label    = 'Approved ACESD Design v2';
+    $notes    = 'Reset to final approved certificate (1).html master layout and Almendra Bold Italic student name typography';
     if ($publishImmediately) {
         return publishCertificateTemplate($defaults, $adminId, $label, $notes);
     }
@@ -695,7 +943,7 @@ function restoreCertificateTemplateVersion(int $versionId, int $adminId, bool $p
     if (!is_array($decoded)) {
         return ['success' => false, 'message' => 'Stored template configuration is invalid.'];
     }
-    $settings = array_merge(getDefaultCertificateTemplateSettings(), $decoded);
+    $settings = mergeCertificateTemplateSettingsWithBase($decoded, (string)($row['base_design'] ?? ''));
     $label    = 'Restored from v' . (int)$row['version_number'] . (!empty($row['version_label']) ? (' (' . $row['version_label'] . ')') : '');
     $notes    = 'Restored from template version #' . (int)$row['version_number'];
 

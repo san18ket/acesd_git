@@ -85,7 +85,7 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
             <div class="flex flex-wrap items-center gap-3 text-xs">
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 font-bold">
                     <i class="fas fa-check-circle"></i> Live Published: v<span id="lblPubVer"><?= $pubVerNo ?></span>
-                    (<?= e((string)($publishedTpl['version_label'] ?? 'Original Approved ACESD Design')) ?>)
+                    (<?= e((string)($publishedTpl['version_label'] ?? 'Approved ACESD Design v2')) ?>)
                 </span>
                 <span id="draftStatusBadge" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold <?= $hasOpenDraft ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600' ?>">
                     <i class="fas fa-pen-ruler"></i>
@@ -93,11 +93,11 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                 </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="btnResetDraft" class="btn btn-xs btn-outline-warning" title="Restore original design settings into draft editor">
-                    <i class="fas fa-rotate-left mr-1"></i> Reset Draft to Original
+                <button type="button" id="btnResetDraft" class="btn btn-xs btn-outline-warning" title="Restore approved certificate (1).html v2 settings into draft editor">
+                    <i class="fas fa-rotate-left mr-1"></i> Reset Draft to Default
                 </button>
-                <button type="button" id="btnResetPublish" class="btn btn-xs btn-outline-danger" title="Reset and immediately publish the exact original certificate.html design">
-                    <i class="fas fa-shield-check mr-1"></i> Reset &amp; Publish Original
+                <button type="button" id="btnResetPublish" class="btn btn-xs btn-outline-danger" title="Reset and immediately publish the final approved certificate (1).html v2 design">
+                    <i class="fas fa-shield-check mr-1"></i> Reset &amp; Publish Default
                 </button>
             </div>
         </div>
@@ -310,9 +310,9 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                         <div class="tpl-sec-card space-y-2.5">
                             <div class="tpl-sec-title"><i class="fas fa-pen-nib text-purple-700"></i> Dynamic Student Name Typography</div>
                             <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
-                                <strong>Font Identification Note:</strong> The sample image in <code>certificate.html</code> was rendered with proprietary <em>Matura MT Script Capitals</em>. For legal local hosting without external CDNs, ACESD hosts open-source <strong>MedievalSharp</strong> (<code>assets/fonts/MedievalSharp.ttf</code>) locally as the closest calligraphic alternative, with automatic scaling for long names and Unicode fallback.
+                                <strong>Approved Student Name Typography:</strong> ACESD self-hosts <strong>Cormorant Garamond Bold Italic (700)</strong> (SIL OFL 1.1, <code>assets/fonts/CormorantGaramond-BoldItalic.ttf</code>, pure black <code>#000000</code>, subtle <code>0.24</code> boldness stroke) locally with zero external CDNs, automatic sizing for long names, and cross-device consistency across Windows, Android, iOS, Linux &amp; cPanel.
                                 <div class="mt-2 bg-white border border-amber-200 rounded-lg p-2 flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-bold text-slate-500 uppercase">Original Sample Reference:</span>
+                                    <span class="text-[10px] font-bold text-slate-500 uppercase">Approved Sample Reference:</span>
                                     <img src="<?= e(adminUrl('certificates/asset.php?builtin=sample_name')) ?>" alt="Original sample Sanket Sidurkar" style="height:24px;width:auto;">
                                 </div>
                             </div>
@@ -325,7 +325,7 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                                 </select>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                <div><label class="tpl-field-label">Size (mm)</label><input type="number" step="0.2" min="7" max="16" name="student_name_font_size" value="<?= e((string)$settings['student_name_font_size']) ?>" class="tpl-input"></div>
+                                <div><label class="tpl-field-label">Size (mm)</label><input type="number" step="0.2" min="7" max="18" name="student_name_font_size" value="<?= e((string)$settings['student_name_font_size']) ?>" class="tpl-input"></div>
                                 <div>
                                     <label class="tpl-field-label">Weight</label>
                                     <select name="student_name_font_weight" class="tpl-input">
@@ -346,7 +346,7 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                             </div>
                             <div>
                                 <label class="tpl-field-label">Baseline Y Position (mm, locked by default)</label>
-                                <input type="number" step="0.5" min="132" max="154" name="student_name_y" value="<?= e((string)$settings['student_name_y']) ?>" class="tpl-input js-lockable">
+                                <input type="number" step="0.2" min="132" max="170" name="student_name_y" value="<?= e((string)$settings['student_name_y']) ?>" class="tpl-input js-lockable">
                             </div>
                         </div>
 
@@ -401,7 +401,7 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                                 <div><label class="tpl-field-label">Width (mm)</label><input type="number" step="0.5" min="14" max="75" name="signature_width" value="<?= e((string)$settings['signature_width']) ?>" class="tpl-input"></div>
                                 <div><label class="tpl-field-label">Height (mm)</label><input type="number" step="0.5" min="6" max="40" name="signature_height" value="<?= e((string)$settings['signature_height']) ?>" class="tpl-input"></div>
                                 <div><label class="tpl-field-label">Pos X (mm)</label><input type="number" step="0.5" min="110" max="175" name="signature_x" value="<?= e((string)$settings['signature_x']) ?>" class="tpl-input"></div>
-                                <div><label class="tpl-field-label">Pos Y (mm)</label><input type="number" step="0.5" min="215" max="246" name="signature_y" value="<?= e((string)$settings['signature_y']) ?>" class="tpl-input"></div>
+                                <div><label class="tpl-field-label">Pos Y (mm)</label><input type="number" step="0.5" min="215" max="250" name="signature_y" value="<?= e((string)$settings['signature_y']) ?>" class="tpl-input"></div>
                                 <div><label class="tpl-field-label">Line Color</label><input type="color" name="signature_line_color" value="<?= e((string)$settings['signature_line_color']) ?>" class="tpl-input h-9 p-1"></div>
                             </div>
                         </div>
@@ -518,7 +518,7 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                             <iframe id="tplPreviewFrame" class="tpl-preview-frame" title="Live Certificate Preview"></iframe>
                         </div>
                         <div class="tpl-preview-shell hidden" id="originalCompareShell">
-                            <div class="text-[11px] font-bold text-slate-700 mb-1.5 px-1">Original Unaltered <code>certificate.html</code> Master Reference</div>
+                            <div class="text-[11px] font-bold text-slate-700 mb-1.5 px-1">Approved Unaltered <code>certificate (1).html</code> Master Reference</div>
                             <iframe id="tplOriginalFrame" class="tpl-preview-frame" src="" title="Original Master Certificate"></iframe>
                         </div>
                     </div>
@@ -765,12 +765,12 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
         });
 
         document.getElementById('btnResetDraft')?.addEventListener('click', () => {
-            if (!confirm('Load all original approved certificate.html settings into your draft editor?')) return;
+            if (!confirm('Load all final approved certificate (1).html (v2) settings into your draft editor?')) return;
             postTemplateAction('reset_original', { publish_immediately: '0' });
         });
 
         document.getElementById('btnResetPublish')?.addEventListener('click', () => {
-            if (!confirm('Reset and immediately PUBLISH the original approved certificate.html design?')) return;
+            if (!confirm('Reset and immediately PUBLISH the final approved certificate (1).html (v2) design?')) return;
             postTemplateAction('reset_original', { publish_immediately: '1' });
         });
 

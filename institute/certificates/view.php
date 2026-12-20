@@ -174,7 +174,7 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
                     <iframe class="icv-iframe" srcdoc="<?= e($iframeDoc) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
                     <p class="text-[11px] text-slate-500 mt-2 mb-0">
                         <i class="fas fa-info-circle mr-1"></i>
-                        When printing on A4 paper, choose Paper Size: <strong>A4</strong>, Orientation: <strong>Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, and enable <strong>Background graphics</strong>.
+                        When printing, select Paper Size: <strong>A4 (not Letter)</strong>, Orientation: <strong>Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, disable <strong>Headers and footers</strong>, and enable <strong>Background graphics</strong>.
                     </p>
                 </div>
             </div>

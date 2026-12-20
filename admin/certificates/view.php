@@ -297,7 +297,7 @@ $csrf     = ensureCsrfToken();
                     <iframe class="cv-iframe" srcdoc="<?= e($iframeDocHtml) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
                     <p class="text-[11px] text-slate-500 mt-2 mb-0">
                         <i class="fas fa-info-circle mr-1"></i>
-                        For true borderless A4 output in your browser print dialog, set Paper: <strong>A4 Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, and enable <strong>Background graphics</strong>. Standard office printers may impose tiny non-printable physical margins.
+                        For exact 2mm margins on A4 output in your browser print dialog, set Paper: <strong>A4 (not Letter)</strong>, Orientation: <strong>Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, disable <strong>Headers and footers</strong>, and enable <strong>Background graphics</strong>. Standard office printers may impose tiny non-printable physical margins.
                     </p>
                 </div>
             </div>

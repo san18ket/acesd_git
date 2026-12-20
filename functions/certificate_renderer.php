@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 /**
  * Single Authoritative Reusable ACESD Certificate Renderer
- * Preserves exact certificate.html SVG geometry, coordinates, margins, A4 portrait dimensions (210mm x 297mm),
- * isolated styling, dynamic placeholder resolution, local MedievalSharp typography, and local QR codes.
+ * Preserves exact approved certificate (1).html SVG geometry, coordinates, margins, A4 portrait dimensions (210mm x 297mm),
+ * isolated styling, dynamic placeholder resolution, local approved Cormorant Garamond Bold Italic typography
+ * (plus legacy Almendra / MedievalSharp for historical snapshot compatibility), and local QR codes.
  */
 
 function escapeCertificateSvgText(string $value): string
@@ -89,26 +90,63 @@ function buildCertificateRenderData(array $source, array $tplSettings): array
 /**
  * Build isolated CSS for the certificate sheet + local @font-face (zero external CDN dependencies).
  */
-function getCertificateRendererCss(bool $forPrintPage = false, bool $embedFontBase64 = false): string
+function getCertificateRendererCss(bool $forPrintPage = false, bool $embedFontBase64 = false, string $artworkHtml = ''): string
 {
-    $fontSrcCss = "url('" . htmlspecialchars(appUrl('assets/fonts/MedievalSharp.ttf'), ENT_QUOTES, 'UTF-8') . "') format('truetype')";
-    if ($embedFontBase64) {
-        $fontDisk = ASSETS_PATH . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . 'MedievalSharp.ttf';
-        if (is_file($fontDisk)) {
-            $bin = @file_get_contents($fontDisk);
-            if ($bin !== false) {
-                $fontSrcCss = "url('data:font/ttf;base64," . base64_encode($bin) . "') format('truetype')";
+    $needCormorant = ($artworkHtml === '') || str_contains($artworkHtml, 'ACESDCormorantGaramond');
+    $needMedieval  = ($artworkHtml === '') || str_contains($artworkHtml, 'ACESDMedievalSharp');
+    $needAlmendra  = ($artworkHtml === '') || str_contains($artworkHtml, 'ACESDAlmendra');
+
+    $fontFaces = [];
+
+    if ($needCormorant) {
+        $cgSrc = "url('" . htmlspecialchars(appUrl('assets/fonts/CormorantGaramond-BoldItalic.ttf'), ENT_QUOTES, 'UTF-8') . "') format('truetype')";
+        if ($embedFontBase64) {
+            $cgDisk = ASSETS_PATH . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . 'CormorantGaramond-BoldItalic.ttf';
+            if (is_file($cgDisk)) {
+                $bin = @file_get_contents($cgDisk);
+                if ($bin !== false) {
+                    $cgSrc = "url('data:font/ttf;base64," . base64_encode($bin) . "') format('truetype')";
+                }
             }
         }
+        $fontFaces[] = "@font-face {\n    font-family: 'ACESDCormorantGaramond';\n    src: {$cgSrc};\n    font-weight: 700;\n    font-style: italic;\n    font-display: block;\n}";
     }
 
+    if ($needAlmendra) {
+        $almSrc = "url('" . htmlspecialchars(appUrl('assets/fonts/Almendra-BoldItalic.ttf'), ENT_QUOTES, 'UTF-8') . "') format('truetype')";
+        if ($embedFontBase64) {
+            $almDisk = ASSETS_PATH . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . 'Almendra-BoldItalic.ttf';
+            if (is_file($almDisk)) {
+                $bin = @file_get_contents($almDisk);
+                if ($bin !== false) {
+                    $almSrc = "url('data:font/ttf;base64," . base64_encode($bin) . "') format('truetype')";
+                }
+            }
+        }
+        $fontFaces[] = "@font-face {\n    font-family: 'ACESDAlmendra';\n    src: {$almSrc};\n    font-weight: 700;\n    font-style: italic;\n    font-display: block;\n}";
+    }
+
+    if ($needMedieval) {
+        $medSrc = "url('" . htmlspecialchars(appUrl('assets/fonts/MedievalSharp.ttf'), ENT_QUOTES, 'UTF-8') . "') format('truetype')";
+        if ($embedFontBase64) {
+            $medDisk = ASSETS_PATH . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . 'MedievalSharp.ttf';
+            if (is_file($medDisk)) {
+                $bin = @file_get_contents($medDisk);
+                if ($bin !== false) {
+                    $medSrc = "url('data:font/ttf;base64," . base64_encode($bin) . "') format('truetype')";
+                }
+            }
+        }
+        $fontFaces[] = "@font-face {\n    font-family: 'ACESDMedievalSharp';\n    src: {$medSrc};\n    font-weight: 400 900;\n    font-style: normal;\n    font-display: block;\n}";
+    }
+
+    $fontFaceCss = implode("\n", $fontFaces);
+
     $css = "
-@font-face {
-    font-family: 'ACESDMedievalSharp';
-    src: {$fontSrcCss};
-    font-weight: 400 900;
-    font-style: normal;
-    font-display: block;
+{$fontFaceCss}
+@page {
+    size: A4 portrait;
+    margin: 0;
 }
 .acesd-cert-stage {
     margin: 0;
@@ -117,16 +155,17 @@ function getCertificateRendererCss(bool $forPrintPage = false, bool $embedFontBa
     justify-content: center;
     align-items: flex-start;
     width: 100%;
+    max-width: 100%;
     font-family: 'Times New Roman', Georgia, serif;
 }
 .acesd-cert-sheet {
     position: relative;
     width: min(210mm, 100%);
+    max-width: 100%;
     aspect-ratio: 210 / 297;
     background: #ffffff;
     box-shadow: 0 3px 18px rgba(0, 0, 0, 0.14);
-    overflow: hidden;
-    flex-shrink: 0;
+    flex-shrink: 1;
     line-height: normal;
     text-align: initial;
 }
@@ -140,44 +179,58 @@ function getCertificateRendererCss(bool $forPrintPage = false, bool $embedFontBa
     height: 100%;
     display: block;
 }
-@page {
-    size: A4 portrait;
-    margin: 0;
-}
 ";
 
     if ($forPrintPage) {
         $css .= "
-html, body {
-    margin: 0;
-    padding: 0;
-    background: #e5e5e5;
-}
 @media print {
     html, body {
-        margin: 0 !important;
-        padding: 0 !important;
         width: 210mm !important;
         height: 297mm !important;
+        min-width: 210mm !important;
+        min-height: 297mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: #ffffff !important;
         display: block !important;
         overflow: hidden !important;
     }
     .acesd-cert-stage {
         display: block !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        max-width: none !important;
         margin: 0 !important;
         padding: 0 !important;
     }
     .acesd-cert-sheet {
+        position: relative !important;
+        display: block !important;
         width: 210mm !important;
         height: 297mm !important;
+        min-width: 210mm !important;
+        min-height: 297mm !important;
         max-width: none !important;
-        box-shadow: none !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        flex: none !important;
         margin: 0 !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
-        print-color-adjust: exact;
-        -webkit-print-color-adjust: exact;
+        padding: 0 !important;
+        box-shadow: none !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+    }
+    .acesd-cert-svg {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        display: block !important;
     }
 }
 ";
@@ -187,18 +240,19 @@ html, body {
 }
 
 /**
- * Render exact certificate artwork SVG wrapped in `.acesd-cert-sheet`.
- * All IDs, viewBox (0 0 210 297), aspect ratio, layers and coordinates match certificate.html.
+ * Render exact canonical certificate artwork SVG wrapped in `.acesd-cert-sheet`.
+ * All coordinates, dimensions, colors, and typography are sourced directly from the
+ * approved v2 template settings (or v1 settings ONLY for locked historical v1 snapshots).
  */
 function renderCertificateArtworkHtml(array $tplSettings, array $certData, array $options = []): string
 {
-    $s = array_merge(getDefaultCertificateTemplateSettings(), $tplSettings);
+    $s = mergeCertificateTemplateSettingsWithBase($tplSettings, (string)($tplSettings['base_design'] ?? ''));
+    $isV1Layout = ((int)($s['layout_version'] ?? 2) === 1);
+    $defaults = $isV1Layout ? getCertificateTemplateV1Defaults() : getDefaultCertificateTemplateSettings();
     $d = buildCertificateRenderData($certData, $s);
     $uidSuffix = substr(md5((string)$d['certificate_id'] . '|' . microtime(true) . '|' . mt_rand()), 0, 8);
     $patternId = 'acesd-microtext-' . $uidSuffix;
     $grayFilterId = 'acesd-wm-gray-' . $uidSuffix;
-
-    $defaults = getDefaultCertificateTemplateSettings();
 
     // Assets (base64 data URIs resolved from built-ins or private asset storage)
     $borderUri   = !empty($s['border_visible']) ? resolveCertificateAssetDataUri((string)$s['border_asset'], 'border') : '';
@@ -248,34 +302,38 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     // Compute safe student name font sizing + align X coordinate
     $stuAlign = (string)($s['student_name_align'] ?? 'middle');
     $stuX = match ($stuAlign) {
-        'start' => '24',
-        'end'   => '186',
+        'start' => $isV1Layout ? '24' : '23.5',
+        'end'   => $isV1Layout ? '186' : '186.5',
         default => '105',
     };
-    $baseStuFont = (float)($s['student_name_font_size'] ?? 11.2);
+    $baseStuFont = (float)($s['student_name_font_size'] ?? ($isV1Layout ? 11.2 : 13.4));
     $stuLen = mb_strlen($stuNameRaw);
     $calcStuFont = $baseStuFont;
-    if ($stuLen > 24) {
-        $calcStuFont = max(6.2, $baseStuFont * (24 / $stuLen));
+    $shrinkThreshold = $isV1Layout ? 24 : 21;
+    if ($stuLen > $shrinkThreshold) {
+        $calcStuFont = max(6.0, $baseStuFont * ($shrinkThreshold / $stuLen));
     }
     $calcStuFontStr = rtrim(rtrim(number_format($calcStuFont, 2, '.', ''), '0'), '.');
 
-    // Course completion line smart fitting / wrapping so very long course names never touch borders
-    $courseFontBase = (float)($s['course_font_size'] ?? 5.4);
+    // Course completion line smart fitting / wrapping so very long course names never overlap grade or border
+    $courseFontBase = (float)($s['course_font_size'] ?? ($isV1Layout ? 5.4 : 6.4));
+    $courseY = (float)($s['course_y'] ?? ($isV1Layout ? 160.0 : 176.0));
+    $gradeY  = (float)($s['grade_y'] ?? ($isV1Layout ? 169.0 : 185.5));
+    $courseTextLen = escapeCertificateSvgText((string)($s['course_text_length'] ?? ($isV1Layout ? '150' : '151')));
     $courseLines = [];
     $courseSingleLineFitAttr = '';
-    if (mb_strlen($courseLineRaw) <= 62) {
+    if ($courseLineRaw === 'has completed training in PYTHON and passed with') {
         $courseLines[] = $courseLineRaw;
-        if ($courseLineRaw === 'has completed training in PYTHON and passed with') {
-            $courseSingleLineFitAttr = ' textLength="150" lengthAdjust="spacingAndGlyphs"';
-        }
+        $courseSingleLineFitAttr = " textLength=\"{$courseTextLen}\" lengthAdjust=\"spacingAndGlyphs\"";
+    } elseif (mb_strlen($courseLineRaw) <= 56) {
+        $courseLines[] = $courseLineRaw;
+        $courseSingleLineFitAttr = ' data-max-width="156"';
     } else {
-        // Wrap long course sentence gracefully within 2 balanced lines if > 62 chars
-        $wrapped = wordwrap($courseLineRaw, 58, "\n", false);
+        // Wrap long course sentence gracefully within 2 balanced lines inside the course slot without moving grade/name
+        $wrapped = wordwrap($courseLineRaw, 54, "\n", false);
         $parts = explode("\n", $wrapped);
         if (count($parts) === 2 && mb_strlen($parts[0]) <= 64 && mb_strlen($parts[1]) <= 64) {
             $courseLines = $parts;
-            $courseFontBase = min($courseFontBase, 4.8);
         } else {
             $courseLines[] = $courseLineRaw;
             $courseSingleLineFitAttr = ' data-max-width="156"';
@@ -286,22 +344,39 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $divW  = (float)($s['footer_divider_width'] ?? 120);
     $divX1 = 105.0 - ($divW / 2.0);
     $divX2 = 105.0 + ($divW / 2.0);
+    $divY  = escapeCertificateSvgText((string)($s['footer_divider_y'] ?? ($isV1Layout ? '267' : '272.5')));
+    $footerTextY  = escapeCertificateSvgText((string)($s['footer_text_y'] ?? ($isV1Layout ? '273.5' : '277.5')));
+    $footerTextFs = escapeCertificateSvgText((string)($s['footer_text_font_size'] ?? '3.15'));
+    $footerTextLn = escapeCertificateSvgText((string)($s['footer_text_length'] ?? ($isV1Layout ? '150' : '154')));
 
-    // QR Code Generation (local vector QR SVG matching certificate.html geometry)
-    $qrX = (string)($s['qr_x'] ?? '24');
-    $qrY = (string)($s['qr_y'] ?? '222');
-    $qrSz = (string)($s['qr_size'] ?? '31');
+    // QR Code Generation (local vector QR SVG matching approved certificate geometry)
+    $qrX = (string)($s['qr_x'] ?? ($isV1Layout ? '24' : '23.5'));
+    $qrY = (string)($s['qr_y'] ?? ($isV1Layout ? '222' : '226.5'));
+    $qrSz = (string)($s['qr_size'] ?? ($isV1Layout ? '31' : '38'));
+    $qrColor = (string)($s['qr_color'] ?? ($isV1Layout ? '#111111' : '#101014'));
+    $qrLabelOffsetY = (float)($s['qr_label_offset_y'] ?? ($isV1Layout ? 3.0 : 0.0));
+    $qrLabelLen = escapeCertificateSvgText((string)($s['qr_label_text_length'] ?? ($isV1Layout ? '24.297' : '30')));
     $qrLabelX = (string)((float)$qrX + ((float)$qrSz / 2.0));
-    $qrLabelY = (string)((float)$qrY + (float)$qrSz + 3.0);
+    $qrLabelY = (string)((float)$qrY + (float)$qrSz + $qrLabelOffsetY);
 
-    if (!empty($options['sample_qr'])) {
-        $qrPayload = trim((string)$d['enrollment_no']) !== ''
-            ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode((string)$d['enrollment_no']))
-            : appFullUrl('verify-certificate.php?id=' . rawurlencode((string)$d['certificate_id']));
-    } else {
-        $qrPayload = $d['verification_url'];
+    $qrSvg = '';
+    if (!empty($options['use_original_sample_qr'])) {
+        // STRICTLY for isolated static reference parity comparison — never used on official certificates
+        $origHtmlDisk = getCertificateTemplateOriginalHtmlPath();
+        if (is_file($origHtmlDisk) && preg_match('/<g id="verification-qr"[^>]*>\s*(<svg[\s\S]*?<\/svg>)/i', (string)file_get_contents($origHtmlDisk), $qm)) {
+            $qrSvg = $qm[1];
+        }
     }
-    $qrSvg = renderLocalCertificateQrSvg($qrPayload, $qrX, $qrY, $qrSz, $qrSz, '#111111', '#ffffff');
+    if ($qrSvg === '') {
+        if (!empty($options['sample_qr'])) {
+            $qrPayload = trim((string)$d['enrollment_no']) !== ''
+                ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode((string)$d['enrollment_no']))
+                : appFullUrl('verify-certificate.php?id=' . rawurlencode((string)$d['certificate_id']));
+        } else {
+            $qrPayload = $d['verification_url'];
+        }
+        $qrSvg = renderLocalCertificateQrSvg($qrPayload, $qrX, $qrY, $qrSz, $qrSz, $qrColor, '#ffffff');
+    }
 
     $bodyFont  = escapeCertificateSvgText((string)$s['body_font_family']);
     $hindiFont = escapeCertificateSvgText((string)$s['hindi_font_family']);
@@ -315,7 +390,11 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
 
     // Layer 1: Decorative Border
     if ($borderUri !== '') {
-        $svg[] = '<image x="4.8" y="4.8" width="200.4" height="287.4" preserveAspectRatio="none" href="' . escapeCertificateSvgText($borderUri) . '" />';
+        $bx = escapeCertificateSvgText((string)($s['border_x'] ?? ($isV1Layout ? '4.8' : '2')));
+        $by = escapeCertificateSvgText((string)($s['border_y'] ?? ($isV1Layout ? '4.8' : '2')));
+        $bw = escapeCertificateSvgText((string)($s['border_width'] ?? ($isV1Layout ? '200.4' : '206')));
+        $bh = escapeCertificateSvgText((string)($s['border_height'] ?? ($isV1Layout ? '287.4' : '293')));
+        $svg[] = "<image x=\"{$bx}\" y=\"{$by}\" width=\"{$bw}\" height=\"{$bh}\" preserveAspectRatio=\"none\" href=\"" . escapeCertificateSvgText($borderUri) . '" />';
     }
 
     // Layer 2: Pattern / Filter Defs + Repeating Text Watermark
@@ -341,15 +420,23 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $svg[] = '</defs>';
 
     if (!empty($s['text_watermark_enabled']) && trim((string)$s['text_watermark_text']) !== '') {
-        $svg[] = "<rect x=\"18.8\" y=\"18.8\" width=\"172.4\" height=\"259.4\" fill=\"url(#{$patternId})\" />";
+        $wrx = escapeCertificateSvgText((string)($s['text_watermark_rect_x'] ?? ($isV1Layout ? '18.8' : '16.4')));
+        $wry = escapeCertificateSvgText((string)($s['text_watermark_rect_y'] ?? ($isV1Layout ? '18.8' : '17.5')));
+        $wrw = escapeCertificateSvgText((string)($s['text_watermark_rect_w'] ?? ($isV1Layout ? '172.4' : '177.2')));
+        $wrh = escapeCertificateSvgText((string)($s['text_watermark_rect_h'] ?? ($isV1Layout ? '259.4' : '262.5')));
+        $svg[] = "<rect x=\"{$wrx}\" y=\"{$wry}\" width=\"{$wrw}\" height=\"{$wrh}\" fill=\"url(#{$patternId})\" />";
     }
 
     // Layer 3: Inner Dotted Border
     if (!empty($s['inner_border_visible'])) {
+        $ibx    = escapeCertificateSvgText((string)($s['inner_border_x'] ?? ($isV1Layout ? '18.2' : '16')));
+        $iby    = escapeCertificateSvgText((string)($s['inner_border_y'] ?? ($isV1Layout ? '18.2' : '17')));
+        $ibwBox = escapeCertificateSvgText((string)($s['inner_border_w'] ?? ($isV1Layout ? '173.6' : '178')));
+        $ibhBox = escapeCertificateSvgText((string)($s['inner_border_h'] ?? ($isV1Layout ? '260.6' : '263.5')));
         $ibClr  = escapeCertificateSvgText((string)$s['inner_border_color']);
         $ibW    = escapeCertificateSvgText((string)$s['inner_border_width']);
         $ibDash = escapeCertificateSvgText((string)$s['inner_border_dash']);
-        $svg[] = "<rect x=\"18.2\" y=\"18.2\" width=\"173.6\" height=\"260.6\" fill=\"none\" stroke=\"{$ibClr}\" stroke-width=\"{$ibW}\" stroke-linecap=\"round\" stroke-dasharray=\"{$ibDash}\"/>";
+        $svg[] = "<rect x=\"{$ibx}\" y=\"{$iby}\" width=\"{$ibwBox}\" height=\"{$ibhBox}\" fill=\"none\" stroke=\"{$ibClr}\" stroke-width=\"{$ibW}\" stroke-linecap=\"round\" stroke-dasharray=\"{$ibDash}\"/>";
     }
 
     // Layer 4: Central Logo Watermark
@@ -376,7 +463,8 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $ribBg  = escapeCertificateSvgText((string)$s['org_ribbon_bg']);
     $ribTxt = escapeCertificateSvgText((string)$s['org_ribbon_text_color']);
     $ribFs  = escapeCertificateSvgText((string)$s['org_heading_font_size']);
-    $orgFitAttr = $useExactOrgStretch ? ' textLength="147" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="156"';
+    $orgLen = escapeCertificateSvgText((string)($s['org_text_length'] ?? '147'));
+    $orgFitAttr = $useExactOrgStretch ? " textLength=\"{$orgLen}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="156"';
     $svg[] = '<g id="organization-ribbon">';
     $svg[] = "  <path d=\"M22 43 H188 L186 47.2 L188 51.4 H22 L24 47.2 Z\" fill=\"{$ribBg}\"/>";
     $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"48.9\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-weight=\"700\" font-size=\"{$ribFs}\" fill=\"{$ribTxt}\"{$orgFitAttr}>{$orgEngEsc}</text>";
@@ -397,65 +485,97 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"164\" x=\"105\" y=\"69.6\">{$regL2Esc}</text>";
     $svg[] = '</g>';
 
-    // Layer 9: Reg No, Enroll No, Date, Place
+    // Layer 9: Reg No, Enroll No, Date, Place (explicit font-size enables accurate SVG fit clamping without shifting siblings)
     $metaClr = escapeCertificateSvgText((string)$s['meta_color']);
     $metaFs  = escapeCertificateSvgText((string)$s['meta_font_size']);
+    $regNoX  = escapeCertificateSvgText((string)($s['reg_no_x'] ?? ($isV1Layout ? '24' : '23.5')));
+    $regNoY  = escapeCertificateSvgText((string)($s['reg_no_y'] ?? ($isV1Layout ? '82' : '88.7')));
+    $enrNoX  = escapeCertificateSvgText((string)($s['enroll_no_x'] ?? ($isV1Layout ? '24' : '23.5')));
+    $enrNoY  = escapeCertificateSvgText((string)($s['enroll_no_y'] ?? ($isV1Layout ? '89' : '96')));
+    $dateX   = escapeCertificateSvgText((string)($s['date_x'] ?? '128'));
+    $dateY   = escapeCertificateSvgText((string)($s['date_y'] ?? ($isV1Layout ? '82' : '89.2')));
+    $placeX  = escapeCertificateSvgText((string)($s['place_x'] ?? ($isV1Layout ? '128' : '125')));
+    $placeY  = escapeCertificateSvgText((string)($s['place_y'] ?? ($isV1Layout ? '89' : '97')));
     $svg[] = "<g id=\"certificate-registration-details\" fill=\"{$metaClr}\" font-family=\"{$bodyFont}\" font-weight=\"700\" font-size=\"{$metaFs}\">";
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"98\" x=\"24\" y=\"82\">" . escapeCertificateSvgText($regNoFull) . '</text>';
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"98\" x=\"24\" y=\"89\">" . escapeCertificateSvgText($enrNoFull) . '</text>';
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"59\" x=\"128\" y=\"82\">" . escapeCertificateSvgText($dateFull) . '</text>';
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"59\" x=\"128\" y=\"89\">" . escapeCertificateSvgText($placeFull) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"96\" font-size=\"{$metaFs}\" x=\"{$regNoX}\" y=\"{$regNoY}\">" . escapeCertificateSvgText($regNoFull) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"96\" font-size=\"{$metaFs}\" x=\"{$enrNoX}\" y=\"{$enrNoY}\">" . escapeCertificateSvgText($enrNoFull) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"58\" font-size=\"{$metaFs}\" x=\"{$dateX}\" y=\"{$dateY}\">" . escapeCertificateSvgText($dateFull) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"61\" font-size=\"{$metaFs}\" x=\"{$placeX}\" y=\"{$placeY}\">" . escapeCertificateSvgText($placeFull) . '</text>';
     $svg[] = '</g>';
 
     // Layer 10: ACCREDITATION Heading
-    $accFs  = escapeCertificateSvgText((string)$s['accreditation_font_size']);
-    $accClr = escapeCertificateSvgText((string)$s['accreditation_color']);
-    $svg[] = "<text id=\"accreditation-heading\" class=\"acesd-cert-fit-text\" data-max-width=\"160\" x=\"105\" y=\"112\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$accFs}\" font-weight=\"900\" fill=\"{$accClr}\" stroke=\"{$accClr}\" stroke-width=\"0.14\" paint-order=\"stroke fill\">{$accredEsc}</text>";
+    $accFs     = escapeCertificateSvgText((string)$s['accreditation_font_size']);
+    $accClr    = escapeCertificateSvgText((string)$s['accreditation_color']);
+    $accStroke = escapeCertificateSvgText((string)($s['accreditation_stroke'] ?? ($isV1Layout ? $s['accreditation_color'] : '#111111')));
+    $accSw     = escapeCertificateSvgText((string)($s['accreditation_stroke_w'] ?? ($isV1Layout ? '0.14' : '0.22')));
+    $accY      = escapeCertificateSvgText((string)($s['accreditation_y'] ?? ($isV1Layout ? '112' : '118.5')));
+    $svg[] = "<text id=\"accreditation-heading\" class=\"acesd-cert-fit-text\" data-max-width=\"160\" x=\"105\" y=\"{$accY}\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$accFs}\" font-weight=\"900\" fill=\"{$accClr}\" stroke=\"{$accStroke}\" stroke-width=\"{$accSw}\" paint-order=\"stroke fill\">{$accredEsc}</text>";
 
     // Layer 11: Intro Sentence
     $inFs  = escapeCertificateSvgText((string)$s['intro_font_size']);
     $inClr = escapeCertificateSvgText((string)$s['intro_color']);
-    $introFitAttr = $useExactIntroStretch ? ' textLength="132" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="156"';
-    $svg[] = "<text id=\"certificate-introduction\" class=\"acesd-cert-fit-text\" x=\"105\" y=\"129\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$inFs}\" font-weight=\"700\" fill=\"{$inClr}\"{$introFitAttr}>{$introEsc}</text>";
+    $inY   = escapeCertificateSvgText((string)($s['intro_y'] ?? ($isV1Layout ? '129' : '149')));
+    $inLen = escapeCertificateSvgText((string)($s['intro_text_length'] ?? ($isV1Layout ? '132' : '124')));
+    $introFitAttr = $useExactIntroStretch ? " textLength=\"{$inLen}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="156"';
+    $svg[] = "<text id=\"certificate-introduction\" class=\"acesd-cert-fit-text\" x=\"105\" y=\"{$inY}\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$inFs}\" font-weight=\"700\" fill=\"{$inClr}\"{$introFitAttr}>{$introEsc}</text>";
 
-    // Layer 12: Dynamic Student Name (uses hosted local MedievalSharp / configured font, fallback Hindi/serif, never clips border)
-    $stuClr = escapeCertificateSvgText((string)$s['student_name_color']);
-    $stuFw  = escapeCertificateSvgText((string)$s['student_name_font_weight']);
-    $stuY   = escapeCertificateSvgText((string)$s['student_name_y']);
+    // Layer 12: Dynamic Student Name (uses approved self-hosted Cormorant Garamond Bold Italic, pure black #000000, subtle boldness stroke)
+    $stuClr   = escapeCertificateSvgText((string)$s['student_name_color']);
+    $stuFw    = escapeCertificateSvgText((string)$s['student_name_font_weight']);
+    $stuStyle = escapeCertificateSvgText((string)($s['student_name_font_style'] ?? (
+        (str_contains((string)$s['student_name_font_family'], 'CormorantGaramond') || str_contains((string)$s['student_name_font_family'], 'Almendra'))
+            ? 'italic'
+            : 'normal'
+    )));
+    $stuY     = escapeCertificateSvgText((string)$s['student_name_y']);
+    $stuSw    = (float)($s['student_name_stroke_w'] ?? ($isV1Layout ? 0.24 : 0.24));
+    $stuLs    = (float)($s['student_name_letter_spacing'] ?? 0);
     if (!empty($options['use_original_sample_png'])) {
-        $samplePngDisk = STORAGE_PATH . DIRECTORY_SEPARATOR . 'certificate_templates' . DIRECTORY_SEPARATOR . 'original_certificate.html';
-        if (is_file($samplePngDisk) && preg_match('/<image id="student-name"[^>]+href="(data:image\/png;base64,[^"]+)"/', (string)file_get_contents($samplePngDisk), $sm)) {
-            $svg[] = '<image id="student-name" aria-label="Sanket Sidurkar" x="53.5" y="137.338" width="103" height="11.550" href="' . escapeCertificateSvgText($sm[1]) . '"/>';
+        // STRICTLY for isolated static reference parity comparison — never used on official certificates
+        $samplePngDisk = getCertificateTemplateOriginalHtmlPath();
+        if (is_file($samplePngDisk) && preg_match('/<image id="student-name"([^>]+)href="(data:image\/png;base64,[^"]+)"/', (string)file_get_contents($samplePngDisk), $sm)) {
+            $attrs = trim($sm[1]);
+            $svg[] = "<image id=\"student-name\" {$attrs} href=\"" . escapeCertificateSvgText($sm[2]) . '"/>';
         }
     } else {
-        $stuStroke = ((int)$stuFw >= 700) ? " stroke=\"{$stuClr}\" stroke-width=\"0.24\" paint-order=\"stroke fill\"" : '';
-        $svg[] = "<text id=\"student-name\" class=\"acesd-cert-fit-text\" data-max-width=\"154\" x=\"{$stuX}\" y=\"{$stuY}\" text-anchor=\"" . escapeCertificateSvgText($stuAlign) . "\" font-family=\"{$stuFont}\" font-size=\"{$calcStuFontStr}\" font-weight=\"{$stuFw}\" fill=\"{$stuClr}\"{$stuStroke}>{$stuNameEsc}</text>";
+        $stuStroke = ($stuSw > 0) ? " stroke=\"{$stuClr}\" stroke-width=\"" . escapeCertificateSvgText((string)$stuSw) . '" paint-order="stroke fill"' : '';
+        $stuLsAttr = ($stuLs != 0.0) ? ' letter-spacing="' . escapeCertificateSvgText((string)$stuLs) . '"' : '';
+        $svg[] = "<text id=\"student-name\" class=\"acesd-cert-fit-text\" data-max-width=\"154\" x=\"{$stuX}\" y=\"{$stuY}\" text-anchor=\"" . escapeCertificateSvgText($stuAlign) . "\" font-family=\"{$stuFont}\" font-size=\"{$calcStuFontStr}\" font-weight=\"{$stuFw}\" font-style=\"{$stuStyle}\"{$stuLsAttr} fill=\"{$stuClr}\"{$stuStroke}>{$stuNameEsc}</text>";
     }
 
     // Layer 13: Course & Grade
-    $cClr  = escapeCertificateSvgText((string)$s['course_color']);
-    $cFs   = rtrim(rtrim(number_format($courseFontBase, 2, '.', ''), '0'), '.');
+    $cClr = escapeCertificateSvgText((string)$s['course_color']);
+    $cFs  = rtrim(rtrim(number_format($courseFontBase, 2, '.', ''), '0'), '.');
     $svg[] = "<g id=\"course-and-grade\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$cFs}\" font-weight=\"700\" fill=\"{$cClr}\">";
     if (count($courseLines) === 2) {
-        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"158.5\">" . escapeCertificateSvgText($courseLines[0]) . '</text>';
-        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"164.0\">" . escapeCertificateSvgText($courseLines[1]) . '</text>';
-        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"171.0\">" . escapeCertificateSvgText($gradeLineRaw) . '</text>';
+        $wrapFs = rtrim(rtrim(number_format(min($courseFontBase, $isV1Layout ? 4.8 : 4.9), 2, '.', ''), '0'), '.');
+        $y1 = $isV1Layout ? '158.5' : number_format($courseY - 2.4, 1, '.', '');
+        $y2 = $isV1Layout ? '164.0' : number_format($courseY + 3.0, 1, '.', '');
+        $gY = $isV1Layout ? '171.0' : number_format($gradeY, 1, '.', '');
+        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"{$y1}\" font-size=\"{$wrapFs}\">" . escapeCertificateSvgText($courseLines[0]) . '</text>';
+        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"{$y2}\" font-size=\"{$wrapFs}\">" . escapeCertificateSvgText($courseLines[1]) . '</text>';
+        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"{$gY}\">" . escapeCertificateSvgText($gradeLineRaw) . '</text>';
     } else {
-        $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"160\"{$courseSingleLineFitAttr}>" . escapeCertificateSvgText($courseLines[0] ?? '') . '</text>';
-        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"169\">" . escapeCertificateSvgText($gradeLineRaw) . '</text>';
+        $cyStr = rtrim(rtrim(number_format($courseY, 2, '.', ''), '0'), '.');
+        $gyStr = rtrim(rtrim(number_format($gradeY, 2, '.', ''), '0'), '.');
+        $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"{$cyStr}\"{$courseSingleLineFitAttr}>" . escapeCertificateSvgText($courseLines[0] ?? '') . '</text>';
+        $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"156\" x=\"105\" y=\"{$gyStr}\">" . escapeCertificateSvgText($gradeLineRaw) . '</text>';
     }
     $svg[] = '</g>';
 
     // Layer 14: Certificate Award Wording
-    $aw1Attr = $useExactAward1Stretch ? ' textLength="158" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="158"';
-    $aw2Attr = $useExactAward2Stretch ? ' textLength="158" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="158"';
+    $awLen   = escapeCertificateSvgText((string)($s['award_text_length'] ?? ($isV1Layout ? '158' : '160')));
+    $aw1Y    = escapeCertificateSvgText((string)($s['award_line_1_y'] ?? ($isV1Layout ? '180' : '195')));
+    $aw2Y    = escapeCertificateSvgText((string)($s['award_line_2_y'] ?? ($isV1Layout ? '189' : '204')));
+    $aw1Attr = $useExactAward1Stretch ? " textLength=\"{$awLen}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="160"';
+    $aw2Attr = $useExactAward2Stretch ? " textLength=\"{$awLen}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="160"';
     $svg[] = "<g id=\"certificate-award-wording\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$cFs}\" font-weight=\"700\" fill=\"{$cClr}\">";
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"180\"{$aw1Attr}>" . escapeCertificateSvgText($award1Raw) . '</text>';
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"189\"{$aw2Attr}>" . escapeCertificateSvgText($award2Raw) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"{$aw1Y}\"{$aw1Attr}>" . escapeCertificateSvgText($award1Raw) . '</text>';
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"{$aw2Y}\"{$aw2Attr}>" . escapeCertificateSvgText($award2Raw) . '</text>';
     $svg[] = '</g>';
 
     // Layer 15: Verification QR Code + Label
-    $qrLblAttr = $useExactQrLblStretch ? ' textLength="24.297" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="38"';
+    $qrLblAttr = $useExactQrLblStretch ? " textLength=\"{$qrLabelLen}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="38"';
     $svg[] = '<g id="verification-qr" aria-label="Certificate Verification QR Code">';
     $svg[] = $qrSvg;
     if ($qrLabelRaw !== '') {
@@ -465,6 +585,12 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
 
     // Layer 16: Director Signature Area (never invents/generates a fake signature)
     $sigLineClr = escapeCertificateSvgText((string)$s['signature_line_color']);
+    $slX1 = escapeCertificateSvgText((string)($s['signature_line_x1'] ?? ($isV1Layout ? '135' : '139')));
+    $slX2 = escapeCertificateSvgText((string)($s['signature_line_x2'] ?? ($isV1Layout ? '185' : '182')));
+    $slY  = escapeCertificateSvgText((string)($s['signature_line_y'] ?? ($isV1Layout ? '251' : '253.5')));
+    $dlX  = escapeCertificateSvgText((string)($s['director_label_x'] ?? ($isV1Layout ? '160' : '160.5')));
+    $dlY  = escapeCertificateSvgText((string)($s['director_label_y'] ?? ($isV1Layout ? '257' : '260')));
+    $dlFs = escapeCertificateSvgText((string)($s['director_label_font_size'] ?? ($isV1Layout ? '4' : '4.8')));
     $svg[] = '<g id="director-signature" aria-label="Director signature area">';
     if ($sigUri !== '') {
         $sx = escapeCertificateSvgText((string)$s['signature_x']);
@@ -473,8 +599,8 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
         $sh = escapeCertificateSvgText((string)$s['signature_height']);
         $svg[] = "  <image x=\"{$sx}\" y=\"{$sy}\" width=\"{$sw}\" height=\"{$sh}\" preserveAspectRatio=\"xMidYMid meet\" href=\"" . escapeCertificateSvgText($sigUri) . "\"/>";
     }
-    $svg[] = "  <line x1=\"135\" y1=\"251\" x2=\"185\" y2=\"251\" stroke=\"{$sigLineClr}\" stroke-width=\"0.35\"/>";
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"52\" x=\"160\" y=\"257\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"4\" font-weight=\"700\" fill=\"{$cClr}\">{$dirDesigEsc}</text>";
+    $svg[] = "  <line x1=\"{$slX1}\" y1=\"{$slY}\" x2=\"{$slX2}\" y2=\"{$slY}\" stroke=\"{$sigLineClr}\" stroke-width=\"0.35\"/>";
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"52\" x=\"{$dlX}\" y=\"{$dlY}\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$dlFs}\" font-weight=\"700\" fill=\"{$cClr}\">{$dirDesigEsc}</text>";
     $svg[] = '</g>';
 
     // Layer 17: Grading Footer
@@ -482,18 +608,18 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $fTh   = escapeCertificateSvgText((string)$s['footer_divider_thickness']);
     $fX1   = number_format($divX1, 2, '.', '');
     $fX2   = number_format($divX2, 2, '.', '');
-    $fAttr = $useExactFooterStretch ? ' textLength="150" lengthAdjust="spacingAndGlyphs"' : ' data-max-width="158"';
+    $fAttr = $useExactFooterStretch ? " textLength=\"{$footerTextLn}\" lengthAdjust=\"spacingAndGlyphs\"" : ' data-max-width="158"';
     $svg[] = '<g id="grading-footer">';
-    $svg[] = "  <line x1=\"{$fX1}\" y1=\"267\" x2=\"{$fX2}\" y2=\"267\" stroke=\"{$fClr}\" stroke-width=\"{$fTh}\"/>";
-    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"273.5\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"3.15\" font-weight=\"700\" fill=\"{$cClr}\"{$fAttr}>" . escapeCertificateSvgText($footerRaw) . '</text>';
+    $svg[] = "  <line x1=\"{$fX1}\" y1=\"{$divY}\" x2=\"{$fX2}\" y2=\"{$divY}\" stroke=\"{$fClr}\" stroke-width=\"{$fTh}\"/>";
+    $svg[] = "  <text class=\"acesd-cert-fit-text\" x=\"105\" y=\"{$footerTextY}\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$footerTextFs}\" font-weight=\"700\" fill=\"{$cClr}\"{$fAttr}>" . escapeCertificateSvgText($footerRaw) . '</text>';
     $svg[] = '</g>';
 
     $svg[] = '</svg>';
     $svg[] = '</main>';
     $svg[] = '</div>';
 
-    // Pure client SVG auto-fit guard so long dynamic text never exceeds its safe printable boundary
-    $svg[] = '<script>(function(){try{function fit(){document.querySelectorAll(".acesd-cert-fit-text[data-max-width]").forEach(function(el){var maxW=parseFloat(el.getAttribute("data-max-width")||"0");if(!maxW||typeof el.getComputedTextLength!=="function")return;var orig=parseFloat(el.getAttribute("data-orig-fs")||el.getAttribute("font-size")||"0");if(!orig)return;el.setAttribute("data-orig-fs",String(orig));el.setAttribute("font-size",String(orig));var len=el.getComputedTextLength();if(len>maxW){var fs=Math.max(2.3,orig*(maxW/len));el.setAttribute("font-size",fs.toFixed(2));}});}if(document.fonts&&document.fonts.ready){document.fonts.ready.then(fit);}fit();}catch(e){}})();</script>';
+    // Pure client SVG auto-fit guard (resolves inherited parent <g font-size> in SVG user units so long dynamic text never overlaps or clips)
+    $svg[] = '<script>(function(){try{function resolveFs(el){var v=el.getAttribute("data-orig-fs");if(v)return parseFloat(v);var cur=el;while(cur&&cur.nodeType===1){var a=cur.getAttribute("font-size");if(a)return parseFloat(a);cur=cur.parentElement;}return 0;}function fit(){document.querySelectorAll(".acesd-cert-fit-text[data-max-width]").forEach(function(el){var maxW=parseFloat(el.getAttribute("data-max-width")||"0");if(!maxW||typeof el.getComputedTextLength!=="function")return;var orig=resolveFs(el);if(!orig||isNaN(orig))return;el.setAttribute("data-orig-fs",String(orig));el.setAttribute("font-size",String(orig));var len=el.getComputedTextLength();if(len>maxW){var fs=Math.max(2.3,orig*(maxW/len));el.setAttribute("font-size",fs.toFixed(2));}});}window.__acesdFitCertificateText=fit;if(document.fonts&&document.fonts.ready){document.fonts.ready.then(fit);}fit();}catch(e){}})();</script>';
 
     return implode("\n", $svg);
 }
@@ -508,9 +634,11 @@ function renderIsolatedCertificateDocument(string $artworkHtml, array $options =
     $autoPrint  = !empty($options['auto_print']);
     $forPrint   = array_key_exists('for_print', $options) ? (bool)$options['for_print'] : true;
     $embedFont  = !empty($options['embed_font']);
-    $paddingCss = !empty($options['no_stage_padding']) ? 'padding:0;background:#ffffff;' : 'padding:20px;background:#e5e5e5;display:grid;place-items:center;';
+    $screenBodyCss = !empty($options['no_stage_padding'])
+        ? 'html, body { margin:0; padding:0; background:#ffffff; }'
+        : 'html, body { margin:0; padding:0; background:#e5e5e5; } body { padding:20px; display:grid; place-items:center; }';
 
-    $css = getCertificateRendererCss($forPrint, $embedFont);
+    $css = getCertificateRendererCss($forPrint, $embedFont, $artworkHtml);
 
     $printScript = '';
     if ($autoPrint) {
@@ -524,6 +652,9 @@ window.addEventListener('load', function() {
     }));
     var fontReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     Promise.all([imgReady, fontReady]).then(function() {
+        if (typeof window.__acesdFitCertificateText === 'function') {
+            window.__acesdFitCertificateText();
+        }
         setTimeout(function() {
             window.focus();
             window.print();
@@ -533,7 +664,7 @@ window.addEventListener('load', function() {
 </script>";
     }
 
-    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>{$title}</title>\n<style>\n{$css}\nbody { margin:0; {$paddingCss} }\n</style>\n</head>\n<body>\n{$artworkHtml}\n{$printScript}\n</body>\n</html>";
+    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>{$title}</title>\n<style>\n@media screen {\n{$screenBodyCss}\n}\n{$css}\n</style>\n</head>\n<body>\n{$artworkHtml}\n{$printScript}\n</body>\n</html>";
 }
 
 /**
@@ -547,22 +678,34 @@ function resolveOfficialCertificateForRender(array $certRow): array
         $contentSnap  = json_decode((string)$certRow['content_snapshot_json'], true);
         $templateSnap = json_decode((string)$certRow['template_snapshot_json'], true);
         if (is_array($contentSnap) && is_array($templateSnap)) {
+            $verNo = (int)($certRow['template_version_no'] ?? 1);
+            $rowBase = (string)($templateSnap['base_design'] ?? ($verNo === 1 ? 'original_certificate_html_v1' : 'approved_certificate_html_v2'));
             return [
                 'is_snapshot'        => true,
                 'is_legacy_fallback' => false,
-                'template_settings'  => array_merge(getDefaultCertificateTemplateSettings(), $templateSnap),
+                'template_settings'  => mergeCertificateTemplateSettingsWithBase($templateSnap, $rowBase),
                 'render_data'        => $contentSnap,
-                'version_no'         => (int)($certRow['template_version_no'] ?? 1),
+                'version_no'         => $verNo,
             ];
         }
     }
 
     // Explicit safe fallback ONLY for legacy certificates issued before Migration 015
+    // If Migration 017 attached a locked template_snapshot_json without touching content_snapshot_json, honor it!
     $published = getPublishedCertificateTemplate();
-    $fallbackTpl = getDefaultCertificateTemplateSettings();
+    $fallbackTpl = $published['settings'] ?? getDefaultCertificateTemplateSettings();
+    $verNo = (int)($published['version_number'] ?? 2);
+    if (!empty($certRow['template_snapshot_json'])) {
+        $tplSnapOnly = json_decode((string)$certRow['template_snapshot_json'], true);
+        if (is_array($tplSnapOnly)) {
+            $rowBase = (string)($tplSnapOnly['base_design'] ?? 'approved_certificate_html_v2');
+            $fallbackTpl = mergeCertificateTemplateSettingsWithBase($tplSnapOnly, $rowBase);
+            $verNo = (int)($certRow['template_version_no'] ?? $verNo);
+        }
+    }
     return [
-        'is_snapshot'        => false,
-        'is_legacy_fallback' => true,
+        'is_snapshot'        => !empty($certRow['template_snapshot_json']),
+        'is_legacy_fallback' => empty($certRow['content_snapshot_json']),
         'template_settings'  => $fallbackTpl,
         'render_data'        => [
             'certificate_id'  => (string)($certRow['certificate_id'] ?? ''),
@@ -575,6 +718,6 @@ function resolveOfficialCertificateForRender(array $certRow): array
             'issue_date'      => (string)($certRow['issue_date'] ?? ''),
             'institute_name'  => (string)($certRow['centre_name'] ?? 'ACESD'),
         ],
-        'version_no'         => (int)($published['version_number'] ?? 1),
+        'version_no'         => $verNo,
     ];
 }
