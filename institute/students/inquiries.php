@@ -105,7 +105,7 @@ $flashErr = flashGet('inst_inq_err');
     <!-- Mobile App Bar Header (<= 768px) -->
     <?= renderListingMobileHeader([
         'title'               => 'Student Inquiries',
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="mv-add-btn"><i class="fa-solid fa-user-plus"></i><span>Register</span></a>' : '',
         'form_action'         => appUrl('institute/students/inquiries.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -124,7 +124,7 @@ $flashErr = flashGet('inst_inq_err');
         'title'       => 'Student Inquiries',
         'description' => 'Screen incoming student admission inquiries, accept qualified applicants, or decline ineligible applications.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Student Management', 'url' => instituteUrl('students/index.php')],
             ['label' => 'Inquiries'],
         ],

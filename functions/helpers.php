@@ -258,7 +258,8 @@ function handleStatusToggleEndpoint(
     callable $toggleStatus,
     string $notFoundMessage,
     string $successMessage,
-    string $flashPrefix
+    string $flashPrefix,
+    ?callable $kpiStatsProvider = null
 ): never {
     $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -285,7 +286,18 @@ function handleStatusToggleEndpoint(
 
     $ok = (bool)$toggleStatus($id, $status);
     if ($isAjax) {
-        jsonResponse($ok, $ok ? $successMessage : 'Update failed.', ['status' => $status]);
+        $payload = ['status' => $status];
+        if ($ok && $kpiStatsProvider !== null) {
+            $extra = $kpiStatsProvider();
+            if (is_array($extra)) {
+                if (isset($extra['kpi_counts']) || isset($extra['pill_counts'])) {
+                    $payload = array_merge($payload, $extra);
+                } else {
+                    $payload['kpi_counts'] = $extra;
+                }
+            }
+        }
+        jsonResponse($ok, $ok ? $successMessage : 'Update failed.', $payload);
     }
 
     flashSet($ok ? ($flashPrefix . '_success') : ($flashPrefix . '_error'), $ok ? $successMessage : 'Failed to update status.');

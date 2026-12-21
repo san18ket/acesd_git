@@ -188,7 +188,7 @@ function ensureDatabaseInitialized(bool $forceCliMigration = false): void
             is_array($cached)
             && (int)($cached['version'] ?? 0) === LATEST_SCHEMA_VERSION
             && (int)($cached['code_mtime'] ?? 0) === $codeMtime
-            && (time() - (int)($cached['verified_at'] ?? 0)) <= 60
+            && (time() - (int)($cached['verified_at'] ?? 0)) <= 300
         ) {
             $initializedThisRequest = true;
             return;

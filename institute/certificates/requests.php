@@ -134,7 +134,7 @@ $flashErr = flashGet('inst_creqs_err');
     <!-- Mobile App Bar Header (<= 768px) -->
     <?= renderListingMobileHeader([
         'title'               => $isIssuedView ? 'Issued Certificates' : 'Certificate Requests',
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => (!$isIssuedView && !instituteIsReadOnly()) ? '<a href="' . e(instituteUrl('certificates/request.php')) . '" class="mv-add-btn"><i class="fa-solid fa-plus"></i><span>Request</span></a>' : '',
         'form_action'         => appUrl('institute/certificates/requests.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -154,7 +154,7 @@ $flashErr = flashGet('inst_creqs_err');
         'title'       => $isIssuedView ? 'Issued Certificates' : 'Certificate Requests',
         'description' => $isIssuedView ? 'View and manage issued and delivered physical ACESD certificates.' : 'Track certification charge payment status and physical ACESD certificate issuance.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Certificates'],
             ['label' => $isIssuedView ? 'Issued Certificates' : 'Requests'],
         ],

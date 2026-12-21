@@ -21,8 +21,8 @@ if (!hasAnyAdminAccount()) {
 }
 
 $company  = getCompanyDetails();
-$logoFile = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
-$siteName = !empty($company['name']) ? e($company['name']) : 'Admin Portal';
+$logoFile = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : appUrl('assets/images/acesd-logo.jpg');
+$siteName = !empty($company['name']) ? e($company['name']) : 'ACESD';
 $logoSrc  = $logoFile;
 $csrf     = ensureCsrfToken();
 ?>
@@ -37,9 +37,11 @@ $csrf     = ensureCsrfToken();
   <?= renderViteAssets(['assets/src/css/auth.css']) ?>
 </head>
 <body class="auth-page auth-page--login">
-  <div class="orb orb1"></div>
-  <div class="orb orb2"></div>
-  <div class="orb orb3"></div>
+  <div class="auth-orbs" aria-hidden="true">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
 
   <div class="login-container">
     <a href="<?= e(appUrl('')) ?>" class="back-btn"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Site</a>
@@ -71,7 +73,7 @@ $csrf     = ensureCsrfToken();
         <div class="error-msg"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> <?= e($error) ?></div>
       <?php endif; ?>
 
-      <form method="POST" action="<?= e(appUrl('login_action.php')) ?>">
+      <form method="POST" action="<?= e(appUrl('login_action.php')) ?>" data-auth-form>
         <?= csrfField() ?>
         <div class="input-group-custom">
           <label for="login-username"><i class="fa-regular fa-user" aria-hidden="true"></i> Username or Email</label>
@@ -104,6 +106,7 @@ $csrf     = ensureCsrfToken();
           <i class="fa-regular fa-circle-right" aria-hidden="true"></i>
         </button>
       </form>
+      <p class="auth-mobile-footer">&copy; <?= date('Y') ?> <?= $siteName ?> &middot; Authorized Access</p>
     </div>
   </div>
   <?= renderViteAssets(['assets/src/js/auth.js']) ?>

@@ -60,7 +60,12 @@ if (!$isValid) {
 $certCode   = (string)$cert['certificate_id'];
 $resolved   = resolveOfficialCertificateForRender($cert);
 $renderData = $resolved['render_data'];
-$artwork    = renderCertificateArtworkHtml($resolved['template_settings'], $renderData);
+$hasSignature = !empty($resolved['template_settings']['signature_enabled'])
+    && !empty($resolved['template_settings']['signature_asset'])
+    && resolveCertificateAssetDataUri((string)$resolved['template_settings']['signature_asset'], 'signature') !== '';
+$artwork    = renderCertificateArtworkHtml($resolved['template_settings'], $renderData, [
+    'include_signature' => $hasSignature,
+]);
 $iframeDoc  = renderIsolatedCertificateDocument($artwork, [
     'title'            => 'Official Certificate — ' . $certCode,
     'auto_print'       => false,
@@ -68,7 +73,7 @@ $iframeDoc  = renderIsolatedCertificateDocument($artwork, [
     'embed_font'       => true,
     'no_stage_padding' => false,
 ]);
-$printUrl   = instituteUrl('certificates/print.php?id=' . urlencode($certCode));
+$printUrl   = instituteUrl('certificates/print.php?id=' . urlencode($certCode) . '&sig=' . ($hasSignature ? '1' : '0'));
 $verifyUrl  = appUrl('verify-certificate.php?id=' . urlencode($certCode));
 $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
 ?>
@@ -78,8 +83,8 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <title>Certificate <?= e($certCode) ?> — Institute Portal</title>
     <style>
-        .icv-iframe { width:100%; height:820px; border:0; border-radius:14px; background:#e5e5e5; }
-        @media (max-width: 768px) { .icv-iframe { height:560px; } }
+        .icv-iframe { width:100%; height:820px; border:0; border-radius:14px; background:#e5e5e5; display:block; }
+        @media (max-width: 991.98px) { .icv-iframe { height: clamp(420px, 134vw, 760px); } }
     </style>
 </head>
 <body>
@@ -113,7 +118,7 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
                         </div>
                     </div>
                     <div class="action-buttons">
-                        <a href="<?= e($printUrl) ?>" target="_blank" class="vapp-btn-action is-approve">
+                        <a href="<?= e($printUrl) ?>" data-sig-print-link target="_blank" class="vapp-btn-action is-approve">
                             <i class="fa-solid fa-print"></i>
                             <span>Print A4</span>
                         </a>
@@ -151,7 +156,23 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
                         <div class="flex justify-between gap-2"><span class="text-slate-500">Shared On</span><strong class="text-emerald-700"><?= !empty($cert['shared_at']) ? e(date('d M Y, h:i A', strtotime((string)$cert['shared_at']))) : 'Shared' ?></strong></div>
 
                         <div class="pt-3 border-t border-slate-100 space-y-2">
-                            <a href="<?= e($printUrl) ?>" target="_blank" class="btn btn-sm btn-primary w-full font-semibold" style="background:#002d54;border-color:#002d54;">
+                            <label class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs <?= $hasSignature ? 'cursor-pointer' : 'opacity-75' ?>">
+                                <input
+                                    type="checkbox"
+                                    id="printWithSigToggle"
+                                    class="mt-0.5 size-4 rounded border-slate-300 accent-[#0B1F3A]"
+                                    <?= $hasSignature ? 'checked' : 'disabled' ?>
+                                />
+                                <span class="min-w-0">
+                                    <span class="block font-bold text-[#0B1F3A]">Print with Director Signature</span>
+                                    <span class="block text-[11px] text-slate-500 mt-0.5">
+                                        <?= $hasSignature
+                                            ? 'Applies only to this print. Uncheck to leave the signature line blank for manual signing.'
+                                            : 'No director signature is configured for this certificate.' ?>
+                                    </span>
+                                </span>
+                            </label>
+                            <a href="<?= e($printUrl) ?>" data-sig-print-link target="_blank" class="btn btn-sm btn-primary w-full font-semibold" style="background:#002d54;border-color:#002d54;">
                                 <i class="fas fa-print mr-1.5"></i> Print Official Certificate (A4)
                             </a>
                             <a href="<?= e($verifyUrl) ?>" target="_blank" class="btn btn-sm btn-outline-success w-full">
@@ -171,7 +192,7 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
                     <div class="card-badge">210 mm &times; 297 mm Portrait</div>
                 </div>
                 <div class="card-body-modern p-3">
-                    <iframe class="icv-iframe" srcdoc="<?= e($iframeDoc) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
+                    <iframe id="certPreviewIframe" class="icv-iframe" srcdoc="<?= e($iframeDoc) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
                     <p class="text-[11px] text-slate-500 mt-2 mb-0">
                         <i class="fas fa-info-circle mr-1"></i>
                         When printing, select Paper Size: <strong>A4 (not Letter)</strong>, Orientation: <strong>Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, disable <strong>Headers and footers</strong>, and enable <strong>Background graphics</strong>.
@@ -181,6 +202,26 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
         </div>
     </div>
 
+    <script>
+    (function() {
+        const cb = document.getElementById('printWithSigToggle');
+        const iframe = document.getElementById('certPreviewIframe');
+        const links = document.querySelectorAll('[data-sig-print-link]');
+        const basePrint = <?= json_encode(instituteUrl('certificates/print.php?id=' . urlencode($certCode))) ?>;
+        const syncSig = () => {
+            const on = !!(cb && cb.checked && !cb.disabled);
+            links.forEach((a) => {
+                a.setAttribute('href', `${basePrint}&sig=${on ? '1' : '0'}`);
+            });
+            try {
+                const sigImg = iframe?.contentDocument?.getElementById('director-signature-img');
+                if (sigImg) sigImg.style.display = on ? '' : 'none';
+            } catch {}
+        };
+        cb?.addEventListener('change', syncSig);
+        iframe?.addEventListener('load', syncSig);
+    })();
+    </script>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>
 </html>

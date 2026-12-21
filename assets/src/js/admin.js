@@ -375,6 +375,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Delegated modal controller compatible with Bootstrap data-bs-* attributes & show.bs.modal
+  let lastModalTrigger = null;
+
   function openModal(modal, triggerEl) {
     if (!modal) return;
     const ev = new CustomEvent('show.bs.modal', {
@@ -384,9 +386,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     modal.dispatchEvent(ev);
     if (ev.defaultPrevented) return;
+    lastModalTrigger = triggerEl || document.activeElement;
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
+    modal.setAttribute('aria-modal', 'true');
     document.body.style.overflow = 'hidden';
+    const focusTarget = modal.querySelector('[autofocus], button, [href], input:not([type="hidden"]), select, textarea');
+    if (focusTarget && typeof focusTarget.focus === 'function') {
+      setTimeout(() => focusTarget.focus({ preventScroll: true }), 40);
+    }
   }
 
   function closeModal(modal) {
@@ -395,6 +403,10 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.setAttribute('aria-hidden', 'true');
     if (!document.querySelector('.modal.show')) {
       document.body.style.overflow = '';
+    }
+    if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+      lastModalTrigger.focus({ preventScroll: true });
+      lastModalTrigger = null;
     }
   }
 

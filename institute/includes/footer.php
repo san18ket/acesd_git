@@ -12,7 +12,8 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
 </div><!-- /.main-content -->
 <?php include __DIR__ . '/bottom-navbar.php'; ?>
 <?= renderViteAssets(['assets/src/js/admin.js']) ?>
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
+<?php $__snJs = ADMIN_PATH . '/assets/js/sidebar_navbar.js'; ?>
+<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>?v=<?= is_file($__snJs) ? filemtime($__snJs) : '1' ?>"></script>
 <script>
 (function() {
   const path = window.location.pathname.replace(/\\/g, '/').toLowerCase();

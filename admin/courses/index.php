@@ -238,6 +238,7 @@ $csrf         = ensureCsrfToken();
                             <th>Code</th>
                             <th>Course Name</th>
                             <th>Status</th>
+                            <th class="whitespace-nowrap">Date</th>
                             <th class="table-col-actions text-right">Actions</th>
                         </tr>
                     </thead>
@@ -257,7 +258,16 @@ $csrf         = ensureCsrfToken();
                     ?>
                         <tr>
                             <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
-                            <td><code class="tbl-code-pill text-sky-700"><?= e($c['course_code']) ?></code></td>
+                            <td>
+                                <?php $cCodeNeeds = function_exists('isPlaceholderCourseCode') && isPlaceholderCourseCode((string)$c['course_code']); ?>
+                                <?php if ($cCodeNeeds): ?>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800" title="Configure a short code like PY or CPP for enrollment numbers">
+                                        <i class="fas fa-exclamation-triangle text-[10px]"></i> Short code needed
+                                    </span>
+                                <?php else: ?>
+                                    <code class="tbl-code-pill text-sky-700"><?= e($c['course_code']) ?></code>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <?php if ($thumbUrl): ?>
@@ -278,6 +288,18 @@ $csrf         = ensureCsrfToken();
                                         <?= $isActive ? 'Active' : 'Hidden' ?>
                                     </span>
                                 </div>
+                            </td>
+                            <td class="whitespace-nowrap">
+                                <?php
+                                    $rawCreated = trim((string)($c['created_at'] ?? ''));
+                                    $createdTs  = $rawCreated !== '' ? strtotime($rawCreated) : false;
+                                ?>
+                                <?php if ($createdTs !== false): ?>
+                                    <div class="text-xs font-semibold text-slate-800"><?= e(date('d M Y', $createdTs)) ?></div>
+                                    <div class="text-[10.5px] text-slate-500"><?= e(date('h:i A', $createdTs)) ?></div>
+                                <?php else: ?>
+                                    <span class="text-xs text-slate-400">&mdash;</span>
+                                <?php endif; ?>
                             </td>
                             <td class="table-col-actions text-right">
                                 <?php ob_start(); ?>
@@ -327,7 +349,20 @@ $csrf         = ensureCsrfToken();
                                         <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
                                         <div class="mv-card-title truncate"><?= e($c['title']) ?></div>
                                     </div>
-                                    <div class="mv-card-sub"><?= e($c['course_code']) ?></div>
+                                    <div class="mv-card-sub">
+                                        <?php if (function_exists('isPlaceholderCourseCode') && isPlaceholderCourseCode((string)$c['course_code'])): ?>
+                                            <span class="text-amber-700 font-semibold">Short code needed</span>
+                                        <?php else: ?>
+                                            <?= e($c['course_code']) ?>
+                                        <?php endif; ?>
+                                        <?php
+                                            $mCreated = trim((string)($c['created_at'] ?? ''));
+                                            $mTs      = $mCreated !== '' ? strtotime($mCreated) : false;
+                                        ?>
+                                        <?php if ($mTs !== false): ?>
+                                            <span class="text-slate-400"> &middot; <?= e(date('d M Y', $mTs)) ?></span>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             </div>
                             <span class="cust-toggle-pill <?= $isActive ? 'is-active' : 'is-inactive' ?>"><?= $isActive ? 'Active' : 'Hidden' ?></span>

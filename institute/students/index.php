@@ -144,7 +144,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
 
     echo renderListingMobileHeader([
         'title'               => $titleLabel,
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="mv-add-btn"><i class="fa-solid fa-user-plus"></i><span>Register</span></a>' : '',
         'form_action'         => appUrl('institute/students/index.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -166,7 +166,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
         'title'       => $titleLabel,
         'description' => 'View and manage students enrolled under ' . e($__instCentre['centre_name'] ?? 'your institute') . '.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Student Management'],
             ['label' => $titleLabel],
         ],

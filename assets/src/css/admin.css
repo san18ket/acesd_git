@@ -20,6 +20,7 @@
 @import "../../../admin/assets/css/sidebar_navbar.css";
 @import "./listing-ui.css";
 @import "./view-ui.css";
+@import "./responsive-system.css";
 
 @layer base {
   body {
@@ -439,7 +440,6 @@
     body,
     .main-content {
       max-width: 100%;
-      overflow-x: clip;
     }
     .main-content {
       transition: none !important;
@@ -447,6 +447,23 @@
     .sidebar:not(.open) {
       visibility: hidden !important;
       pointer-events: none;
+    }
+  }
+  @media (max-width: 767.98px) {
+    .form-control,
+    .form-select,
+    .admin-input,
+    .fbc-search input,
+    .mv-search-input-box input,
+    .mv-filter-row select,
+    .mv-filter-row input,
+    .mv-filter-field select,
+    .mv-filter-field input {
+      font-size: 16px !important;
+      min-height: 44px;
+    }
+    .btn {
+      min-height: 40px;
     }
   }
 }

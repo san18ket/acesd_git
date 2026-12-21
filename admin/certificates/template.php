@@ -42,8 +42,8 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
         .tpl-ph-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-family:ui-monospace,monospace; font-size:.68rem; font-weight:600; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; cursor:pointer; }
         .tpl-ph-chip:hover { background:#bae6fd; }
         .tpl-preview-shell { background:#e2e8f0; border:1px solid #cbd5e1; border-radius:16px; padding:12px; position:relative; }
-        .tpl-preview-frame { width:100%; height:760px; border:0; border-radius:10px; background:#e5e5e5; }
-        @media (max-width: 1279px) { .tpl-preview-frame { height:580px; } }
+        .tpl-preview-frame { width:100%; height:760px; border:0; border-radius:10px; background:#e5e5e5; display:block; }
+        @media (max-width: 1279px) { .tpl-preview-frame { height: clamp(420px, 130vw, 720px); } }
         .tpl-compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
         @media (max-width: 900px) { .tpl-compare-grid { grid-template-columns:1fr; } }
         .tpl-sec-card { border:1px solid #e2e8f0; border-radius:14px; background:#f8fafc; padding:14px; margin-bottom:12px; }
@@ -130,23 +130,35 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                     <div id="paneBranding" class="tpl-pane active">
                         <div class="tpl-sec-card">
                             <div class="tpl-sec-title"><i class="fas fa-image text-emerald-600"></i> Header Logo Settings</div>
-                            <div class="flex items-center gap-3 mb-3">
-                                <img id="thumbHeaderLogo"
-                                     src="<?= str_starts_with((string)$settings['header_logo_asset'], 'asset:') ? e(adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['header_logo_asset'], 6)))) : e(adminUrl('certificates/asset.php?builtin=header_logo')) ?>"
-                                     alt="Header Logo" class="tpl-img-thumb">
-                                <div class="flex-1 min-w-0 space-y-1.5">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <label class="btn btn-xs btn-outline-primary cursor-pointer mb-0">
-                                            <i class="fas fa-upload mr-1"></i> Upload Logo
-                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden js-asset-upload" data-asset-type="header_logo" data-target-input="inp_header_logo_asset" data-thumb="thumbHeaderLogo">
-                                        </label>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary js-asset-reset" data-val="builtin" data-target-input="inp_header_logo_asset" data-thumb="thumbHeaderLogo" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=header_logo')) ?>">Use Original</button>
+                            <?php $hdrLogoUrl = str_starts_with((string)$settings['header_logo_asset'], 'asset:') ? adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['header_logo_asset'], 6))) : adminUrl('certificates/asset.php?builtin=header_logo'); ?>
+                            <div class="mb-3">
+                                <input type="file" id="upl_header_logo" accept="image/png,image/jpeg,image/webp" class="sr-only js-asset-upload" tabindex="-1" data-asset-type="header_logo" data-target-input="inp_header_logo_asset" data-thumb="thumbHeaderLogo" data-dz="dzHeaderLogo">
+                                <div id="dzHeaderLogo" class="acesd-dz acesd-dz--compact has-file js-asset-dz" role="button" tabindex="0" data-input-id="upl_header_logo" data-idle-label="Header Logo" aria-label="Drag and drop header logo or press Enter to browse">
+                                    <div class="js-dz-empty hidden">
+                                        <div class="acesd-dz-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <p class="acesd-dz-title">Drag &amp; drop header logo</p>
+                                        <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse</span> &middot; PNG, JPG, WEBP</p>
                                     </div>
-                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                                        <input type="checkbox" name="header_logo_visible" value="1" <?= !empty($settings['header_logo_visible']) ? 'checked' : '' ?> class="rounded">
-                                        <span>Show Header Logo on Certificate</span>
-                                    </label>
+                                    <div class="js-dz-preview">
+                                        <div class="acesd-dz-stage acesd-dz-stage--checker">
+                                            <img id="thumbHeaderLogo" src="<?= e($hdrLogoUrl) ?>" alt="Header Logo">
+                                        </div>
+                                        <div class="acesd-dz-meta">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="acesd-dz-filename js-dz-name">Header Logo</div>
+                                                <span class="acesd-dz-badge acesd-dz-badge--saved js-dz-badge">Active</span>
+                                            </div>
+                                            <div class="acesd-dz-actions">
+                                                <button type="button" class="acesd-dz-act js-dz-browse"><i class="fas fa-sync-alt"></i><span>Change</span></button>
+                                                <button type="button" class="acesd-dz-act js-asset-reset" data-val="builtin" data-target-input="inp_header_logo_asset" data-thumb="thumbHeaderLogo" data-dz="dzHeaderLogo" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=header_logo')) ?>">Use Original</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer mt-2.5">
+                                    <input type="checkbox" name="header_logo_visible" value="1" <?= !empty($settings['header_logo_visible']) ? 'checked' : '' ?> class="rounded">
+                                    <span>Show Header Logo on Certificate</span>
+                                </label>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 <div><label class="tpl-field-label">Width (mm)</label><input type="number" step="0.1" min="10" max="70" name="header_logo_width" value="<?= e((string)$settings['header_logo_width']) ?>" class="tpl-input"></div>
@@ -230,22 +242,34 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
 
                         <div class="tpl-sec-card">
                             <div class="tpl-sec-title"><i class="fas fa-circle-dot text-sky-700"></i> Central Logo Watermark</div>
-                            <div class="flex items-center gap-3 mb-3">
-                                <img id="thumbWatermarkLogo"
-                                     src="<?= str_starts_with((string)$settings['logo_watermark_asset'], 'asset:') ? e(adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['logo_watermark_asset'], 6)))) : e(adminUrl('certificates/asset.php?builtin=watermark_logo')) ?>"
-                                     alt="Central Watermark" class="tpl-img-thumb">
-                                <div class="flex-1 min-w-0 space-y-1.5">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <label class="btn btn-xs btn-outline-primary cursor-pointer mb-0">
-                                            <i class="fas fa-upload mr-1"></i> Upload Watermark
-                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden js-asset-upload" data-asset-type="watermark_logo" data-target-input="inp_logo_watermark_asset" data-thumb="thumbWatermarkLogo">
-                                        </label>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary js-asset-reset" data-val="builtin" data-target-input="inp_logo_watermark_asset" data-thumb="thumbWatermarkLogo" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=watermark_logo')) ?>">Use Original</button>
+                            <?php $wmLogoUrl = str_starts_with((string)$settings['logo_watermark_asset'], 'asset:') ? adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['logo_watermark_asset'], 6))) : adminUrl('certificates/asset.php?builtin=watermark_logo'); ?>
+                            <div class="mb-3">
+                                <input type="file" id="upl_watermark_logo" accept="image/png,image/jpeg,image/webp" class="sr-only js-asset-upload" tabindex="-1" data-asset-type="watermark_logo" data-target-input="inp_logo_watermark_asset" data-thumb="thumbWatermarkLogo" data-dz="dzWatermarkLogo">
+                                <div id="dzWatermarkLogo" class="acesd-dz acesd-dz--compact has-file js-asset-dz" role="button" tabindex="0" data-input-id="upl_watermark_logo" data-idle-label="Central Watermark" aria-label="Drag and drop central watermark logo or press Enter to browse">
+                                    <div class="js-dz-empty hidden">
+                                        <div class="acesd-dz-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <p class="acesd-dz-title">Drag &amp; drop watermark logo</p>
+                                        <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse</span> &middot; PNG, JPG, WEBP</p>
                                     </div>
-                                    <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
-                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="logo_watermark_enabled" value="1" <?= !empty($settings['logo_watermark_enabled']) ? 'checked' : '' ?>> Enable Watermark</label>
-                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="logo_watermark_grayscale" value="1" <?= !empty($settings['logo_watermark_grayscale']) ? 'checked' : '' ?>> Grayscale Mode</label>
+                                    <div class="js-dz-preview">
+                                        <div class="acesd-dz-stage acesd-dz-stage--checker">
+                                            <img id="thumbWatermarkLogo" src="<?= e($wmLogoUrl) ?>" alt="Central Watermark">
+                                        </div>
+                                        <div class="acesd-dz-meta">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="acesd-dz-filename js-dz-name">Central Watermark</div>
+                                                <span class="acesd-dz-badge acesd-dz-badge--saved js-dz-badge">Active</span>
+                                            </div>
+                                            <div class="acesd-dz-actions">
+                                                <button type="button" class="acesd-dz-act js-dz-browse"><i class="fas fa-sync-alt"></i><span>Change</span></button>
+                                                <button type="button" class="acesd-dz-act js-asset-reset" data-val="builtin" data-target-input="inp_logo_watermark_asset" data-thumb="thumbWatermarkLogo" data-dz="dzWatermarkLogo" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=watermark_logo')) ?>">Use Original</button>
+                                            </div>
+                                        </div>
                                     </div>
+                                </div>
+                                <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700 mt-2.5">
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="logo_watermark_enabled" value="1" <?= !empty($settings['logo_watermark_enabled']) ? 'checked' : '' ?>> Enable Watermark</label>
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="logo_watermark_grayscale" value="1" <?= !empty($settings['logo_watermark_grayscale']) ? 'checked' : '' ?>> Grayscale Mode</label>
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -377,25 +401,35 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                     <div id="paneSignature" class="tpl-pane">
                         <div class="tpl-sec-card">
                             <div class="tpl-sec-title"><i class="fas fa-signature text-indigo-700"></i> Authorized Director Signature (Private Storage)</div>
-                            <div class="flex items-center gap-3 mb-3">
-                                <?php $sigUuid = str_starts_with((string)$settings['signature_asset'], 'asset:') ? substr((string)$settings['signature_asset'], 6) : ''; ?>
-                                <img id="thumbSignature"
-                                     src="<?= $sigUuid !== '' ? e(adminUrl('certificates/asset.php?uuid=' . urlencode($sigUuid))) : '' ?>"
-                                     alt="Director Signature"
-                                     class="tpl-img-thumb <?= $sigUuid === '' ? 'hidden' : '' ?>">
-                                <div class="flex-1 min-w-0 space-y-1.5">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <label class="btn btn-xs btn-outline-primary cursor-pointer mb-0">
-                                            <i class="fas fa-upload mr-1"></i> Upload Signature PNG
-                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden js-asset-upload" data-asset-type="signature" data-target-input="inp_signature_asset" data-thumb="thumbSignature">
-                                        </label>
-                                        <button type="button" class="btn btn-xs btn-outline-danger js-asset-reset" data-val="" data-target-input="inp_signature_asset" data-thumb="thumbSignature" data-builtin-url="">Remove Signature</button>
+                            <?php $sigUuid = str_starts_with((string)$settings['signature_asset'], 'asset:') ? substr((string)$settings['signature_asset'], 6) : ''; ?>
+                            <div class="mb-3">
+                                <input type="file" id="upl_signature" accept="image/png,image/jpeg,image/webp" class="sr-only js-asset-upload" tabindex="-1" data-asset-type="signature" data-target-input="inp_signature_asset" data-thumb="thumbSignature" data-dz="dzSignature">
+                                <div id="dzSignature" class="acesd-dz acesd-dz--compact js-asset-dz<?= $sigUuid !== '' ? ' has-file' : '' ?>" role="button" tabindex="0" data-input-id="upl_signature" data-idle-label="Director Signature" aria-label="Drag and drop director signature or press Enter to browse">
+                                    <div class="js-dz-empty<?= $sigUuid !== '' ? ' hidden' : '' ?>">
+                                        <div class="acesd-dz-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <p class="acesd-dz-title">Drag &amp; drop signature PNG here</p>
+                                        <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse</span> &middot; PNG (rec.), JPG, WEBP</p>
                                     </div>
-                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                                        <input type="checkbox" name="signature_enabled" value="1" <?= !empty($settings['signature_enabled']) ? 'checked' : '' ?>>
-                                        <span>Render Signature Image When Uploaded</span>
-                                    </label>
+                                    <div class="js-dz-preview<?= $sigUuid !== '' ? '' : ' hidden' ?>">
+                                        <div class="acesd-dz-stage acesd-dz-stage--checker">
+                                            <img id="thumbSignature" src="<?= $sigUuid !== '' ? e(adminUrl('certificates/asset.php?uuid=' . urlencode($sigUuid))) : '' ?>" alt="Director Signature">
+                                        </div>
+                                        <div class="acesd-dz-meta">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="acesd-dz-filename js-dz-name">Director Signature</div>
+                                                <span class="acesd-dz-badge acesd-dz-badge--saved js-dz-badge">Active</span>
+                                            </div>
+                                            <div class="acesd-dz-actions">
+                                                <button type="button" class="acesd-dz-act js-dz-browse"><i class="fas fa-sync-alt"></i><span>Change</span></button>
+                                                <button type="button" class="acesd-dz-act acesd-dz-act--remove js-asset-reset" data-val="" data-target-input="inp_signature_asset" data-thumb="thumbSignature" data-dz="dzSignature" data-builtin-url=""><i class="fas fa-times"></i><span>Remove</span></button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer mt-2.5">
+                                    <input type="checkbox" name="signature_enabled" value="1" <?= !empty($settings['signature_enabled']) ? 'checked' : '' ?>>
+                                    <span>Render Signature Image When Uploaded</span>
+                                </label>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                                 <div><label class="tpl-field-label">Width (mm)</label><input type="number" step="0.5" min="14" max="75" name="signature_width" value="<?= e((string)$settings['signature_width']) ?>" class="tpl-input"></div>
@@ -415,22 +449,34 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
                                 </label>
                             </div>
 
-                            <div class="flex items-center gap-3">
-                                <img id="thumbBorder"
-                                     src="<?= str_starts_with((string)$settings['border_asset'], 'asset:') ? e(adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['border_asset'], 6)))) : e(adminUrl('certificates/asset.php?builtin=border')) ?>"
-                                     alt="Border" class="tpl-img-thumb">
-                                <div class="flex-1 min-w-0 space-y-1.5">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <label class="btn btn-xs btn-outline-primary cursor-pointer mb-0">
-                                            <i class="fas fa-upload mr-1"></i> Replace Border
-                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden js-asset-upload" data-asset-type="border" data-target-input="inp_border_asset" data-thumb="thumbBorder">
-                                        </label>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary js-asset-reset" data-val="builtin" data-target-input="inp_border_asset" data-thumb="thumbBorder" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=border')) ?>">Restore Original Border</button>
+                            <?php $borderUrl = str_starts_with((string)$settings['border_asset'], 'asset:') ? adminUrl('certificates/asset.php?uuid=' . urlencode(substr((string)$settings['border_asset'], 6))) : adminUrl('certificates/asset.php?builtin=border'); ?>
+                            <div>
+                                <input type="file" id="upl_border" accept="image/png,image/jpeg,image/webp" class="sr-only js-asset-upload" tabindex="-1" data-asset-type="border" data-target-input="inp_border_asset" data-thumb="thumbBorder" data-dz="dzBorder">
+                                <div id="dzBorder" class="acesd-dz acesd-dz--compact has-file js-asset-dz" role="button" tabindex="0" data-input-id="upl_border" data-idle-label="Certificate Border" aria-label="Drag and drop certificate border image or press Enter to browse">
+                                    <div class="js-dz-empty hidden">
+                                        <div class="acesd-dz-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <p class="acesd-dz-title">Drag &amp; drop border image</p>
+                                        <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse</span> &middot; PNG, JPG, WEBP</p>
                                     </div>
-                                    <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
-                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="border_visible" value="1" <?= !empty($settings['border_visible']) ? 'checked' : '' ?>> Outer Border</label>
-                                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="inner_border_visible" value="1" <?= !empty($settings['inner_border_visible']) ? 'checked' : '' ?>> Inner Dotted Border</label>
+                                    <div class="js-dz-preview">
+                                        <div class="acesd-dz-stage acesd-dz-stage--checker">
+                                            <img id="thumbBorder" src="<?= e($borderUrl) ?>" alt="Border">
+                                        </div>
+                                        <div class="acesd-dz-meta">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="acesd-dz-filename js-dz-name">Certificate Border</div>
+                                                <span class="acesd-dz-badge acesd-dz-badge--saved js-dz-badge">Active</span>
+                                            </div>
+                                            <div class="acesd-dz-actions">
+                                                <button type="button" class="acesd-dz-act js-dz-browse"><i class="fas fa-sync-alt"></i><span>Change</span></button>
+                                                <button type="button" class="acesd-dz-act js-asset-reset" data-val="builtin" data-target-input="inp_border_asset" data-thumb="thumbBorder" data-dz="dzBorder" data-builtin-url="<?= e(adminUrl('certificates/asset.php?builtin=border')) ?>">Restore Original</button>
+                                            </div>
+                                        </div>
                                     </div>
+                                </div>
+                                <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700 mt-2.5">
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="border_visible" value="1" <?= !empty($settings['border_visible']) ? 'checked' : '' ?>> Outer Border</label>
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="inner_border_visible" value="1" <?= !empty($settings['inner_border_visible']) ? 'checked' : '' ?>> Inner Dotted Border</label>
                                 </div>
                             </div>
 
@@ -662,54 +708,138 @@ $recentBorders    = listRecentCertificateAssetsByType('border', 12);
             }
         });
 
-        // Image Uploads (Header Logo, Watermark, Border, Signature)
-        document.querySelectorAll('.js-asset-upload').forEach(inp => {
-            inp.addEventListener('change', async () => {
-                const file = inp.files?.[0];
-                if (!file) return;
-                const fd = new FormData();
-                fd.append('csrf_token', CSRF_TOKEN);
-                fd.append('action', 'upload_asset');
-                fd.append('asset_type', inp.getAttribute('data-asset-type') || '');
-                fd.append('asset_file', file);
-                try {
-                    const resp = await fetch(ACTION_URL, { method: 'POST', body: fd });
-                    const d = await resp.json();
-                    if (!resp.ok || !d.success) {
-                        showAlert(false, d.message || 'Image upload failed.');
-                        return;
-                    }
-                    const hiddenEl = document.getElementById(inp.getAttribute('data-target-input'));
-                    if (hiddenEl) hiddenEl.value = d.asset_ref;
-                    const thumbEl = document.getElementById(inp.getAttribute('data-thumb'));
-                    if (thumbEl) {
-                        thumbEl.src = d.preview_url;
-                        thumbEl.classList.remove('hidden');
-                    }
-                    showAlert(true, 'Image uploaded cleanly and applied to live preview.');
-                    refreshLivePreview();
-                } catch {
-                    showAlert(false, 'Network error while uploading image.');
-                } finally {
-                    inp.value = '';
+        // Image Uploads (Header Logo, Watermark, Border, Signature) — Drag & Drop + Instant Preview
+        async function uploadTemplateAsset(inp, file) {
+            if (!file || !inp) return;
+            const okTypes = ['image/png', 'image/jpeg', 'image/webp'];
+            const extOk = /\.(png|jpe?g|webp)$/i.test(file.name || '');
+            const t = (file.type || '').toLowerCase();
+            if (!okTypes.includes(t) && !(t === '' && extOk)) {
+                showAlert(false, 'Please upload a valid PNG, JPG, or WEBP image.');
+                return;
+            }
+            const dzEl = document.getElementById(inp.getAttribute('data-dz') || '');
+            const badgeEl = dzEl?.querySelector('.js-dz-badge');
+            const nameEl = dzEl?.querySelector('.js-dz-name');
+            const prevBadge = badgeEl?.textContent || '';
+            if (badgeEl) {
+                badgeEl.textContent = 'Uploading...';
+                badgeEl.className = 'acesd-dz-badge acesd-dz-badge--saved js-dz-badge';
+            }
+
+            const fd = new FormData();
+            fd.append('csrf_token', CSRF_TOKEN);
+            fd.append('action', 'upload_asset');
+            fd.append('asset_type', inp.getAttribute('data-asset-type') || '');
+            fd.append('asset_file', file);
+            try {
+                const resp = await fetch(ACTION_URL, { method: 'POST', body: fd });
+                const d = await resp.json();
+                if (!resp.ok || !d.success) {
+                    if (badgeEl) badgeEl.textContent = prevBadge || 'Active';
+                    showAlert(false, d.message || 'Image upload failed.');
+                    return;
                 }
+                const hiddenEl = document.getElementById(inp.getAttribute('data-target-input'));
+                if (hiddenEl) hiddenEl.value = d.asset_ref;
+                const thumbEl = document.getElementById(inp.getAttribute('data-thumb'));
+                if (thumbEl) {
+                    thumbEl.src = d.preview_url;
+                    thumbEl.classList.remove('hidden');
+                }
+                if (dzEl) {
+                    dzEl.classList.add('has-file');
+                    dzEl.querySelector('.js-dz-empty')?.classList.add('hidden');
+                    dzEl.querySelector('.js-dz-preview')?.classList.remove('hidden');
+                }
+                if (nameEl) nameEl.textContent = file.name || dzEl?.getAttribute('data-idle-label') || 'Uploaded Image';
+                if (badgeEl) {
+                    badgeEl.textContent = 'Uploaded';
+                    badgeEl.className = 'acesd-dz-badge acesd-dz-badge--ready js-dz-badge';
+                }
+                showAlert(true, 'Image uploaded cleanly and applied to live preview.');
+                refreshLivePreview();
+            } catch {
+                if (badgeEl) badgeEl.textContent = prevBadge || 'Active';
+                showAlert(false, 'Network error while uploading image.');
+            } finally {
+                inp.value = '';
+            }
+        }
+
+        document.querySelectorAll('.js-asset-upload').forEach(inp => {
+            inp.addEventListener('change', () => {
+                const file = inp.files?.[0];
+                if (file) uploadTemplateAsset(inp, file);
             });
         });
 
+        document.querySelectorAll('.js-asset-dz').forEach(dz => {
+            const inp = document.getElementById(dz.getAttribute('data-input-id') || '');
+            let depth = 0;
+            dz.addEventListener('click', (e) => {
+                if (e.target.closest('.js-dz-browse')) {
+                    e.stopPropagation();
+                    inp?.click();
+                    return;
+                }
+                if (e.target.closest('.js-asset-reset')) return;
+                if (!dz.classList.contains('has-file')) inp?.click();
+            });
+            dz.addEventListener('keydown', (e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !dz.classList.contains('has-file')) {
+                    e.preventDefault();
+                    inp?.click();
+                }
+            });
+            ['dragenter', 'dragover'].forEach(evt => dz.addEventListener(evt, (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (evt === 'dragenter') depth++;
+                dz.classList.add('is-dragover');
+            }));
+            ['dragleave', 'dragend'].forEach(evt => dz.addEventListener(evt, (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (evt === 'dragleave') depth = Math.max(0, depth - 1);
+                if (depth === 0 || evt === 'dragend') dz.classList.remove('is-dragover');
+            }));
+            dz.addEventListener('drop', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                depth = 0; dz.classList.remove('is-dragover');
+                const file = e.dataTransfer?.files?.[0];
+                if (file && inp) uploadTemplateAsset(inp, file);
+            });
+        });
+
+        ['dragover', 'drop'].forEach(evt => window.addEventListener(evt, (e) => {
+            if (!e.target.closest || !e.target.closest('.js-asset-dz')) e.preventDefault();
+        }));
+
         document.querySelectorAll('.js-asset-reset').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 const val = btn.getAttribute('data-val') ?? '';
                 const hiddenEl = document.getElementById(btn.getAttribute('data-target-input'));
                 const thumbEl = document.getElementById(btn.getAttribute('data-thumb'));
+                const dzEl = document.getElementById(btn.getAttribute('data-dz') || '');
                 const url = btn.getAttribute('data-builtin-url') || '';
                 if (hiddenEl) hiddenEl.value = val;
-                if (thumbEl) {
-                    if (url) {
-                        thumbEl.src = url;
-                        thumbEl.classList.remove('hidden');
-                    } else {
-                        thumbEl.src = '';
-                        thumbEl.classList.add('hidden');
+                if (url) {
+                    if (thumbEl) { thumbEl.src = url; thumbEl.classList.remove('hidden'); }
+                    if (dzEl) {
+                        dzEl.classList.add('has-file');
+                        dzEl.querySelector('.js-dz-empty')?.classList.add('hidden');
+                        dzEl.querySelector('.js-dz-preview')?.classList.remove('hidden');
+                        const n = dzEl.querySelector('.js-dz-name');
+                        if (n) n.textContent = dzEl.getAttribute('data-idle-label') || 'Original Asset';
+                        const b = dzEl.querySelector('.js-dz-badge');
+                        if (b) { b.textContent = 'Original'; b.className = 'acesd-dz-badge acesd-dz-badge--saved js-dz-badge'; }
+                    }
+                } else {
+                    if (thumbEl) { thumbEl.removeAttribute('src'); }
+                    if (dzEl) {
+                        dzEl.classList.remove('has-file');
+                        dzEl.querySelector('.js-dz-preview')?.classList.add('hidden');
+                        dzEl.querySelector('.js-dz-empty')?.classList.remove('hidden');
                     }
                 }
                 refreshLivePreview();

@@ -78,7 +78,7 @@ $flashErr = flashGet('inst_creq_err');
         'title'       => 'Request Official ACESD Certificates',
         'description' => 'Select completed institute enrollments below to submit batch certificate issuance requests.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Certificate Requests', 'url' => instituteUrl('certificates/requests.php')],
             ['label' => 'New Request'],
         ],

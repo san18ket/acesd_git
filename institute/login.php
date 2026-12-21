@@ -60,22 +60,29 @@ $csrf     = ensureCsrfToken();
     <link rel="icon" href="<?= e($logoUrl) ?>" />
     <?= renderViteAssets(['assets/src/css/admin.css']) ?>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 text-slate-900 antialiased">
-    <div class="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 sm:px-6 lg:px-8">
-        <!-- Ambient Background Accents -->
-        <div class="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-sky-200/40 blur-3xl"></div>
-        <div class="pointer-events-none absolute -bottom-24 -left-24 size-96 rounded-full bg-[#002d54]/10 blur-3xl"></div>
+<body class="min-h-screen bg-gradient-to-br from-slate-100 via-sky-50/70 to-slate-100 text-slate-900 antialiased" style="min-height:100dvh;">
+    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <div class="absolute -top-24 -right-24 size-96 rounded-full bg-sky-200/40 blur-3xl"></div>
+        <div class="absolute -bottom-24 -left-24 size-96 rounded-full bg-[#002d54]/10 blur-3xl"></div>
+    </div>
+    <div class="relative flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-8" style="min-height:100dvh;">
 
         <main class="relative z-10 w-full max-w-4xl">
+            <div class="mb-3 lg:hidden">
+                <a href="<?= e(appUrl('')) ?>" class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 text-xs font-semibold text-[#0B1F3A] shadow-xs">
+                    <i class="fas fa-arrow-left text-[11px]"></i>
+                    <span>Back to Website</span>
+                </a>
+            </div>
             <div class="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-20px_rgba(0,45,84,0.22)] lg:grid-cols-12">
 
                 <!-- Left Brand & Partner Portal Overview -->
-                <section class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#021424] via-[#002d54] to-[#005a9c] p-7 text-white sm:p-9 lg:col-span-5">
+                <section class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#021424] via-[#002d54] to-[#005a9c] p-5 text-white sm:p-8 lg:col-span-5 lg:p-9">
                     <div class="pointer-events-none absolute -right-12 -bottom-12 size-56 rounded-full bg-sky-400/15 blur-2xl"></div>
 
                     <div class="relative z-10">
                         <div class="flex items-center gap-3.5">
-                            <div class="flex size-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/95 p-1.5 shadow-md">
+                            <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/95 p-1.5 shadow-md lg:size-13">
                                 <img src="<?= e($logoUrl) ?>" alt="<?= e($siteName) ?> Logo" class="size-full object-contain" />
                             </div>
                             <div class="min-w-0">
@@ -89,16 +96,16 @@ $csrf     = ensureCsrfToken();
                             </div>
                         </div>
 
-                        <div class="mt-8">
+                        <div class="mt-6 hidden lg:block">
                             <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-[1.65rem]">
                                 Authorized Institute Portal
                             </h1>
-                            <p class="mt-2.5 text-xs leading-relaxed text-sky-100/85 sm:text-sm">
+                            <p class="mt-2.5 text-sm leading-relaxed text-sky-100/85">
                                 Manage student enrollments, submit certification fee requests, and access official authorization records from one secure console.
                             </p>
                         </div>
 
-                        <ul class="mt-7 space-y-3 text-xs text-sky-100/90">
+                        <ul class="mt-7 hidden space-y-3 text-xs text-sky-100/90 lg:block">
                             <li class="flex items-start gap-2.5">
                                 <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-sky-200">
                                     <i class="fas fa-check text-[10px]"></i>
@@ -120,7 +127,7 @@ $csrf     = ensureCsrfToken();
                         </ul>
                     </div>
 
-                    <div class="relative z-10 mt-8 border-t border-white/15 pt-4 text-[11px] text-sky-200/80 flex items-center justify-between gap-2">
+                    <div class="relative z-10 mt-8 hidden items-center justify-between gap-2 border-t border-white/15 pt-4 text-[11px] text-sky-200/80 lg:flex">
                         <span class="inline-flex items-center gap-1.5">
                             <i class="fas fa-shield-halved text-sky-300"></i>
                             ACESD Secure Access
@@ -132,7 +139,7 @@ $csrf     = ensureCsrfToken();
                 </section>
 
                 <!-- Right Sign-In Form -->
-                <section class="flex flex-col justify-center bg-white p-7 sm:p-10 lg:col-span-7">
+                <section class="flex flex-col justify-center bg-white p-6 sm:p-9 lg:col-span-7 lg:p-10">
                     <div>
                         <p class="text-[11px] font-bold tracking-[0.14em] text-sky-600 uppercase">
                             Partner Authentication
@@ -179,7 +186,7 @@ $csrf     = ensureCsrfToken();
                                     autocomplete="username"
                                     placeholder="e.g. horizon_0001 or director@institute.in"
                                     value="<?= e((string)($_POST['identifier'] ?? '')) ?>"
-                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
+                                    class="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-base text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
                                 />
                             </div>
                         </div>
@@ -199,14 +206,14 @@ $csrf     = ensureCsrfToken();
                                     required
                                     autocomplete="current-password"
                                     placeholder="Enter your password"
-                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
+                                    class="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-12 text-base text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 hover:bg-white focus:border-sky-600 focus:bg-white focus:ring-4 focus:ring-sky-500/15 focus:outline-none"
                                 />
                                 <button
                                     type="button"
                                     id="togglePwdBtn"
                                     aria-label="Show password"
                                     aria-pressed="false"
-                                    class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3.5 text-slate-400 transition hover:text-sky-600 focus:outline-none"
+                                    class="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center text-slate-400 transition hover:text-sky-600 focus:outline-none"
                                 >
                                     <i class="fas fa-eye text-sm" id="togglePwdIcon"></i>
                                 </button>

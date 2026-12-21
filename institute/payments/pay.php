@@ -655,42 +655,57 @@ $methodIcons = [
                                     <!-- Proof Upload Dropzone -->
                                     <div>
                                         <label for="paymentProofInput" class="form-label text-xs font-bold text-slate-700 mb-2">
-                                            Payment Proof / Screenshot <span class="text-slate-400 font-normal">(JPG, PNG, WEBP, PDF)</span> <span class="text-rose-600">*</span>
+                                            Payment Proof / Screenshot <span class="text-rose-600">*</span>
                                         </label>
-                                        <div class="ip-dropzone" id="proofDropzone" tabindex="0" role="button" aria-label="Upload required payment proof or screenshot">
-                                            <input
-                                                type="file"
-                                                name="payment_proof"
-                                                id="paymentProofInput"
-                                                accept=".jpg,.jpeg,.png,.webp,.pdf"
-                                                aria-required="true"
-                                                class="sr-only"
-                                            />
-                                            <div id="proofEmptyState" class="space-y-1.5">
-                                                <div class="mx-auto size-11 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#0284c7] text-lg">
+                                        <input
+                                            type="file"
+                                            name="payment_proof"
+                                            id="paymentProofInput"
+                                            accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                            aria-required="true"
+                                            class="sr-only"
+                                            tabindex="-1"
+                                        />
+                                        <div class="acesd-dz" id="proofDropzone" tabindex="0" role="button" aria-label="Drag and drop payment proof screenshot or PDF here, or press Enter to browse">
+                                            <div id="proofEmptyState">
+                                                <div class="acesd-dz-icon">
                                                     <i class="fa-solid fa-cloud-arrow-up"></i>
                                                 </div>
-                                                <div class="text-xs font-bold text-slate-800">
-                                                    Click to upload payment screenshot or receipt <span class="text-sky-700 underline">Browse file</span>
+                                                <p id="proofDropTitle" class="acesd-dz-title">Drag &amp; drop payment proof here</p>
+                                                <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse from your device</span></p>
+                                                <div class="acesd-dz-chips">
+                                                    <span class="acesd-dz-chip acesd-dz-chip--rec">PNG</span>
+                                                    <span class="acesd-dz-chip">JPG</span>
+                                                    <span class="acesd-dz-chip">WEBP</span>
+                                                    <span class="acesd-dz-chip">PDF</span>
                                                 </div>
-                                                <div class="text-[11px] text-slate-500">Required &bull; JPG, PNG, WEBP, or PDF supported</div>
                                             </div>
-                                            <div id="proofSelectedState" class="hidden flex items-center justify-between gap-3">
-                                                <div class="flex items-center gap-3 min-w-0">
-                                                    <div id="proofThumbWrap" class="size-12 rounded-xl bg-white border border-emerald-200 flex items-center justify-center overflow-hidden shrink-0 text-emerald-700 text-lg">
-                                                        <i class="fa-solid fa-file-invoice"></i>
+                                            <div id="proofSelectedState" class="hidden">
+                                                <div id="proofThumbWrap" class="acesd-dz-stage">
+                                                    <i class="fa-solid fa-file-invoice text-3xl text-slate-400"></i>
+                                                </div>
+                                                <div class="acesd-dz-meta">
+                                                    <div class="min-w-0 flex-1">
+                                                        <div id="proofFileName" class="acesd-dz-filename"></div>
+                                                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                            <span id="proofBadge" class="acesd-dz-badge acesd-dz-badge--ready">Ready to upload</span>
+                                                            <span id="proofFileMeta" class="acesd-dz-fileinfo"></span>
+                                                        </div>
                                                     </div>
-                                                    <div class="min-w-0">
-                                                        <div id="proofFileName" class="text-xs font-bold text-slate-900 truncate"></div>
-                                                        <div id="proofFileMeta" class="text-[11px] text-emerald-700 font-medium"></div>
+                                                    <div class="acesd-dz-actions">
+                                                        <button type="button" id="proofChangeBtn" class="acesd-dz-act">
+                                                            <i class="fa-solid fa-rotate"></i>
+                                                            <span>Change</span>
+                                                        </button>
+                                                        <button type="button" id="proofClearBtn" class="acesd-dz-act acesd-dz-act--remove">
+                                                            <i class="fa-solid fa-xmark"></i>
+                                                            <span>Remove</span>
+                                                        </button>
                                                     </div>
                                                 </div>
-                                                <button type="button" id="proofClearBtn" class="btn btn-xs btn-outline-danger shrink-0">
-                                                    <i class="fa-solid fa-xmark mr-1"></i> Remove
-                                                </button>
                                             </div>
                                         </div>
-                                        <p id="proofErrorMsg" class="hidden text-xs font-semibold text-rose-600 mt-1.5 mb-0">
+                                        <p id="proofErrorMsg" class="hidden mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 mb-0" role="alert">
                                             <i class="fa-solid fa-circle-exclamation mr-1"></i>Please upload a payment proof screenshot or PDF receipt before submitting.
                                         </p>
                                     </div>
@@ -898,12 +913,18 @@ $methodIcons = [
         const dropzone = document.getElementById('proofDropzone');
         const fileInput = document.getElementById('paymentProofInput');
         const emptyState = document.getElementById('proofEmptyState');
+        const dropTitle = document.getElementById('proofDropTitle');
         const selectedState = document.getElementById('proofSelectedState');
         const thumbWrap = document.getElementById('proofThumbWrap');
         const fileNameEl = document.getElementById('proofFileName');
         const fileMetaEl = document.getElementById('proofFileMeta');
+        const proofBadge = document.getElementById('proofBadge');
+        const changeBtn = document.getElementById('proofChangeBtn');
         const clearBtn = document.getElementById('proofClearBtn');
         const proofErrMsg = document.getElementById('proofErrorMsg');
+        let proofObjUrl = null;
+        let proofDragDepth = 0;
+        const proofIdleTitle = 'Drag & drop payment proof here';
         const checkoutForm = document.getElementById('instPayCheckoutForm');
         const submitBtn = document.getElementById('paySubmitBtn');
         let isPartialMode = false;
@@ -960,88 +981,145 @@ $methodIcons = [
             });
         }
 
+        function fmtProofBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1048576).toFixed(2) + ' MB';
+        }
+
+        function showProofError(msg) {
+            if (proofErrMsg) {
+                proofErrMsg.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i>' + msg;
+                proofErrMsg.classList.remove('hidden');
+            }
+            dropzone?.classList.add('is-invalid');
+        }
+
         function clearProofError() {
             dropzone?.classList.remove('is-invalid');
             proofErrMsg?.classList.add('hidden');
         }
 
-        function renderSelectedFile(file) {
-            if (!file || !dropzone) {
-                dropzone?.classList.remove('has-file');
+        function renderSelectedFile(file, assignToInput) {
+            if (!dropzone) return;
+            if (!file) {
+                if (proofObjUrl) { URL.revokeObjectURL(proofObjUrl); proofObjUrl = null; }
+                if (fileInput) fileInput.value = '';
+                dropzone.classList.remove('has-file', 'is-dragover');
+                if (dropTitle) dropTitle.textContent = proofIdleTitle;
                 emptyState?.classList.remove('hidden');
                 selectedState?.classList.add('hidden');
-                if (thumbWrap) thumbWrap.innerHTML = '<i class="fa-solid fa-file-invoice"></i>';
+                if (thumbWrap) thumbWrap.innerHTML = '<i class="fa-solid fa-file-invoice text-3xl text-slate-400"></i>';
                 return;
             }
+            const okTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+            const extOk = /\.(jpe?g|png|webp|pdf)$/i.test(file.name || '');
+            const t = (file.type || '').toLowerCase();
+            if (!okTypes.includes(t) && !(t === '' && extOk)) {
+                renderSelectedFile(null, false);
+                showProofError('Please upload a valid JPG, PNG, WEBP image or PDF receipt.');
+                return;
+            }
+            if (assignToInput && fileInput) {
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    fileInput.files = dt.files;
+                } catch {}
+            }
             clearProofError();
+            if (proofObjUrl) { URL.revokeObjectURL(proofObjUrl); proofObjUrl = null; }
             dropzone.classList.add('has-file');
             emptyState?.classList.add('hidden');
             selectedState?.classList.remove('hidden');
-            if (fileNameEl) fileNameEl.textContent = file.name;
-            if (fileMetaEl) {
-                const kb = Math.max(1, Math.round(file.size / 1024));
-                fileMetaEl.textContent = (kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : kb + ' KB') + ' \u2022 Ready to upload';
+            if (fileNameEl) fileNameEl.textContent = file.name || 'payment-proof';
+            if (fileMetaEl) fileMetaEl.textContent = fmtProofBytes(file.size);
+            const isImg = t.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+            if (proofBadge) {
+                proofBadge.textContent = isImg ? 'Ready to upload' : 'PDF receipt ready';
+                proofBadge.className = 'acesd-dz-badge ' + (isImg ? 'acesd-dz-badge--ready' : 'acesd-dz-badge--pdf');
             }
             if (thumbWrap) {
-                if (file.type && file.type.startsWith('image/')) {
-                    const reader = new FileReader();
-                    reader.onload = (ev) => {
-                        thumbWrap.innerHTML = '';
-                        const img = document.createElement('img');
-                        img.src = String(ev.target?.result || '');
-                        img.alt = 'Preview';
-                        img.className = 'size-full object-cover';
-                        thumbWrap.appendChild(img);
+                if (isImg) {
+                    proofObjUrl = URL.createObjectURL(file);
+                    thumbWrap.innerHTML = '';
+                    const img = document.createElement('img');
+                    img.alt = 'Payment proof preview';
+                    img.onload = () => {
+                        if (fileMetaEl && img.naturalWidth && img.naturalHeight) {
+                            fileMetaEl.textContent = `${fmtProofBytes(file.size)} · ${img.naturalWidth} × ${img.naturalHeight} px`;
+                        }
                     };
-                    reader.readAsDataURL(file);
+                    img.src = proofObjUrl;
+                    thumbWrap.appendChild(img);
                 } else {
-                    thumbWrap.innerHTML = '<i class="fa-solid fa-file-pdf text-rose-600"></i>';
+                    thumbWrap.innerHTML = '<div class="text-center py-3"><i class="fa-solid fa-file-pdf text-4xl text-rose-600 mb-2 block"></i><span class="text-xs font-bold text-slate-700">PDF Document Attached</span></div>';
                 }
             }
         }
 
         if (dropzone && fileInput) {
             dropzone.addEventListener('click', (e) => {
-                if (e.target.closest('#proofClearBtn')) return;
-                fileInput.click();
+                if (e.target.closest('#proofChangeBtn') || e.target.closest('#proofClearBtn')) return;
+                if (!dropzone.classList.contains('has-file')) fileInput.click();
             });
             dropzone.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if ((e.key === 'Enter' || e.key === ' ') && !dropzone.classList.contains('has-file')) {
                     e.preventDefault();
                     fileInput.click();
                 }
             });
+            changeBtn?.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                fileInput.click();
+            });
             fileInput.addEventListener('change', () => {
-                renderSelectedFile(fileInput.files && fileInput.files[0] ? fileInput.files[0] : null);
+                renderSelectedFile(fileInput.files && fileInput.files[0] ? fileInput.files[0] : null, false);
             });
             ['dragenter', 'dragover'].forEach((evt) => {
                 dropzone.addEventListener(evt, (e) => {
                     e.preventDefault();
+                    e.stopPropagation();
+                    if (evt === 'dragenter') proofDragDepth++;
                     dropzone.classList.add('is-dragover');
+                    if (dropTitle && !dropzone.classList.contains('has-file')) dropTitle.textContent = 'Drop payment proof here';
                 });
             });
-            ['dragleave', 'drop'].forEach((evt) => {
+            ['dragleave', 'dragend'].forEach((evt) => {
                 dropzone.addEventListener(evt, (e) => {
                     e.preventDefault();
-                    dropzone.classList.remove('is-dragover');
+                    e.stopPropagation();
+                    if (evt === 'dragleave') proofDragDepth = Math.max(0, proofDragDepth - 1);
+                    if (proofDragDepth === 0 || evt === 'dragend') {
+                        dropzone.classList.remove('is-dragover');
+                        if (dropTitle && !dropzone.classList.contains('has-file')) dropTitle.textContent = proofIdleTitle;
+                    }
                 });
             });
             dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                proofDragDepth = 0;
+                dropzone.classList.remove('is-dragover');
+                if (dropTitle && !dropzone.classList.contains('has-file')) dropTitle.textContent = proofIdleTitle;
                 const files = e.dataTransfer?.files;
                 if (files && files.length > 0) {
-                    const dt = new DataTransfer();
-                    dt.items.add(files[0]);
-                    fileInput.files = dt.files;
-                    renderSelectedFile(files[0]);
+                    renderSelectedFile(files[0], true);
                 }
+            });
+            ['dragover', 'drop'].forEach((evt) => {
+                window.addEventListener(evt, (e) => {
+                    if (e.target !== dropzone && !dropzone.contains(e.target)) e.preventDefault();
+                });
             });
         }
 
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (fileInput) fileInput.value = '';
-            renderSelectedFile(null);
+            clearProofError();
+            renderSelectedFile(null, false);
         });
 
         checkoutForm?.addEventListener('submit', function (e) {

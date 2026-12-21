@@ -1675,31 +1675,10 @@ function getInstituteDashboardMetrics(int $centreId): array
     $creqStmt->execute([':cid' => $centreId]);
     $creq = $creqStmt->fetch() ?: [];
 
-    $payStmt = $pdo->prepare("
-        SELECT COALESCE(SUM(CASE WHEN `status` = 'verified' THEN `amount` ELSE 0 END), 0) AS verified_paid
-        FROM `institute_payments`
-        WHERE `centre_id` = :cid
-    ");
-    $payStmt->execute([':cid' => $centreId]);
-    $verifiedPaid = (string)($payStmt->fetchColumn() ?: '0.00');
-
-    // Outstanding certification fees across non-rejected, non-waived certificate requests
-    $outStmt = $pdo->prepare("
-        SELECT COALESCE(SUM(GREATEST(0, cr.`certification_fee` - COALESCE(vp.`paid_sum`, 0))), 0) AS outstanding
-        FROM `certificate_requests` cr
-        LEFT JOIN (
-            SELECT ipa.`certificate_request_id`, SUM(ipa.`allocated_amount`) AS paid_sum
-            FROM `institute_payment_allocations` ipa
-            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
-            WHERE ip.`status` = 'verified'
-            GROUP BY ipa.`certificate_request_id`
-        ) vp ON vp.`certificate_request_id` = cr.`id`
-        WHERE cr.`centre_id` = :cid
-          AND cr.`status` != 'rejected'
-          AND cr.`fee_waived` = 0
-    ");
-    $outStmt->execute([':cid' => $centreId]);
-    $outstanding = (string)($outStmt->fetchColumn() ?: '0.00');
+    $finFull      = function_exists('calculateInstituteFinancials') ? calculateInstituteFinancials($pdo, $centreId) : null;
+    $finOv        = is_array($finFull['overview'] ?? null) ? $finFull['overview'] : [];
+    $verifiedPaid = (string)($finOv['total_received'] ?? '0.00');
+    $outstanding  = (string)($finOv['pending_amount'] ?? '0.00');
 
     $trendStmt = $pdo->prepare("
         SELECT DATE_FORMAT(sc.`created_at`, '%Y-%m') AS ym, COUNT(*) AS cnt

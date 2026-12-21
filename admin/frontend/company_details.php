@@ -252,44 +252,61 @@ $company = getCompanyDetails();
                     <?php
                         $logoSrc = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
                     ?>
-                    <div class="logo-upload-area" id="logoUploadTrigger" role="button" tabindex="0" aria-label="Select company logo">
-                        <input type="file" name="logo" id="logoFileInput"
-                            accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
-                            data-existing-src="<?= e($logoSrc) ?>"
-                            style="display:none" />
-                        <img id="logoPreview" class="logo-preview-img<?= $logoSrc === '' ? ' d-none' : '' ?>"
-                            src="<?= e($logoSrc) ?>" alt="Company Logo Preview"
-                            style="<?= $logoSrc === '' ? 'display:none;' : '' ?>" />
-                        <div id="logoPlaceholder" class="logo-preview-img flex flex-col items-center justify-center bg-slate-50 text-slate-400 border border-slate-200<?= $logoSrc !== '' ? ' d-none' : '' ?>"
-                            style="<?= $logoSrc !== '' ? 'display:none!important;' : '' ?>">
-                            <i class="fas fa-building text-lg mb-1"></i>
-                            <span style="font-size:.65rem;font-weight:700;">No Logo</span>
+                    <input type="file" name="logo" id="logoFileInput"
+                        class="sr-only" tabindex="-1"
+                        accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
+                        data-existing-src="<?= e($logoSrc) ?>" />
+                    <div
+                        id="logoUploadTrigger"
+                        class="acesd-dz<?= $logoSrc !== '' ? ' has-file' : '' ?>"
+                        role="button"
+                        tabindex="0"
+                        aria-label="Drag and drop website logo here or press Enter to browse"
+                    >
+                        <!-- Idle / Drag State -->
+                        <div id="logoDropEmpty" class="<?= $logoSrc !== '' ? 'hidden' : '' ?>">
+                            <div class="acesd-dz-icon">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                            </div>
+                            <p id="logoDropTitle" class="acesd-dz-title">Drag &amp; drop logo here</p>
+                            <p class="acesd-dz-sub">or <span class="acesd-dz-browse">browse</span></p>
+                            <div class="acesd-dz-chips">
+                                <span class="acesd-dz-chip acesd-dz-chip--rec">PNG</span>
+                                <span class="acesd-dz-chip">JPG</span>
+                                <span class="acesd-dz-chip">WEBP</span>
+                                <span class="acesd-dz-chip">Max 5 MB</span>
+                            </div>
                         </div>
-                        <p class="text-xs text-slate-500 mb-1">
-                            <i class="fas fa-cloud-upload-alt" style="color:#0284c7"></i> Click or drag &amp; drop logo
-                        </p>
-                        <p class="text-slate-500 mb-0" style="font-size:.7rem;">
-                            JPG, PNG, WEBP, GIF &middot; max 5 MB
-                        </p>
+
+                        <!-- Preview State (Inside Upload Box) -->
+                        <div id="logoPreviewWrap" class="<?= $logoSrc !== '' ? '' : 'hidden' ?>">
+                            <div class="acesd-dz-stage acesd-dz-stage--checker">
+                                <img id="logoPreview" src="<?= e($logoSrc) ?>" alt="Company Logo Preview" />
+                            </div>
+                            <div class="acesd-dz-meta">
+                                <div class="min-w-0 flex-1">
+                                    <div id="logoFileName" class="acesd-dz-filename"><?= $logoSrc !== '' ? 'Current Website Logo' : '' ?></div>
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                        <span id="logoStatusBadge" class="acesd-dz-badge <?= $logoSrc !== '' ? 'acesd-dz-badge--saved' : 'acesd-dz-badge--ready' ?>">
+                                            <?= $logoSrc !== '' ? 'Saved Logo' : 'Ready to upload' ?>
+                                        </span>
+                                        <span id="logoFileSize" class="acesd-dz-fileinfo<?= $logoSrc !== '' ? ' hidden' : '' ?>"></span>
+                                    </div>
+                                </div>
+                                <div class="acesd-dz-actions">
+                                    <button type="button" id="logoChangeBtn" class="acesd-dz-act">
+                                        <i class="fas fa-sync-alt"></i>
+                                        <span>Change</span>
+                                    </button>
+                                    <button type="button" id="logoRemoveBtn" class="acesd-dz-act acesd-dz-act--remove<?= $logoSrc !== '' ? ' hidden' : '' ?>">
+                                        <i class="fas fa-times"></i>
+                                        <span>Remove</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="mt-2 text-center">
-                        <span id="logoStatusBadge" class="acesd-preview-status <?= $logoSrc !== '' ? 'acesd-preview-status--saved' : 'd-none' ?>" style="<?= $logoSrc === '' ? 'display:none;' : '' ?>">
-                            <?= $logoSrc !== '' ? 'Saved Logo' : '' ?>
-                        </span>
-                    </div>
-                    <div id="logoFileMeta" class="acesd-preview-meta text-center mt-2 d-none" style="display:none;">
-                        <div id="logoFileName" class="acesd-preview-filename"></div>
-                        <div id="logoFileSize" class="acesd-preview-filesize"></div>
-                    </div>
-                    <div id="logoActions" class="acesd-preview-actions justify-center mt-2<?= $logoSrc === '' ? ' d-none' : '' ?>" style="<?= $logoSrc === '' ? 'display:none;' : '' ?>">
-                        <button type="button" id="logoChangeBtn" class="acesd-btn-change">
-                            <i class="fas fa-sync-alt"></i> Change
-                        </button>
-                        <button type="button" id="logoRemoveBtn" class="acesd-btn-remove d-none" style="display:none;">
-                            <i class="fas fa-times"></i> Remove
-                        </button>
-                    </div>
-                    <div id="logoError" class="acesd-preview-error d-none" style="display:none;" role="alert"></div>
+                    <p id="logoError" class="hidden mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 mb-0" role="alert"></p>
                 </div>
 
                 <!-- Form Fields -->
@@ -380,69 +397,147 @@ $company = getCompanyDetails();
         }
       }
 
-      var logoTrigger = document.getElementById('logoUploadTrigger');
-      if (logoTrigger) {
-        logoTrigger.addEventListener('keydown', function(e) {
-          if (e.key === 'Enter' || e.key === ' ') {
+      var logoPreviewController = (function() {
+        var input       = document.getElementById('logoFileInput');
+        var dropZone    = document.getElementById('logoUploadTrigger');
+        var emptyWrap   = document.getElementById('logoDropEmpty');
+        var dropTitle   = document.getElementById('logoDropTitle');
+        var previewWrap = document.getElementById('logoPreviewWrap');
+        var img         = document.getElementById('logoPreview');
+        var nameEl      = document.getElementById('logoFileName');
+        var sizeEl      = document.getElementById('logoFileSize');
+        var statusEl    = document.getElementById('logoStatusBadge');
+        var changeBtn   = document.getElementById('logoChangeBtn');
+        var removeBtn   = document.getElementById('logoRemoveBtn');
+        var errEl       = document.getElementById('logoError');
+        if (!input || !dropZone) return null;
+
+        var existingSrc = input.getAttribute('data-existing-src') || '';
+        var idleTitle   = 'Drag & drop logo here';
+        var objUrl = null;
+        var dragDepth = 0;
+
+        function fmtBytes(b) {
+          if (b < 1024) return b + ' B';
+          if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+          return (b / 1048576).toFixed(2) + ' MB';
+        }
+        function showErr(msg) {
+          if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+          dropZone.classList.add('is-invalid');
+        }
+        function clearErr() {
+          if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+          dropZone.classList.remove('is-invalid');
+        }
+        function reset() {
+          if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+          input.value = '';
+          clearErr();
+          if (existingSrc) {
+            if (img) { img.onload = null; img.src = existingSrc; }
+            if (nameEl) nameEl.textContent = 'Current Website Logo';
+            if (statusEl) { statusEl.textContent = 'Saved Logo'; statusEl.className = 'acesd-dz-badge acesd-dz-badge--saved'; }
+            if (sizeEl) { sizeEl.textContent = ''; sizeEl.classList.add('hidden'); }
+            if (removeBtn) removeBtn.classList.add('hidden');
+            if (emptyWrap) emptyWrap.classList.add('hidden');
+            if (previewWrap) previewWrap.classList.remove('hidden');
+            dropZone.classList.add('has-file');
+          } else {
+            if (img) { img.onload = null; img.removeAttribute('src'); }
+            if (nameEl) nameEl.textContent = '';
+            if (sizeEl) { sizeEl.textContent = ''; sizeEl.classList.add('hidden'); }
+            if (dropTitle) dropTitle.textContent = idleTitle;
+            if (previewWrap) previewWrap.classList.add('hidden');
+            if (emptyWrap) emptyWrap.classList.remove('hidden');
+            dropZone.classList.remove('has-file');
+          }
+          dropZone.classList.remove('is-dragover');
+        }
+        function handleFile(file, assign) {
+          clearErr();
+          if (!file) { reset(); return; }
+          var okTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+          var extOk = /\.(jpe?g|png|webp|gif)$/i.test(file.name || '');
+          var t = (file.type || '').toLowerCase();
+          if (okTypes.indexOf(t) === -1 && !(t === '' && extOk)) {
+            reset();
+            showErr('Please upload a valid PNG, JPG, WEBP, or GIF logo image.');
+            return;
+          }
+          if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+            reset();
+            showErr('Logo image must be 5 MB or smaller.');
+            return;
+          }
+          if (assign) {
+            try { var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; } catch (err) {}
+          }
+          if (objUrl) URL.revokeObjectURL(objUrl);
+          objUrl = URL.createObjectURL(file);
+          if (nameEl) nameEl.textContent = file.name || 'logo.png';
+          if (statusEl) { statusEl.textContent = 'Ready to upload'; statusEl.className = 'acesd-dz-badge acesd-dz-badge--ready'; }
+          if (sizeEl) { sizeEl.textContent = fmtBytes(file.size); sizeEl.classList.remove('hidden'); }
+          if (img) {
+            img.onload = function() {
+              if (sizeEl && img.naturalWidth && img.naturalHeight) {
+                sizeEl.textContent = fmtBytes(file.size) + ' · ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px';
+              }
+            };
+            img.src = objUrl;
+          }
+          if (removeBtn) removeBtn.classList.remove('hidden');
+          if (emptyWrap) emptyWrap.classList.add('hidden');
+          if (previewWrap) previewWrap.classList.remove('hidden');
+          dropZone.classList.add('has-file');
+        }
+
+        input.addEventListener('change', function() { handleFile(input.files && input.files[0], false); });
+        dropZone.addEventListener('click', function(e) {
+          if (e.target.closest('#logoChangeBtn') || e.target.closest('#logoRemoveBtn')) return;
+          if (!dropZone.classList.contains('has-file')) input.click();
+        });
+        dropZone.addEventListener('keydown', function(e) {
+          if ((e.key === 'Enter' || e.key === ' ') && !dropZone.classList.contains('has-file')) {
             e.preventDefault();
-            if (logoPreviewController) logoPreviewController.openPicker();
+            input.click();
           }
         });
-      }
+        if (changeBtn) changeBtn.addEventListener('click', function(e) { e.stopPropagation(); input.click(); });
+        if (removeBtn) removeBtn.addEventListener('click', function(e) { e.stopPropagation(); reset(); });
 
-      var logoStatusBadge = document.getElementById('logoStatusBadge');
-      var logoFileMeta    = document.getElementById('logoFileMeta');
-      var logoPreviewController = window.AcesdImagePreview ? window.AcesdImagePreview.initSingle({
-        input: '#logoFileInput',
-        previewImg: '#logoPreview',
-        placeholder: '#logoPlaceholder',
-        trigger: '#logoUploadTrigger',
-        dropZone: '#logoUploadTrigger',
-        changeBtn: '#logoChangeBtn',
-        removeBtn: '#logoRemoveBtn',
-        actionsEl: '#logoActions',
-        fileNameEl: '#logoFileName',
-        fileSizeEl: '#logoFileSize',
-        statusEl: '#logoStatusBadge',
-        errorEl: '#logoError',
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-        formatLabel: 'JPG, PNG, WEBP, GIF',
-        maxBytes: 5 * 1024 * 1024,
-        previewDisplay: 'block',
-        keepActionsVisibleOnSaved: true,
-        savedStatusText: 'Saved Logo',
-        selectedStatusText: 'Ready to upload',
-        emptyStatusText: '',
-        onSelect: function() {
-          if (logoStatusBadge) {
-            logoStatusBadge.className = 'acesd-preview-status acesd-preview-status--ready';
-          }
-          if (logoFileMeta) {
-            window.AcesdImagePreview.setVisible(logoFileMeta, true, 'block');
-          }
-        },
-        onRemove: function(info) {
-          if (logoFileMeta) {
-            window.AcesdImagePreview.setVisible(logoFileMeta, false);
-          }
-          if (logoStatusBadge) {
-            logoStatusBadge.className = info.hasExisting
-              ? 'acesd-preview-status acesd-preview-status--saved'
-              : 'acesd-preview-status d-none';
-          }
-        },
-        onReset: function(info) {
-          if (logoFileMeta) {
-            window.AcesdImagePreview.setVisible(logoFileMeta, false);
-          }
-          if (logoStatusBadge) {
-            logoStatusBadge.className = info.hasExisting
-              ? 'acesd-preview-status acesd-preview-status--saved'
-              : 'acesd-preview-status d-none';
-          }
-        }
-      }) : null;
+        ['dragenter', 'dragover'].forEach(function(evt) {
+          dropZone.addEventListener(evt, function(e) {
+            e.preventDefault(); e.stopPropagation();
+            if (evt === 'dragenter') dragDepth++;
+            dropZone.classList.add('is-dragover');
+            if (dropTitle && !dropZone.classList.contains('has-file')) dropTitle.textContent = 'Drop logo image here';
+          });
+        });
+        ['dragleave', 'dragend'].forEach(function(evt) {
+          dropZone.addEventListener(evt, function(e) {
+            e.preventDefault(); e.stopPropagation();
+            if (evt === 'dragleave') dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0 || evt === 'dragend') {
+              dropZone.classList.remove('is-dragover');
+              if (dropTitle && !dropZone.classList.contains('has-file')) dropTitle.textContent = idleTitle;
+            }
+          });
+        });
+        dropZone.addEventListener('drop', function(e) {
+          e.preventDefault(); e.stopPropagation();
+          dragDepth = 0; dropZone.classList.remove('is-dragover');
+          if (dropTitle && !dropZone.classList.contains('has-file')) dropTitle.textContent = idleTitle;
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) handleFile(f, true);
+        });
+        ['dragover', 'drop'].forEach(function(evt) {
+          window.addEventListener(evt, function(e) {
+            if (e.target !== dropZone && !dropZone.contains(e.target)) e.preventDefault();
+          });
+        });
+        return { reset: reset };
+      })();
 
       // ---- Website Modal ----
       function openWebsiteModal() {

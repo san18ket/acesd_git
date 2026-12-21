@@ -143,13 +143,13 @@ $courseViewItems = buildCourseCardItems($activeCourses);
                   placeholder="Certificate ID, Student ID or Enrollment No."
                   autocomplete="off"
                   required
-                  class="h-9.5 w-full rounded-full border border-[#d9d6d0] bg-[#f8f7f3]/80 pr-3.5 pl-9 text-xs text-[#171717] placeholder:text-[#74716c]/80 transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                  class="h-11 w-full rounded-full border border-[#d9d6d0] bg-[#f8f7f3]/80 pr-3.5 pl-9 text-base text-[#171717] placeholder:text-[#74716c]/80 transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none sm:h-10 sm:text-sm"
                 />
               </div>
               <button
                 type="submit"
                 id="hero-verify-submit"
-                class="n3-flip inline-flex h-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-4.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60"
+                class="n3-flip inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60 sm:h-10 sm:text-xs"
               >
                 <span class="n3-flip-box">
                   <span class="n3-flip-face gap-1.5"><span id="hero-verify-submit-label">Verify Credential</span> <i data-lucide="arrow-right" class="size-3.5"></i></span>

@@ -7,84 +7,109 @@ function initPhotoWidget(root) {
   if (!root || root.dataset.photoInit === '1') return;
   root.dataset.photoInit = '1';
 
-  const input      = root.querySelector('.js-photo-input');
-  const zone       = root.querySelector('.acesd-photo-box');
-  const triggerBtn = root.querySelector('.js-photo-trigger');
-  const removeBtn  = root.querySelector('.js-photo-remove');
-  const prefix     = root.getAttribute('data-photo-widget');
-  const img        = document.getElementById(prefix + '_img');
-  const avatar     = document.getElementById(prefix + '_avatar');
-  const meta       = document.getElementById(prefix + '_meta');
-  const nameEl     = document.getElementById(prefix + '_name');
-  const sizeEl     = document.getElementById(prefix + '_size');
-  const removeFlag = document.getElementById(prefix + '_remove_flag');
-  const errEl      = document.getElementById(prefix + '_err');
-  const maxBytes   = parseInt(root.getAttribute('data-max-bytes') || '2097152', 10) || 2097152;
-  let activeObjUrl = null;
+  const input       = root.querySelector('.js-photo-input');
+  const zone        = root.querySelector('.acesd-photo-box');
+  const triggerBtn  = root.querySelector('.js-photo-trigger');
+  const removeBtn   = root.querySelector('.js-photo-remove');
+  const prefix      = root.getAttribute('data-photo-widget');
+  const idleTitle   = root.getAttribute('data-idle-title') || 'Drag & drop your photograph here';
+  const emptyWrap   = document.getElementById(prefix + '_empty');
+  const previewWrap = document.getElementById(prefix + '_preview');
+  const titleEl     = document.getElementById(prefix + '_title');
+  const img         = document.getElementById(prefix + '_img');
+  const meta        = document.getElementById(prefix + '_meta');
+  const nameEl      = document.getElementById(prefix + '_name');
+  const sizeEl      = document.getElementById(prefix + '_size');
+  const removeFlag  = document.getElementById(prefix + '_remove_flag');
+  const errEl       = document.getElementById(prefix + '_err');
+  const maxBytes    = parseInt(root.getAttribute('data-max-bytes') || '2097152', 10) || 2097152;
+  let activeObjUrl  = null;
+  let dragDepth     = 0;
+
+  const formatBytes = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
 
   function clearErr() {
     if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
-    if (zone) { zone.classList.remove('border-rose-400', 'bg-rose-50/40'); }
+    zone?.classList.remove('is-invalid');
   }
   function showErr(msg) {
     if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
-    if (zone) { zone.classList.add('border-rose-400', 'bg-rose-50/40'); }
+    zone?.classList.add('is-invalid');
   }
-  function setPreview(url, fileName, fileSizeText, isExisting) {
+  function setPreview(url, fileName, fileSizeNum, isExisting) {
     if (img) {
+      img.onload = () => {
+        if (!isExisting && sizeEl && fileSizeNum && img.naturalWidth && img.naturalHeight) {
+          sizeEl.textContent = `${formatBytes(fileSizeNum)} · ${img.naturalWidth} × ${img.naturalHeight} px`;
+        }
+      };
       img.src = url;
-      img.classList.remove('hidden');
-    }
-    if (avatar) { avatar.classList.add('hidden'); avatar.classList.remove('flex'); }
-    const triggerLabel = triggerBtn?.querySelector('span');
-    if (triggerLabel) triggerLabel.textContent = 'Replace Photo';
-    if (removeBtn) { removeBtn.classList.remove('hidden'); removeBtn.classList.add('inline-flex'); }
-    if (meta) {
-      meta.innerHTML = isExisting
-        ? '<span class="font-semibold text-emerald-700">Current photograph on file</span>'
-        : '<span class="font-semibold text-emerald-700">New photograph ready to upload</span>';
     }
     if (nameEl) {
-      if (fileName) { nameEl.textContent = fileName; nameEl.classList.remove('hidden'); }
-      else { nameEl.textContent = ''; nameEl.classList.add('hidden'); }
+      nameEl.textContent = fileName || (isExisting ? 'Current Photograph' : 'photograph.jpg');
+    }
+    if (meta) {
+      meta.textContent = isExisting ? 'Saved on file' : 'Ready to upload';
+      meta.className = 'acesd-dz-badge ' + (isExisting ? 'acesd-dz-badge--saved' : 'acesd-dz-badge--ready');
     }
     if (sizeEl) {
-      if (fileSizeText) { sizeEl.textContent = fileSizeText; sizeEl.classList.remove('hidden'); }
-      else { sizeEl.textContent = ''; sizeEl.classList.add('hidden'); }
+      if (!isExisting && fileSizeNum) {
+        sizeEl.textContent = formatBytes(fileSizeNum);
+        sizeEl.classList.remove('hidden');
+      } else {
+        sizeEl.textContent = '';
+        sizeEl.classList.add('hidden');
+      }
     }
+    emptyWrap?.classList.add('hidden');
+    previewWrap?.classList.remove('hidden');
+    zone?.classList.add('has-file');
   }
   function resetToEmpty() {
     if (activeObjUrl) { URL.revokeObjectURL(activeObjUrl); activeObjUrl = null; }
     if (input) input.value = '';
-    if (img) { img.removeAttribute('src'); img.classList.add('hidden'); }
-    if (avatar) { avatar.classList.remove('hidden'); avatar.classList.add('flex'); }
-    const triggerLabel = triggerBtn?.querySelector('span');
-    if (triggerLabel) triggerLabel.textContent = 'Upload Photo';
-    if (removeBtn) { removeBtn.classList.add('hidden'); removeBtn.classList.remove('inline-flex'); }
-    if (meta) meta.textContent = 'Click upload or drag & drop an image file here (recommended max 2 MB).';
-    if (nameEl) { nameEl.textContent = ''; nameEl.classList.add('hidden'); }
+    if (img) { img.onload = null; img.removeAttribute('src'); }
+    if (nameEl) nameEl.textContent = '';
     if (sizeEl) { sizeEl.textContent = ''; sizeEl.classList.add('hidden'); }
+    if (titleEl) titleEl.textContent = idleTitle;
+    previewWrap?.classList.add('hidden');
+    emptyWrap?.classList.remove('hidden');
+    zone?.classList.remove('has-file', 'is-dragover');
   }
-  function handleFile(file) {
+  function handleFile(file, assignToInput = false) {
     clearErr();
-    if (!file) return;
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    const extOk = /\.(jpe?g|png|webp)$/i.test(file.name || '');
-    if (!allowedTypes.includes(file.type) && !extOk) {
-      showErr('Invalid file type. Please choose a JPG, PNG, or WEBP image.');
+    if (!file) {
       resetToEmpty();
       return;
     }
-    if (file.size > maxBytes) {
-      showErr('File size exceeds 2 MB limit. Please select a smaller image.');
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const extOk = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    const typeOk = allowedTypes.includes((file.type || '').toLowerCase()) || ((file.type || '') === '' && extOk);
+    if (!typeOk) {
       resetToEmpty();
+      showErr('Invalid file type. Please choose a JPG, PNG, or WEBP image.');
       return;
+    }
+    if (file.size <= 0 || file.size > maxBytes) {
+      resetToEmpty();
+      showErr('File size exceeds 2 MB limit. Please select a smaller image.');
+      return;
+    }
+    if (assignToInput && input) {
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+      } catch (_) {}
     }
     if (removeFlag) removeFlag.value = '0';
     if (activeObjUrl) URL.revokeObjectURL(activeObjUrl);
     activeObjUrl = URL.createObjectURL(file);
-    const kb = Math.max(1, Math.round(file.size / 1024)) + ' KB';
-    setPreview(activeObjUrl, file.name, kb, false);
+    setPreview(activeObjUrl, file.name, file.size, false);
   }
 
   triggerBtn?.addEventListener('click', (e) => {
@@ -93,11 +118,19 @@ function initPhotoWidget(root) {
     input?.click();
   });
   zone?.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
-    input?.click();
+    if (e.target.closest('.js-photo-trigger') || e.target.closest('.js-photo-remove')) return;
+    if (!zone.classList.contains('has-file')) {
+      input?.click();
+    }
+  });
+  zone?.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !zone.classList.contains('has-file')) {
+      e.preventDefault();
+      input?.click();
+    }
   });
   input?.addEventListener('change', () => {
-    if (input.files && input.files[0]) handleFile(input.files[0]);
+    if (input.files && input.files[0]) handleFile(input.files[0], false);
   });
   removeBtn?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -109,26 +142,50 @@ function initPhotoWidget(root) {
   ['dragenter', 'dragover'].forEach((evName) => {
     zone?.addEventListener(evName, (e) => {
       e.preventDefault();
-      zone.classList.add('border-[#1C5973]', 'bg-sky-50/60');
+      e.stopPropagation();
+      if (evName === 'dragenter') dragDepth++;
+      zone.classList.add('is-dragover');
+      if (titleEl && !zone.classList.contains('has-file')) {
+        titleEl.textContent = 'Drop photograph here';
+      }
     });
   });
-  ['dragleave', 'drop'].forEach((evName) => {
+  ['dragleave', 'dragend'].forEach((evName) => {
     zone?.addEventListener(evName, (e) => {
       e.preventDefault();
-      zone.classList.remove('border-[#1C5973]', 'bg-sky-50/60');
+      e.stopPropagation();
+      if (evName === 'dragleave') dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0 || evName === 'dragend') {
+        zone.classList.remove('is-dragover');
+        if (titleEl && !zone.classList.contains('has-file')) {
+          titleEl.textContent = idleTitle;
+        }
+      }
     });
   });
   zone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth = 0;
+    zone.classList.remove('is-dragover');
+    if (titleEl && !zone.classList.contains('has-file')) {
+      titleEl.textContent = idleTitle;
+    }
     const dt = e.dataTransfer;
-    if (dt && dt.files && dt.files[0] && input) {
-      try {
-        const transfer = new DataTransfer();
-        transfer.items.add(dt.files[0]);
-        input.files = transfer.files;
-      } catch (_) {}
-      handleFile(dt.files[0]);
+    if (dt && dt.files && dt.files[0]) {
+      handleFile(dt.files[0], true);
     }
   });
+  if (!window.__acesdPhotoDropGuard) {
+    window.__acesdPhotoDropGuard = true;
+    ['dragover', 'drop'].forEach((evName) => {
+      window.addEventListener(evName, (e) => {
+        if (!e.target?.closest?.('.acesd-dz')) {
+          e.preventDefault();
+        }
+      });
+    });
+  }
 }
 
 function initStudentInstituteCourseSelect() {

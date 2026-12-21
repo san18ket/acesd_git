@@ -30,8 +30,11 @@ if (strtolower((string)($cert['status'] ?? '')) !== 'valid') {
     exit;
 }
 
+$includeSignature = !isset($_GET['sig']) || ((string)$_GET['sig'] !== '0' && strtolower((string)$_GET['sig']) !== 'false');
 $resolved = resolveOfficialCertificateForRender($cert);
-$artwork  = renderCertificateArtworkHtml($resolved['template_settings'], $resolved['render_data']);
+$artwork  = renderCertificateArtworkHtml($resolved['template_settings'], $resolved['render_data'], [
+    'include_signature' => $includeSignature,
+]);
 $autoPrint = empty($_GET['embed']) && empty($_GET['no_print']);
 
 echo renderIsolatedCertificateDocument($artwork, [

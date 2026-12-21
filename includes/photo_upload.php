@@ -10,13 +10,13 @@ if (!function_exists('renderPhotoUploadComponent')) {
     /**
      * Shared Photograph Upload Component (Student Photo & Institute Owner Photo)
      *
-     * Features:
-     * - Professional upload box with drag & drop
-     * - Instant client-side preview
-     * - Replace & Remove options
+     * Modern drag-and-drop dropzone matching admin/certificates/signature.php:
+     * - Click, drag & drop, or Enter/Space browse trigger
+     * - Instant inline preview inside the upload box
+     * - Change & Remove controls with filename, size, and pixel dimensions
      * - Existing photo preview during editing
-     * - Clean default avatar
      * - JPG, PNG & WEBP support, 2 MB recommended limit
+     * - Pure inline SVGs so it renders cleanly with or without Font Awesome
      */
     function renderPhotoUploadComponent(array $opts): string
     {
@@ -28,13 +28,14 @@ if (!function_exists('renderPhotoUploadComponent')) {
         $existingUrl = trim((string)($opts['existing_url'] ?? ''));
         $required    = !empty($opts['required']);
         $error       = trim((string)($opts['error'] ?? ''));
-        $isOwner     = !empty($opts['is_owner']);
         $hasExisting = $existingUrl !== '';
 
         $inputId     = $idPrefix . '_input';
         $zoneId      = $idPrefix . '_zone';
+        $emptyId     = $idPrefix . '_empty';
+        $previewId   = $idPrefix . '_preview';
+        $titleId     = $idPrefix . '_title';
         $imgId       = $idPrefix . '_img';
-        $avatarId    = $idPrefix . '_avatar';
         $metaId      = $idPrefix . '_meta';
         $nameId      = $idPrefix . '_name';
         $sizeId      = $idPrefix . '_size';
@@ -43,80 +44,111 @@ if (!function_exists('renderPhotoUploadComponent')) {
         $removeHidId = $idPrefix . '_remove_flag';
         $errId       = $idPrefix . '_err';
 
+        $dropIdleText = $required
+            ? 'Drag & drop photograph here'
+            : 'Drag & drop your photograph here';
+
         ob_start();
         ?>
-        <div class="acesd-photo-field" data-photo-widget="<?= e($idPrefix) ?>" data-max-bytes="2097152">
+        <div class="acesd-photo-field" data-photo-widget="<?= e($idPrefix) ?>" data-max-bytes="2097152" data-idle-title="<?= e($dropIdleText) ?>">
             <div class="flex items-center justify-between gap-2 mb-2">
                 <label for="<?= e($inputId) ?>" class="block text-xs font-bold tracking-[0.06em] text-[#002d54] uppercase mb-0">
                     <?= e($label) ?><?= $required ? ' <span class="text-rose-600">*</span>' : ' <span class="text-[11px] font-medium normal-case text-slate-400">(Optional)</span>' ?>
                 </label>
-                <span class="text-[11px] font-medium text-slate-500">JPG, PNG, WEBP &middot; Max 2 MB</span>
+                <span class="text-[11px] font-medium text-slate-500"><?= e($subLabel) ?></span>
             </div>
 
-            <div id="<?= e($zoneId) ?>" class="acesd-photo-box relative flex flex-col sm:flex-row items-center gap-4 rounded-2xl border-2 border-dashed <?= $error !== '' ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300 bg-slate-50/70' ?> p-4 transition-all duration-150 hover:border-[#1C5973] hover:bg-sky-50/30">
-                <input
-                    type="file"
-                    id="<?= e($inputId) ?>"
-                    name="<?= e($inputName) ?>"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    class="sr-only js-photo-input"
-                    data-has-existing="<?= $hasExisting ? '1' : '0' ?>"
-                    data-existing-url="<?= e($existingUrl) ?>"
-                />
-                <input type="hidden" id="<?= e($removeHidId) ?>" name="<?= e($removeName) ?>" value="0" />
+            <input
+                type="file"
+                id="<?= e($inputId) ?>"
+                name="<?= e($inputName) ?>"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                class="sr-only js-photo-input"
+                tabindex="-1"
+                data-has-existing="<?= $hasExisting ? '1' : '0' ?>"
+                data-existing-url="<?= e($existingUrl) ?>"
+            />
+            <input type="hidden" id="<?= e($removeHidId) ?>" name="<?= e($removeName) ?>" value="0" />
 
-                <!-- Avatar / Preview Circle -->
-                <div class="relative size-20 shrink-0 overflow-hidden rounded-2xl border-2 border-white bg-white shadow-sm ring-1 ring-slate-200 flex items-center justify-center">
-                    <img
-                        id="<?= e($imgId) ?>"
-                        src="<?= $hasExisting ? e($existingUrl) : '' ?>"
-                        alt="<?= e($label) ?> preview"
-                        class="size-full object-cover <?= $hasExisting ? '' : 'hidden' ?>"
-                    />
-                    <div id="<?= e($avatarId) ?>" class="<?= $hasExisting ? 'hidden' : 'flex' ?> size-full flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-sky-50 text-slate-400">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="size-9 text-[#1C5973]/60" aria-hidden="true">
-                            <?php if ($isOwner): ?>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                            <?php else: ?>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                            <?php endif; ?>
+            <div
+                id="<?= e($zoneId) ?>"
+                class="acesd-dz acesd-photo-box<?= $hasExisting ? ' has-file' : '' ?><?= $error !== '' ? ' is-invalid' : '' ?>"
+                role="button"
+                tabindex="0"
+                aria-label="<?= e('Drag and drop ' . strtolower($label) . ' here or press Enter to browse') ?>"
+            >
+                <!-- Idle / Drag State -->
+                <div id="<?= e($emptyId) ?>" class="<?= $hasExisting ? 'hidden' : '' ?>">
+                    <div class="acesd-dz-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;" aria-hidden="true">
+                            <path d="M16 16l-4-4-4 4" />
+                            <path d="M12 12v9" />
+                            <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                         </svg>
                     </div>
+                    <p id="<?= e($titleId) ?>" class="acesd-dz-title"><?= e($dropIdleText) ?></p>
+                    <p class="acesd-dz-sub">
+                        or <span class="acesd-dz-browse">browse from your device</span>
+                    </p>
+                    <div class="acesd-dz-chips">
+                        <span class="acesd-dz-chip acesd-dz-chip--rec">JPG</span>
+                        <span class="acesd-dz-chip">PNG</span>
+                        <span class="acesd-dz-chip">WEBP</span>
+                        <span class="acesd-dz-chip">Max 2 MB</span>
+                    </div>
                 </div>
 
-                <!-- Details & Controls -->
-                <div class="min-w-0 flex-1 text-center sm:text-left">
-                    <p class="text-xs font-semibold text-slate-800 mb-0.5"><?= e($subLabel) ?></p>
-                    <p id="<?= e($metaId) ?>" class="text-[11px] text-slate-500 mb-2">
-                        <?php if ($hasExisting): ?>
-                            <span class="font-semibold text-emerald-700">Current photograph on file</span>
-                        <?php else: ?>
-                            Click upload or drag &amp; drop an image file here (recommended max 2 MB).
-                        <?php endif; ?>
-                    </p>
-                    <p id="<?= e($nameId) ?>" class="hidden text-[11px] font-mono font-semibold text-sky-800 truncate mb-0.5"></p>
-                    <p id="<?= e($sizeId) ?>" class="hidden text-[10px] text-slate-500 mb-2"></p>
-
-                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                        <button
-                            type="button"
-                            id="<?= e($replaceId) ?>"
-                            class="js-photo-trigger inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#1C5973]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#1C5973] shadow-2xs transition hover:bg-[#1C5973] hover:text-white"
-                        >
-                            <span><?= $hasExisting ? 'Replace Photo' : 'Upload Photo' ?></span>
-                        </button>
-                        <button
-                            type="button"
-                            id="<?= e($removeId) ?>"
-                            class="js-photo-remove <?= $hasExisting ? 'inline-flex' : 'hidden' ?> cursor-pointer items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-                        >
-                            <span>Remove</span>
-                        </button>
+                <!-- Selected / Existing Image Preview State (Inside Upload Box) -->
+                <div id="<?= e($previewId) ?>" class="<?= $hasExisting ? '' : 'hidden' ?>">
+                    <div class="acesd-dz-stage">
+                        <img
+                            id="<?= e($imgId) ?>"
+                            src="<?= $hasExisting ? e($existingUrl) : '' ?>"
+                            alt="<?= e($label) ?> preview"
+                            class="is-cover-photo"
+                        />
+                    </div>
+                    <div class="acesd-dz-meta">
+                        <div class="min-w-0 flex-1">
+                            <div id="<?= e($nameId) ?>" class="acesd-dz-filename"><?= $hasExisting ? 'Current Photograph' : '' ?></div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <span id="<?= e($metaId) ?>" class="acesd-dz-badge <?= $hasExisting ? 'acesd-dz-badge--saved' : 'acesd-dz-badge--ready' ?>">
+                                    <?= $hasExisting ? 'Saved on file' : 'Ready to upload' ?>
+                                </span>
+                                <span id="<?= e($sizeId) ?>" class="acesd-dz-fileinfo<?= $hasExisting ? ' hidden' : '' ?>"></span>
+                            </div>
+                        </div>
+                        <div class="acesd-dz-actions">
+                            <button
+                                type="button"
+                                id="<?= e($replaceId) ?>"
+                                class="js-photo-trigger acesd-dz-act"
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;" aria-hidden="true">
+                                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                                    <path d="M16 16h5v5" />
+                                </svg>
+                                <span>Change</span>
+                            </button>
+                            <button
+                                type="button"
+                                id="<?= e($removeId) ?>"
+                                class="js-photo-remove acesd-dz-act acesd-dz-act--remove"
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;" aria-hidden="true">
+                                    <path d="M18 6L6 18" />
+                                    <path d="M6 6l12 12" />
+                                </svg>
+                                <span>Remove</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <p id="<?= e($errId) ?>" class="<?= $error !== '' ? '' : 'hidden ' ?>mt-1.5 text-xs font-medium text-rose-600" role="alert"><?= e($error) ?></p>
+            <p id="<?= e($errId) ?>" class="<?= $error !== '' ? '' : 'hidden ' ?>mt-1.5 text-xs font-medium text-rose-600 mb-0" role="alert"><?= e($error) ?></p>
         </div>
         <?php
         return (string)ob_get_clean();

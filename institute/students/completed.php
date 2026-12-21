@@ -176,7 +176,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
 
     echo renderListingMobileHeader([
         'title'               => $titleLabel,
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => '',
         'form_action'         => appUrl('institute/students/completed.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -195,7 +195,7 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
         'title'       => $titleLabel,
         'description' => 'View and manage students who have successfully completed their training.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Student Management'],
             ['label' => $titleLabel],
         ],

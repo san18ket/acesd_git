@@ -358,15 +358,14 @@
 
 .booking-kpi-val {
   font-family: "Manrope", "Outfit", "Inter", sans-serif;
-  font-size: 1.45rem;
+  font-size: clamp(1.05rem, 0.9rem + 0.9vw, 1.45rem);
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: #082038;
-  line-height: 1.15;
+  line-height: 1.2;
   margin: 0;
   letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   transition: color 0.2s ease;
 }
 
@@ -1605,7 +1604,7 @@
   }
 
   .booking-kpi-val {
-    font-size: 1.2rem;
+    font-size: clamp(1rem, 4.2vw, 1.22rem);
   }
 
   .bookings-page-view .mv-bookings-header {

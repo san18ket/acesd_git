@@ -90,7 +90,7 @@ $err = flashGet('inst_rej_err');
         'title'       => 'Rejected Student Inquiries',
         'description' => 'Review declined institute applications and reopen records back to pending inquiries when needed.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Student Inquiries', 'url' => instituteUrl('students/inquiries.php')],
             ['label' => 'Rejected'],
         ],

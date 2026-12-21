@@ -362,7 +362,14 @@ function listCoursesAdmin(array $filters = [], int $page = 1, int $limit = 15): 
 
 function validateCoursePayload(array $data, int $excludeId = 0): array
 {
-    $errors = [];
+    $errors      = [];
+    $fieldErrors = [];
+    $addErr = static function (string $field, string $msg) use (&$errors, &$fieldErrors): void {
+        $errors[] = $msg;
+        if (!isset($fieldErrors[$field])) {
+            $fieldErrors[$field] = $msg;
+        }
+    };
 
     $rawCourseCode       = $data['course_code'] ?? '';
     $rawTitle            = $data['title'] ?? '';
@@ -373,22 +380,22 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
 
     // 1. Validate original input lengths BEFORE trimming/normalization (no silent truncation)
     if (!checkInputMaxLength($rawCourseCode, 50)) {
-        $errors[] = 'Course code must not exceed 50 characters.';
+        $addErr('course_code', 'Course short code must not exceed 50 characters.');
     }
     if (!checkInputMaxLength($rawTitle, 200)) {
-        $errors[] = 'Course title must not exceed 200 characters.';
+        $addErr('title', 'Course name must not exceed 200 characters.');
     }
     if (!checkInputMaxLength($rawShortDescription, 500)) {
-        $errors[] = 'Short description must not exceed 500 characters.';
+        $addErr('short_description', 'Short description must not exceed 500 characters.');
     }
     if (!checkInputMaxLength($rawFullSyllabus, 65535)) {
-        $errors[] = 'Full syllabus exceeds maximum allowed text length.';
+        $addErr('full_syllabus', 'Full syllabus exceeds maximum allowed text length.');
     }
     if (!checkInputMaxLength($rawDuration, 100)) {
-        $errors[] = 'Course duration must not exceed 100 characters.';
+        $addErr('duration', 'Course duration must not exceed 100 characters.');
     }
     if (!checkInputMaxLength($rawEligibility, 255)) {
-        $errors[] = 'Eligibility must not exceed 255 characters.';
+        $addErr('eligibility', 'Eligibility must not exceed 255 characters.');
     }
 
     // 2. Apply normalization only after original length validation
@@ -402,48 +409,48 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
     // 3. Strictly validate numeric display_order and binary status
     $displayOrder = parseStrictInt($data['display_order'] ?? null, 0);
     if ($displayOrder === null) {
-        $errors[] = 'Display order must be a valid whole integer (decimals and non-numeric values are rejected).';
+        $addErr('display_order', 'Display order must be a valid whole number (e.g. 0, 1, 2).');
     }
 
     $status = array_key_exists('status', $data) ? parseStrictStatus($data['status']) : 1;
     if ($status === null) {
-        $errors[] = 'Status must be strictly 0 (Draft/Hidden) or 1 (Active).';
+        $addErr('status', 'Please choose Active or Inactive for course status.');
     }
 
     // 4. Field format & required checks
     if ($courseCode === '' || !validateCourseCode($courseCode)) {
         if (checkInputMaxLength($rawCourseCode, 50)) {
-            $errors[] = 'Course code is required (1–50 alphanumeric characters with permitted hyphens).';
+            $addErr('course_code', 'Course short code is required (letters, numbers, and hyphens only, e.g. PY, CPP, JAVA).');
         }
     } elseif (!isCourseCodeUnique($courseCode, $excludeId)) {
-        $errors[] = 'Course code "' . $courseCode . '" already exists. Please use a unique code.';
+        $addErr('course_code', 'Course short code "' . $courseCode . '" is already used by another course. Please enter a unique short code.');
     }
 
     if ($title === '') {
-        $errors[] = 'Course title is required.';
+        $addErr('title', 'Course name is required.');
     }
     if ($shortDescription === '') {
-        $errors[] = 'Short description is required (max 500 characters).';
+        $addErr('short_description', 'Short description is required (max 500 characters).');
     }
     if ($duration === '') {
-        $errors[] = 'Course duration is required (max 100 characters, e.g., 6 Months, 1 Year).';
+        $addErr('duration', 'Course duration is required (e.g., 16 Weeks, 6 Months).');
     }
 
     $rawStartDate = $data['start_date'] ?? '';
     $startDate = is_scalar($rawStartDate) ? trim((string)$rawStartDate) : '';
     if (!is_scalar($rawStartDate) || ($startDate !== '' && !isValidDate($startDate))) {
-        $errors[] = 'Start date must be a valid YYYY-MM-DD date.';
+        $addErr('start_date', 'Start date must be a valid YYYY-MM-DD date.');
     }
 
     $originalPrice = parseStrictDecimalAmount($data['original_price'] ?? null);
     if ($originalPrice === null) {
-        $errors[] = 'Original fee must be a valid non-negative amount (up to 2 decimal places).';
+        $addErr('original_price', 'Original course fee must be a valid non-negative amount.');
     }
     $discountPrice = parseStrictDecimalAmount($data['discount_price'] ?? null);
     if ($discountPrice === null) {
-        $errors[] = 'Discounted fee must be a valid non-negative amount (up to 2 decimal places).';
+        $addErr('discount_price', 'Discounted course fee must be a valid non-negative amount.');
     } elseif ($originalPrice !== null && moneyToMinorUnits((string)$originalPrice) > 0 && moneyToMinorUnits((string)$discountPrice) > moneyToMinorUnits((string)$originalPrice)) {
-        $errors[] = 'Discounted fee cannot be greater than the original fee.';
+        $addErr('discount_price', 'Discounted course fee cannot be greater than the original course fee.');
     }
 
     $rawCatId   = $data['category_id'] ?? '';
@@ -451,7 +458,7 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
     if ($rawCatId !== '' && $rawCatId !== null && (string)$rawCatId !== '0') {
         $parsedCat = parseStrictInt($rawCatId, 1);
         if ($parsedCat === null || !getCourseCategoryById($parsedCat)) {
-            $errors[] = 'Selected course category is invalid.';
+            $addErr('category_id', 'Selected course category is invalid.');
         } else {
             $categoryId = $parsedCat;
         }
@@ -496,7 +503,12 @@ function validateCoursePayload(array $data, int $excludeId = 0): array
         'roadmap'           => $roadmapJson,
     ];
 
-    return ['errors' => $errors, 'data' => $clean];
+    return [
+        'errors'       => $errors,
+        'field_errors' => $fieldErrors,
+        'error_step'   => getFirstCourseWizardErrorStep($fieldErrors),
+        'data'         => $clean,
+    ];
 }
 
 function addCourse(array $data, ?string $thumbPath = null, ?string $syllabusFile = null): array
@@ -937,17 +949,221 @@ function getCourseRoadmapSuggestions(int $courseId, ?array $course = null): arra
     return $steps;
 }
 
+function getFirstCourseWizardErrorStep(array $fieldErrors): int
+{
+    $stepMap = [
+        'title'             => 1,
+        'category_id'       => 1,
+        'course_code'       => 1,
+        'duration'          => 1,
+        'short_description' => 2,
+        'eligibility'       => 2,
+        'thumbnail'         => 2,
+        'full_syllabus'     => 3,
+        'syllabus'          => 3,
+        'includes'          => 3,
+        'roadmap'           => 3,
+        'original_price'    => 4,
+        'discount_price'    => 4,
+        'status'            => 4,
+        'start_date'        => 4,
+        'display_order'     => 4,
+    ];
+    $min = 5;
+    foreach (array_keys($fieldErrors) as $field) {
+        if (isset($stepMap[$field]) && $stepMap[$field] < $min) {
+            $min = $stepMap[$field];
+        }
+    }
+    return $min <= 4 ? $min : 1;
+}
+
+/**
+ * Normalize visual syllabus modules submitted from the course creation wizard.
+ *
+ * @return array<int, array{title: string, description: string, topics: array<int, string>}>
+ */
+function normalizeSubmittedSyllabusModules(mixed $rawModules): array
+{
+    if (!is_array($rawModules)) {
+        return [];
+    }
+    $modules = [];
+    foreach ($rawModules as $mod) {
+        if (!is_array($mod)) {
+            continue;
+        }
+        $title = is_scalar($mod['title'] ?? null) ? trim((string)$mod['title']) : '';
+        $desc  = is_scalar($mod['description'] ?? null) ? trim((string)$mod['description']) : '';
+        $rawTopics = $mod['topics'] ?? [];
+        if (is_string($rawTopics)) {
+            $rawTopics = preg_split('/\r\n|\r|\n/', $rawTopics) ?: [];
+        }
+        $topics = [];
+        if (is_array($rawTopics)) {
+            foreach ($rawTopics as $tp) {
+                $t = is_scalar($tp) ? trim((string)$tp) : '';
+                if ($t !== '') {
+                    $topics[] = $t;
+                }
+            }
+        }
+        if ($title === '' && $desc === '' && empty($topics)) {
+            continue;
+        }
+        $modules[] = [
+            'title'       => $title,
+            'description' => $desc,
+            'topics'      => $topics,
+        ];
+    }
+    return $modules;
+}
+
+/**
+ * Serialize visual syllabus modules into the canonical full_syllabus format
+ * understood by syllabus.php and download_syllabus.php.
+ */
+function serializeModulesToSyllabus(array $modules): string
+{
+    $blocks = [];
+    $num    = 1;
+    foreach ($modules as $mod) {
+        if (!is_array($mod)) {
+            continue;
+        }
+        $title  = trim((string)($mod['title'] ?? ''));
+        $desc   = trim((string)($mod['description'] ?? ''));
+        $topics = array_values(array_filter(array_map(
+            static fn($t) => is_scalar($t) ? trim((string)$t) : '',
+            (array)($mod['topics'] ?? [])
+        ), static fn(string $t): bool => $t !== ''));
+
+        if ($title === '' && $desc === '' && empty($topics)) {
+            continue;
+        }
+
+        $heading = $title !== ''
+            ? (preg_match('/^(?:Module|Unit|Chapter|Week|Part|Section)\s*\d+\s*[:\-–—]?/i', $title)
+                ? $title
+                : 'Module ' . $num . ': ' . $title)
+            : ('Module ' . $num);
+
+        $lines = [$heading];
+        if ($desc !== '') {
+            $lines[] = $desc;
+        }
+        foreach ($topics as $t) {
+            $lines[] = '- ' . $t;
+        }
+        $blocks[] = implode("\n", $lines);
+        $num++;
+    }
+    return implode("\n\n", $blocks);
+}
+
+/**
+ * Parse existing full_syllabus text safely into visual builder modules.
+ * Sets convertible=false when legacy plain text has no module headings so nothing is lost.
+ *
+ * @return array{convertible: bool, modules: array<int, array{title: string, description: string, topics: array<int, string>}>, raw: string}
+ */
+function parseSyllabusToModules(string $raw): array
+{
+    $normalized = str_replace(["\r\n", "\r"], "\n", trim($raw));
+    if ($normalized === '') {
+        return ['convertible' => true, 'modules' => [], 'raw' => ''];
+    }
+
+    $lines          = explode("\n", $normalized);
+    $modules        = [];
+    $current        = null;
+    $foundHeading   = false;
+    $orphanContent  = false;
+
+    foreach ($lines as $lineRaw) {
+        $line = trim($lineRaw);
+        if ($line === '') {
+            continue;
+        }
+
+        if (preg_match('/^#{1,3}\s+(.+)$/', $line, $hm)) {
+            if ($current !== null) {
+                $modules[] = $current;
+            }
+            $foundHeading = true;
+            $current = [
+                'title'       => trim($hm[1]),
+                'description' => '',
+                'topics'      => [],
+            ];
+            continue;
+        }
+
+        if (preg_match('/^(?:Module|Unit|Chapter|Week|Part|Section)\s*\d+\s*[:\-–—]?\s*(.*)$/i', $line, $mm)) {
+            if ($current !== null) {
+                $modules[] = $current;
+            }
+            $foundHeading = true;
+            $cleanTitle   = trim((string)$mm[1]);
+            $current = [
+                'title'       => $cleanTitle !== '' ? $cleanTitle : $line,
+                'description' => '',
+                'topics'      => [],
+            ];
+            continue;
+        }
+
+        if ($current === null) {
+            $orphanContent = true;
+            continue;
+        }
+
+        if (preg_match('/^(?:[-*•]|(?:\d+[\.\)]))\s+(.+)$/', $line, $bm)) {
+            $current['topics'][] = trim($bm[1]);
+        } else {
+            $current['description'] = $current['description'] === ''
+                ? $line
+                : ($current['description'] . ' ' . $line);
+        }
+    }
+
+    if ($current !== null) {
+        $modules[] = $current;
+    }
+
+    $convertible = $foundHeading && !$orphanContent && !empty($modules);
+
+    return [
+        'convertible' => $convertible,
+        'modules'     => $convertible ? $modules : [],
+        'raw'         => $normalized,
+    ];
+}
+
 /**
  * Extract course fields from a POST submission, preserving raw strings for strict pre-trim length checks.
  */
 function extractCourseFormInput(array $post): array
 {
-    return [
+    $syllabusMode = (($post['syllabus_mode'] ?? 'visual') === 'text') ? 'text' : 'visual';
+    $sylModules   = normalizeSubmittedSyllabusModules($post['syllabus_modules'] ?? []);
+    $rawFullSyl   = (string)($post['full_syllabus'] ?? '');
+
+    if ($syllabusMode === 'visual' && !empty($sylModules)) {
+        $effectiveSyllabus = serializeModulesToSyllabus($sylModules);
+    } else {
+        $effectiveSyllabus = $rawFullSyl;
+    }
+
+    $out = [
         'course_code'       => (string)($post['course_code'] ?? ''),
         'title'             => (string)($post['title'] ?? ''),
         'category_id'       => trim((string)($post['category_id'] ?? '')),
         'short_description' => (string)($post['short_description'] ?? ''),
-        'full_syllabus'     => (string)($post['full_syllabus'] ?? ''),
+        'full_syllabus'     => $effectiveSyllabus,
+        'syllabus_mode'     => $syllabusMode,
+        'syllabus_modules'  => $sylModules,
         'duration'          => (string)($post['duration'] ?? ''),
         'eligibility'       => (string)($post['eligibility'] ?? ''),
         'display_order'     => (string)($post['display_order'] ?? '0'),
@@ -962,13 +1178,19 @@ function extractCourseFormInput(array $post): array
         'roadmap'           => normalizeSubmittedCourseRoadmap($post['roadmap'] ?? []),
         'lms_modules'       => normalizeSubmittedLmsModules($post['lms_modules'] ?? []),
     ];
+
+    if (array_key_exists('show_fees', $post)) {
+        $out['show_fees'] = (string)$post['show_fees'];
+    }
+
+    return $out;
 }
 
 /**
  * Centralized handler for admin/courses/add.php & admin/courses/edit.php.
  * Prevents orphan upload files when validation or save fails.
  *
- * @return array{form: array, error: string}
+ * @return array{form: array, error: string, errors: array<int, string>, field_errors: array<string, string>, error_step: int, had_upload_attempt: bool}
  */
 function handleCourseFormRequest(int $courseId, array $initialForm): array
 {
@@ -976,45 +1198,82 @@ function handleCourseFormRequest(int $courseId, array $initialForm): array
     $error = '';
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['save_course'])) {
-        return ['form' => $form, 'error' => $error];
+        return [
+            'form'               => $form,
+            'error'              => '',
+            'errors'             => [],
+            'field_errors'       => [],
+            'error_step'         => 1,
+            'had_upload_attempt' => false,
+        ];
     }
 
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-        return ['form' => $form, 'error' => 'Security token expired. Please refresh and try again.'];
+        $msg = 'Security token expired. Please refresh and try again.';
+        return [
+            'form'               => $form,
+            'error'              => $msg,
+            'errors'             => [$msg],
+            'field_errors'       => [],
+            'error_step'         => 1,
+            'had_upload_attempt' => false,
+        ];
     }
 
-    $form         = extractCourseFormInput($_POST);
-    $thumbPath    = null;
-    $syllabusFile = null;
+    $form             = extractCourseFormInput($_POST);
+    $thumbPath        = null;
+    $syllabusFile     = null;
+    $errors           = [];
+    $fieldErrors      = [];
+    $hadThumbAttempt  = !empty($_FILES['thumbnail']['name']) && (int)($_FILES['thumbnail']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    $hadSylAttempt    = !empty($_FILES['syllabus']['name']) && (int)($_FILES['syllabus']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    $hadUploadAttempt = $hadThumbAttempt || $hadSylAttempt;
 
-    if (!empty($_FILES['thumbnail']['name']) && $_FILES['thumbnail']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if ($hadThumbAttempt) {
         $thumbPath = uploadCourseThumbnail('thumbnail');
         if ($thumbPath === null) {
-            $error = 'Invalid course thumbnail. Only JPG, JPEG, PNG, or WebP up to 2 MB are allowed.';
+            $msg = 'Invalid course thumbnail. Only JPG, JPEG, PNG, or WebP images up to 2 MB are allowed.';
+            $errors[] = $msg;
+            $fieldErrors['thumbnail'] = $msg;
         }
     }
 
-    if (!$error && !empty($_FILES['syllabus']['name']) && $_FILES['syllabus']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if ($hadSylAttempt) {
         $syllabusFile = uploadPdf('syllabus', uploadDiskDir('courses_syllabus'));
         if ($syllabusFile === null) {
-            $error = 'Invalid syllabus PDF. Only PDF files up to 10 MB are allowed.';
+            $msg = 'Invalid syllabus PDF. Only PDF files up to 10 MB are allowed.';
+            $errors[] = $msg;
+            $fieldErrors['syllabus'] = $msg;
         }
     }
 
-    if (!$error) {
-        $res = $courseId > 0
-            ? updateCourse($courseId, $form, $thumbPath, $syllabusFile)
-            : addCourse($form, $thumbPath, $syllabusFile);
+    $validated = validateCoursePayload($form, $courseId);
+    if (!empty($validated['errors'])) {
+        $errors      = array_merge($validated['errors'], $errors);
+        $fieldErrors = array_merge($validated['field_errors'], $fieldErrors);
+    }
 
-        if (!empty($res['success'])) {
-            $savedCourseId = $courseId > 0 ? $courseId : (int)($res['id'] ?? 0);
-            if ($savedCourseId > 0 && !empty($form['lms_modules'])) {
-                saveCourseFormLmsModules($savedCourseId, (array)$form['lms_modules']);
+    if (empty($errors)) {
+        try {
+            $res = $courseId > 0
+                ? updateCourse($courseId, $form, $thumbPath, $syllabusFile)
+                : addCourse($form, $thumbPath, $syllabusFile);
+
+            if (!empty($res['success'])) {
+                $savedCourseId = $courseId > 0 ? $courseId : (int)($res['id'] ?? 0);
+                if ($savedCourseId > 0 && !empty($form['lms_modules'])) {
+                    saveCourseFormLmsModules($savedCourseId, (array)$form['lms_modules']);
+                }
+                flashSet('courses_success', $courseId > 0 ? 'Course updated successfully.' : 'Course added successfully.');
+                redirect('index.php');
             }
-            flashSet('courses_success', $courseId > 0 ? 'Course updated successfully.' : 'Course added successfully.');
-            redirect('index.php');
+            $errors[] = (string)($res['message'] ?? ($courseId > 0 ? 'Unable to update course. Please try again.' : 'Unable to add course. Please try again.'));
+        } catch (Throwable $ex) {
+            error_log('[ACESD Course Wizard Save Error] ' . $ex->getMessage());
+            $errors[] = $courseId > 0
+                ? 'Unable to update the course right now. Please review your entries and try again.'
+                : 'Unable to create the course right now. Please review your entries and try again.';
         }
-        $error = (string)($res['message'] ?? ($courseId > 0 ? 'Unable to update course.' : 'Unable to add course.'));
     }
 
     // Roll back any newly uploaded files if validation or save failed
@@ -1025,7 +1284,15 @@ function handleCourseFormRequest(int $courseId, array $initialForm): array
         safeUnlinkUpload('courses_syllabus', $syllabusFile);
     }
 
-    return ['form' => $form, 'error' => $error];
+    $error = implode(' ', $errors);
+    return [
+        'form'               => $form,
+        'error'              => $error,
+        'errors'             => $errors,
+        'field_errors'       => $fieldErrors,
+        'error_step'         => getFirstCourseWizardErrorStep($fieldErrors),
+        'had_upload_attempt' => $hadUploadAttempt,
+    ];
 }
 
 /**

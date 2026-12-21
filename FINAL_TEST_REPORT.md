@@ -87,3 +87,96 @@
 | **App Error Logs (`2026-12-19`)** | `0` new error entries in `storage/logs/app.log` | **PASS** |
 | **Environment Safety** | `.env` untouched; live production server not modified | **PASS** |
 | **Print Settings Reminder** | Select **Paper: A4 (not Letter)**, **Portrait**, **Margins: None**, **Scale: 100%**, **Headers/Footers: Off**, **Background Graphics: On** | **INFO** |
+
+
+---
+
+## 5. Schema Version 19 Update — Custom Course Short Codes, Independent Course Counters, Permanent Registration Numbers & Per-Certificate Signature Printing (2026-12-21)
+
+- **Migration `019_numbering_settings_defaults.php`:** Seeds default `ACE` prefixes in `app_settings` and safely initializes `student_reg_no:global` and independent `course_enroll_no:course:{course_id}` counters in `reference_sequences` without altering any historical student, enrollment, or certificate records.
+- **New Admin Pages:** `admin/certificates/number-settings.php` (Enrollment & Registration tabs) and `admin/certificates/signature.php` (2 MB max private facsimile signature upload, replace, remove, and live placement preview).
+- **Updated Workflows:** Course Short Code editor with live example (`admin/courses/form.php`), inline Generate Numbers on `admin/certificates/generate.php`, and per-certificate **Print with Director Signature** checkbox on `admin/certificates/view.php`, `admin/certificates/generate.php`, and `institute/certificates/view.php` (server-enforced via `?sig=1|0` on both `print.php` endpoints).
+- **Verification Executed:** `31/31` modified/new PHP files passed `php -l` (`0` errors); Vite production build & `verify:build` passed (`936ms`); `27/27` isolated MariaDB 10.4.32 + PHP functional assertions passed (`Failed=0`). See `CERTIFICATE_NUMBERING_AND_SIGNATURE_REPORT.md` for full PASS / NOT TESTED breakdown.
+
+
+---
+
+## 6. Director Signature Size Adjustment & In-Memory Transparent Padding Trimming (2026-12-21)
+
+- **Updated `functions/certificate_templates.php`:**
+  - Set recommended v2 signature defaults to `60 mm × 22 mm` (`x=130.5`, `y=230.5`), matching the visual weight on the physical certificate above the `253.5 mm` signature line.
+  - Added `calculateDirectorSignaturePlacement()` enforcing `14–75 mm` width, `6–40 mm` height, automatic horizontal centering on `160.5 mm`, right-edge clamping inside the inner border (`192.5 mm`) when width exceeds `64 mm`, QR/award text clearance, and `1 mm` gap above the signature line.
+  - Lowered `signature_y` validator bound from `215.0` to `210.0` so the full `40 mm` height validates cleanly.
+  - Added `trimTransparentSignaturePngToBytes()` (called inside `resolveCertificateAssetDataUri()` for signature PNGs only) to crop excess transparent padding **strictly in memory** (2 px safety margin, original file on disk untouched).
+  - Added `saveDirectorSignatureSize()` (publishes a new template version preserving the uploaded asset, all unrelated settings, and historical certificate snapshots; logs `director_signature_size_updated` audit entry).
+- **Updated `admin/certificates/signature.php`:**
+  - Added the **Signature Size Settings** card between **Current Signature** and **Upload / Replace Signature** with width/height inputs (`mm`), synchronized range sliders, saved dimensions badge, **Reset to Recommended Size** (`60 × 22 mm`), **Save Size Settings** (separate CSRF-protected POST action), and instant zero-reload canonical SVG preview updates.
+- **Verification Executed:**
+  - `php -l` passed (`0` errors) on `functions/certificate_templates.php` and `admin/certificates/signature.php`.
+  - Automated placement, bounds, validation, and GD trimming tests: **11/11 PASS** (`Failed=0`). Trimmed `signature_fc3e9e778d535ebd051792c9.png` in memory from `2172×724` → `1758×631` (SHA-256 of original disk file verified unchanged).
+  - **NOT TESTED in this session:** Interactive browser visual drag of sliders and physical A4 printer feed comparison (verify visually after refreshing `admin/certificates/signature.php`).
+
+
+---
+
+## 7. Complete Responsive Website, Auth & Admin/Institute UI Upgrade (2026-12-21)
+
+- **Shared Responsive System (`assets/src/css/responsive-system.css`):** Mobile-first fluid typography (`clamp()` / `rem`), `#0B1F3A` brand anchor, `tabular-nums`, `16px` mobile inputs, accessible focus rings, and reduced-motion support. Kept completely isolated from certificate SVG and A4 print CSS.
+- **Public 3-Element Mobile Navbar (`includes/public_header.php`, `assets/src/js/public.js`, `assets/src/css/public.css`):** Closed navbar `< 1280px` strictly contains **Logo + Company Name + Hamburger**. Fixed `1024×768` overflow by activating desktop horizontal nav at `xl:`. Added full scrollable drawer containing all nav links, `Institute Login`, `Student Login`, `Register Student`, and dark-mode toggle, plus scroll lock, Escape focus restoration, and resize auto-close.
+- **Authentication Pages (`login.php`, `institute/login.php`, `student-login.php`, `assets/src/css/auth.css`, `assets/js/auth.js`):** Fixed `.orb` `body.scrollWidth` overflow across all 13 viewports, added ACESD logo fallback on `login.php`, upgraded inputs to `16px` / `46–48px`, password toggles to `40–44px`, and added submit loading feedback.
+- **Main Admin & Institute Panel Upgrades:** Replaced unstyled institute bottom nav with shared curved-notch `.notched-bottom-nav` (`institute/includes/bottom-navbar.php`); enlarged mobile bell targets; added `tabular-nums` wrapping to dashboard/KPI currency values; added modal focus management; responsive certificate preview iframes (print rules untouched); fixed broken links (`admin/index.php` `centres/view.php` → `centres/details.php`, `institute/includes/navbar.php` `notifications/index.php` → `notifications.php`, and 17 `instituteUrl('dashboard.php')` → `instituteUrl('index.php')`).
+- **Verification Executed (See `RESPONSIVE_DESIGN_REPORT.md`):**
+  - `php -l` across 26 modified PHP files: **PASS** (`0` failures).
+  - `npm run build` (`750ms`) & `npm run verify:build`: **PASS**.
+  - Headless Chrome CDP 13-viewport suite (`320px–2560px`) across 10 public & auth pages (`130` checks): **PASS** (`0` overflows, `0` console errors, `0` mobile navbar violations).
+  - Interactive mobile menu open/close, scroll lock, and Escape focus restore: **PASS** (`scrollH=clientH=568px` full drawer visible).
+  - Visual inspection of rendered screenshots (mobile closed/open, 320px, landscape, tablet, desktop, courses, admin/institute/student login): **PASS**.
+  - **NOT TESTED:** Authenticated Admin & Institute live visual rendering (no credentials injected/bypassed), Firefox/Safari/WebKit, physical devices, and physical A4 printer feed.
+
+
+## 7. Professional Multi-Step Course Creation & Editing Wizard (2026-12-21)
+
+### Files Modified
+- `functions/courses.php` — Added `getFirstCourseWizardErrorStep()`, `normalizeSubmittedSyllabusModules()`, `serializeModulesToSyllabus()`, and `parseSyllabusToModules()`. Extended `validateCoursePayload()`, `extractCourseFormInput()`, and `handleCourseFormRequest()` (backwards-compatible) to return `errors`, `field_errors`, `error_step`, and `had_upload_attempt`, preserve `show_fees`, and serialize visual modules into the canonical `full_syllabus` format without schema changes.
+- `admin/courses/add.php` — Initializes wizard state (`syllabus_mode`, `syllabus_modules`, `show_fees`) and passes server validation context (`errorStep`, `fieldErrors`, `errors`, `hadUploadAttempt`) to `form.php`.
+- `admin/courses/edit.php` — Safely parses existing `full_syllabus` using `parseSyllabusToModules()`; opens unconvertible legacy plain text in **Plain Text** mode automatically so zero content is lost.
+- `admin/courses/form.php` — Redesigned into a shared 5-step mobile-friendly wizard (**Basic Information → Course Details → Course Syllabus → Fees & Settings → Review & Save**) with:
+  - Horizontal desktop progress stepper with numbered circles, checkmarks, progress bar, and compact mobile `Step X of 5` indicator + dots.
+  - Step 1 using live `getGlobalEnrollPrefix()` and actual next serial (no hardcoded `ACE` or `300`), plus quick duration chips.
+  - Step 2 with character counter (`0 / 500`), eligibility, and unified `.acesd-dz` drag-and-drop thumbnail card with inline preview, **Change**, and **Remove**.
+  - Step 3 with **Visual Module Builder** (Module Name, Description, Topics, Add/Remove Topic, Add/Remove Module, Move Up/Down reordering, auto-serialization), **Plain Text** fallback preserving legacy syllabus verbatim, **Live Syllabus Preview**, **Program Highlights** with quick-add chips, and expandable **Learning Roadmap Flowchart** + **Official Syllabus PDF Upload**.
+  - Step 4 restoring visible **Original Course Fee** & **Discounted Course Fee** inputs with live savings preview, Active/Inactive card toggle, Batch Start Date, clear note distinguishing course fees from certificate fees, and expandable **Advanced Settings** (`Display Order`).
+  - Step 5 summary review cards with **Edit** buttons returning to each step without losing entered data or selected files, plus final **Create Course / Update Course** button with duplicate-submit guard.
+  - Single `<form novalidate>`, `hidden` step panels (no disabled fields losing POST values), `<noscript>` sequential fallback, `beforeunload` unsaved-changes guard, and strict `type="button"` on all intermediate buttons.
+
+### Test Results (Actual Execution)
+| Check | Status | Notes |
+|---|---|---|
+| PHP syntax lint (`functions/courses.php`, `add.php`, `edit.php`, `form.php`) | **PASS** | 0 errors |
+| Vite production build & `npm run verify:build` | **PASS** | Built in `1.30s`; manifest, assets, fonts, and `index.php` verified |
+| Empty/structured/markdown/orphan syllabus parsing & round-trip serialization | **PASS** | 8/8 assertions pass; legacy unconvertible text stays in Plain Text mode |
+| `extractCourseFormInput()` visual vs plain text & `show_fees` preservation | **PASS** | 3/3 assertions pass |
+| Step-aware server validation (`error_step` 1, 2, 4) & duplicate `course_code` check | **PASS** | 5/5 assertions pass |
+| Isolated transaction CRUD (`addCourse`, `updateCourse`, duplicate/self-edit, rollback) | **PASS** | 7/7 assertions pass; `acesd_db` verified untouched |
+| Form static audit (`novalidate`, no hardcoded `ACE`/`300`, `<noscript>`, 5 panels, button types) | **PASS** | 5/5 assertions pass (`SUMMARY: PASS=28 FAIL=0`) |
+| Interactive browser click-through (all 5 steps, drag-and-drop, keyboard, console) | **NOT TESTED** | No live headless browser tool executed in this session |
+| Responsive visual inspection (`320px`, `375px`, `390px`, `430px`, tablet, desktop) | **NOT TESTED** | CSS rules & mobile stepper implemented; verify visually in browser |
+| ACETECH external transfer live run | **NOT TESTED** | DB schema unchanged; `courses` table and numbering logic untouched |
+
+### Preserved Functionality & Restrictions
+- Zero database schema changes, zero `.env` modifications, zero production deployments.
+- Certificate design, director signature, registration/enrollment numbering, and ACETECH integration remain untouched.
+
+
+---
+
+## 8. Complete Main Admin & Institute Dashboard Redesign (2026-12-21)
+
+- **Rebuilt from scratch:** `admin/index.php` (8 focused sections) and `institute/index.php` (7 focused centre-isolated sections) using `#0B1F3A` primary navy, Indian currency formatting (`₹2,50,000`), date range filtering (default `This Month` with `Today`, `This Week`, `Last Month`, `This Year`, `All Time`, `Custom Range` + validation), zero-dependency responsive SVG charts (`includes/dashboard_charts.php`), and strict separation of lifetime totals, current pending tasks, and period metrics.
+- **Consolidated backend metrics:** Added `formatInr()`, `resolveDashboardDateRange()`, `getDashboardMonthBuckets()`, `getOrganizationCertificateFeeSummary()`, `getAdminDashboardOverview()`, and `getInstituteDashboardOverview()` in `functions/reports.php`; updated `getInstituteDashboardMetrics()` in `functions/partners.php` to delegate financial calculations directly to `calculateInstituteFinancials()`.
+- **Confirmed bugs fixed:** Revoked certificates excluded from valid counts, `institute/index.php` no longer maps enrollment counts to "Authorized Courses", pending and approved requests separated, registration sources counted per unique mutually-exclusive student, outstanding fees reconciled across approved enrollments without certificate requests (excluding ACETECH fee-exempt `centre_id IS NULL`), and monthly trends show all 6 consecutive months with readable names.
+- **Actual Verification:**
+  - `php -l` passed on all 5 files (`0` errors).
+  - `npm run build` & `npm run verify:build` passed (`1.29s`).
+  - **29/29 PASS** (`FAIL=0`) in isolated rolled-back MariaDB transaction tests confirming exact paisa-level reconciliation between Main Admin and Institute financials, unique student counts, revoked cert exclusion, source bucket totals, date filter validation, institute isolation, and SVG rendering with zero `NaN`/`Infinity`.
+  - **NOT TESTED:** Live browser visual screenshots across `320px`–`1920px` and live external ACETECH transfer script (see `DASHBOARD_REDESIGN_REPORT.md`).

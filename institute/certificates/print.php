@@ -27,8 +27,11 @@ if (!$cert || $ownerCentreId !== INSTITUTE_CENTRE_ID || $sharedCentreId !== INST
     exit;
 }
 
+$includeSignature = !isset($_GET['sig']) || ((string)$_GET['sig'] !== '0' && strtolower((string)$_GET['sig']) !== 'false');
 $resolved = resolveOfficialCertificateForRender($cert);
-$artwork  = renderCertificateArtworkHtml($resolved['template_settings'], $resolved['render_data']);
+$artwork  = renderCertificateArtworkHtml($resolved['template_settings'], $resolved['render_data'], [
+    'include_signature' => $includeSignature,
+]);
 
 echo renderIsolatedCertificateDocument($artwork, [
     'title'            => 'Certificate ' . (string)$cert['certificate_id'] . ' — ' . (string)($resolved['render_data']['student_name'] ?? ''),

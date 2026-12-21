@@ -21,9 +21,363 @@ function generateCertificateId(?string $year = null, ?PDO $pdo = null): string
     return sprintf('ACESD-CERT-%s-%04d', $yr, $seq);
 }
 
+const DEFAULT_ENROLL_NUMBER_PREFIX = 'ACE';
+const DEFAULT_REG_NUMBER_PREFIX    = 'ACE';
+
+function sanitizeNumberPrefix(string $raw, string $fallback = 'ACE'): string
+{
+    $clean = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', trim($raw)));
+    if ($clean === '') {
+        return $fallback;
+    }
+    return substr($clean, 0, 12);
+}
+
+function isPlaceholderCourseCode(string $code): bool
+{
+    $clean = strtoupper(trim($code));
+    if ($clean === '') {
+        return true;
+    }
+    if (preg_match('/^AC-[A-F0-9]{12}$/', $clean)) {
+        return true;
+    }
+    return !preg_match('/^[A-Z0-9\-]+$/', $clean);
+}
+
+function getNumberingSetting(string $key, string $default = '', ?PDO $pdo = null): string
+{
+    $pdo = $pdo ?? getPdo();
+    try {
+        $stmt = $pdo->prepare('SELECT `setting_value` FROM `app_settings` WHERE `setting_key` = :k LIMIT 1');
+        $stmt->execute([':k' => $key]);
+        $val = $stmt->fetchColumn();
+        return ($val !== false && $val !== null && trim((string)$val) !== '') ? trim((string)$val) : $default;
+    } catch (Throwable $e) {
+        return $default;
+    }
+}
+
+function saveNumberingSetting(PDO $pdo, string $key, string $value): void
+{
+    $stmt = $pdo->prepare("
+        INSERT INTO `app_settings` (`setting_key`, `setting_value`)
+        VALUES (:k, :v)
+        ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)
+    ");
+    $stmt->execute([':k' => $key, ':v' => $value]);
+}
+
+function getGlobalRegPrefix(?PDO $pdo = null): string
+{
+    return sanitizeNumberPrefix(getNumberingSetting('reg_number_prefix', DEFAULT_REG_NUMBER_PREFIX, $pdo), DEFAULT_REG_NUMBER_PREFIX);
+}
+
+function getGlobalEnrollPrefix(?PDO $pdo = null): string
+{
+    return sanitizeNumberPrefix(getNumberingSetting('enroll_number_prefix', DEFAULT_ENROLL_NUMBER_PREFIX, $pdo), DEFAULT_ENROLL_NUMBER_PREFIX);
+}
+
+function formatRegistrationNumber(string $prefix, int $serial): string
+{
+    return sanitizeNumberPrefix($prefix, DEFAULT_REG_NUMBER_PREFIX) . max(1, $serial);
+}
+
+function formatEnrollmentNumber(string $prefix, string $year, string $courseCode, int $serial): string
+{
+    $p = sanitizeNumberPrefix($prefix, DEFAULT_ENROLL_NUMBER_PREFIX);
+    $y = preg_match('/^\d{4}$/', $year) ? $year : date('Y');
+    $c = strtoupper((string)preg_replace('/[^A-Z0-9\-]/', '', trim($courseCode)));
+    return $p . '/' . $y . '/' . $c . '/' . max(1, $serial);
+}
+
 /**
- * Concurrency-safe permanent Registration Number generator: E-{sequence}.
+ * Computes the safe highest used registration serial number from ALL tables + stored counter.
+ * Ensures deleted, cancelled, revoked, and legacy records' numbers are never reused.
+ */
+function getRegNumberSafeLastUsed(PDO $pdo, ?string $prefix = null): int
+{
+    $p     = sanitizeNumberPrefix($prefix ?? getGlobalRegPrefix($pdo), DEFAULT_REG_NUMBER_PREFIX);
+    $regex = '^' . $p . '[0-9]+$';
+    $pos   = strlen($p) + 1;
+
+    $maxVal = 0;
+    try {
+        $seqStmt = $pdo->prepare("SELECT COALESCE(`current_value`, 0) FROM `reference_sequences` WHERE `sequence_key` = 'student_reg_no:global' LIMIT 1");
+        $seqStmt->execute();
+        $maxVal = max($maxVal, (int)($seqStmt->fetchColumn() ?: 0));
+    } catch (Throwable $e) {
+        // Ignore if table unavailable during bootstrap
+    }
+
+    foreach ([
+        ['students', 'registration_no'],
+        ['student_courses', 'registration_no'],
+        ['certificates', 'registration_no'],
+        ['certificate_requests', 'generated_registration_no'],
+    ] as [$tbl, $col]) {
+        try {
+            $s = $pdo->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING(`{$col}`, :pos) AS UNSIGNED)), 0) FROM `{$tbl}` WHERE `{$col}` REGEXP :re");
+            $s->execute([':pos' => $pos, ':re' => $regex]);
+            $maxVal = max($maxVal, (int)$s->fetchColumn());
+        } catch (Throwable $e) {
+            // Safely continue
+        }
+    }
+    return $maxVal;
+}
+
+/**
+ * Computes the safe highest used enrollment serial number for a single course using its stable course_id.
+ */
+function getCourseEnrollSafeLastUsed(PDO $pdo, int $courseId, string $courseCode = ''): int
+{
+    if ($courseId <= 0) {
+        return 0;
+    }
+    $maxVal = 0;
+    $seqKey = 'course_enroll_no:course:' . $courseId;
+    try {
+        $seqStmt = $pdo->prepare('SELECT COALESCE(`current_value`, 0) FROM `reference_sequences` WHERE `sequence_key` = :k LIMIT 1');
+        $seqStmt->execute([':k' => $seqKey]);
+        $maxVal = max($maxVal, (int)($seqStmt->fetchColumn() ?: 0));
+    } catch (Throwable $e) {
+        // Ignore
+    }
+
+    // Legacy year/code counter floor if present
+    $cleanCode = strtoupper((string)preg_replace('/[^A-Z0-9\-]/', '', trim($courseCode)));
+    if ($cleanCode !== '' && !isPlaceholderCourseCode($cleanCode)) {
+        try {
+            $ls = $pdo->prepare('SELECT COALESCE(MAX(`current_value`), 0) FROM `reference_sequences` WHERE `sequence_key` LIKE :p');
+            $ls->execute([':p' => 'course_enroll_no:%:' . $cleanCode]);
+            $maxVal = max($maxVal, (int)$ls->fetchColumn());
+        } catch (Throwable $e) {
+            // Ignore
+        }
+    }
+
+    try {
+        $s1 = $pdo->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `student_courses` WHERE `course_id` = :cid AND `enrollment_no` REGEXP '^[^/]+/[0-9]{4}/[^/]+/[0-9]+$'");
+        $s1->execute([':cid' => $courseId]);
+        $maxVal = max($maxVal, (int)$s1->fetchColumn());
+    } catch (Throwable $e) {
+        // Ignore
+    }
+
+    try {
+        $s2 = $pdo->prepare("
+            SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(c.`enrollment_no`, '/', -1) AS UNSIGNED)), 0)
+            FROM `certificates` c
+            WHERE (c.`course_id` = :cid1 OR EXISTS (
+                SELECT 1 FROM `certificate_courses` cc WHERE cc.`certificate_id` = c.`id` AND cc.`course_id` = :cid2
+            ))
+            AND c.`enrollment_no` REGEXP '^[^/]+/[0-9]{4}/[^/]+/[0-9]+$'
+        ");
+        $s2->execute([':cid1' => $courseId, ':cid2' => $courseId]);
+        $maxVal = max($maxVal, (int)$s2->fetchColumn());
+    } catch (Throwable $e) {
+        // Ignore
+    }
+
+    try {
+        $s3 = $pdo->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`generated_enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `certificate_requests` WHERE `course_id` = :cid AND `generated_enrollment_no` REGEXP '^[^/]+/[0-9]{4}/[^/]+/[0-9]+$'");
+        $s3->execute([':cid' => $courseId]);
+        $maxVal = max($maxVal, (int)$s3->fetchColumn());
+    } catch (Throwable $e) {
+        // Ignore
+    }
+
+    return $maxVal;
+}
+
+function getAllCoursesNumberingState(PDO $pdo, ?string $enrollPrefix = null, ?string $year = null): array
+{
+    $prefix = sanitizeNumberPrefix($enrollPrefix ?? getGlobalEnrollPrefix($pdo), DEFAULT_ENROLL_NUMBER_PREFIX);
+    $yr     = ($year !== null && preg_match('/^\d{4}$/', $year)) ? $year : date('Y');
+    $stmt   = $pdo->query("
+        SELECT `id`, `course_code`, COALESCE(NULLIF(`title`, ''), `name`) AS course_name, `status`
+        FROM `courses`
+        ORDER BY `display_order` ASC, `course_name` ASC
+    ");
+    $rows = [];
+    foreach (($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : []) as $co) {
+        $cid       = (int)$co['id'];
+        $rawCode   = strtoupper(trim((string)($co['course_code'] ?? '')));
+        $needsCode = isPlaceholderCourseCode($rawCode);
+        $lastUsed  = getCourseEnrollSafeLastUsed($pdo, $cid, $rawCode);
+        $nextStart = $lastUsed + 1;
+        $rows[] = [
+            'id'           => $cid,
+            'course_name'  => (string)$co['course_name'],
+            'course_code'  => $rawCode,
+            'needs_code'   => $needsCode,
+            'is_active'    => ((int)($co['status'] ?? 0) === 1),
+            'last_used'    => $lastUsed,
+            'start_from'   => $nextStart,
+            'next_preview' => $needsCode ? '' : formatEnrollmentNumber($prefix, $yr, $rawCode, $nextStart),
+        ];
+    }
+    return $rows;
+}
+
+function saveRegistrationNumberSettings(string $rawPrefix, string $rawStartFrom, int $adminId): array
+{
+    $cleanInput = trim($rawPrefix);
+    if ($cleanInput === '' || !preg_match('/^[A-Za-z0-9]{1,12}$/', $cleanInput)) {
+        return ['success' => false, 'message' => 'Registration prefix must be 1 to 12 letters or numbers (no spaces or symbols).'];
+    }
+    $prefix = strtoupper($cleanInput);
+
+    $startTrim = trim($rawStartFrom);
+    if ($startTrim === '' || !ctype_digit($startTrim) || (int)$startTrim < 1) {
+        return ['success' => false, 'message' => 'Please enter a valid positive starting number.'];
+    }
+    $startFrom = (int)$startTrim;
+
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT IGNORE INTO `reference_sequences` (`sequence_key`, `current_value`) VALUES ('student_reg_no:global', 0)")->execute();
+        $pdo->prepare("SELECT `current_value` FROM `reference_sequences` WHERE `sequence_key` = 'student_reg_no:global' LIMIT 1 FOR UPDATE")->execute();
+
+        $oldPrefix  = getGlobalRegPrefix($pdo);
+        $safeOld    = getRegNumberSafeLastUsed($pdo, $oldPrefix);
+        $safeNew    = getRegNumberSafeLastUsed($pdo, $prefix);
+        $safeLast   = max($safeOld, $safeNew);
+        $minAllowed = $safeLast + 1;
+
+        if ($startFrom < $minAllowed) {
+            $pdo->rollBack();
+            return [
+                'success' => false,
+                'message' => "Please enter a higher starting number. Minimum safe starting number is {$minAllowed}.",
+            ];
+        }
+
+        saveNumberingSetting($pdo, 'reg_number_prefix', $prefix);
+        $pdo->prepare("UPDATE `reference_sequences` SET `current_value` = :v WHERE `sequence_key` = 'student_reg_no:global'")
+            ->execute([':v' => $startFrom - 1]);
+
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            $nextPreview = formatRegistrationNumber($prefix, $startFrom);
+            logAdminActivity(
+                'reg_number_settings_updated',
+                'settings',
+                0,
+                "Updated Registration Number settings: prefix '{$prefix}', next number '{$nextPreview}' (last used {$safeLast}).",
+                $adminId > 0 ? $adminId : null
+            );
+        }
+        return [
+            'success'      => true,
+            'message'      => 'Settings saved successfully. Next registration number will be ' . formatRegistrationNumber($prefix, $startFrom) . '.',
+            'prefix'       => $prefix,
+            'start_from'   => $startFrom,
+            'last_used'    => $startFrom - 1,
+            'next_preview' => formatRegistrationNumber($prefix, $startFrom),
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('saveRegistrationNumberSettings failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to save registration number settings. Please try again.'];
+    }
+}
+
+function saveEnrollmentNumberSettings(string $rawPrefix, array $courseStarts, int $adminId): array
+{
+    $cleanInput = trim($rawPrefix);
+    if ($cleanInput === '' || !preg_match('/^[A-Za-z0-9]{1,12}$/', $cleanInput)) {
+        return ['success' => false, 'message' => 'Enrollment prefix must be 1 to 12 letters or numbers (no spaces or symbols).'];
+    }
+    $prefix = strtoupper($cleanInput);
+
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        saveNumberingSetting($pdo, 'enroll_number_prefix', $prefix);
+
+        $updatedCount = 0;
+        $errors       = [];
+
+        foreach ($courseStarts as $cidRaw => $startRaw) {
+            $cid = (int)$cidRaw;
+            if ($cid <= 0) {
+                continue;
+            }
+            $sTrim = trim((string)$startRaw);
+            if ($sTrim === '') {
+                continue;
+            }
+            if (!ctype_digit($sTrim) || (int)$sTrim < 1) {
+                $errors[] = 'Please enter a valid positive starting number for each course.';
+                continue;
+            }
+            $startFrom = (int)$sTrim;
+
+            $cStmt = $pdo->prepare("SELECT `id`, `course_code`, COALESCE(NULLIF(`title`, ''), `name`) AS course_name FROM `courses` WHERE `id` = :cid LIMIT 1 FOR UPDATE");
+            $cStmt->execute([':cid' => $cid]);
+            $co = $cStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$co) {
+                continue;
+            }
+
+            $seqKey = 'course_enroll_no:course:' . $cid;
+            $pdo->prepare('INSERT IGNORE INTO `reference_sequences` (`sequence_key`, `current_value`) VALUES (:k, 0)')
+                ->execute([':k' => $seqKey]);
+            $pdo->prepare('SELECT `current_value` FROM `reference_sequences` WHERE `sequence_key` = :k LIMIT 1 FOR UPDATE')
+                ->execute([':k' => $seqKey]);
+
+            $safeLast   = getCourseEnrollSafeLastUsed($pdo, $cid, (string)$co['course_code']);
+            $minAllowed = $safeLast + 1;
+            if ($startFrom < $minAllowed) {
+                $errors[] = "For '{$co['course_name']}', please enter a higher starting number (minimum {$minAllowed}).";
+                continue;
+            }
+            if ($startFrom > $minAllowed) {
+                $pdo->prepare('UPDATE `reference_sequences` SET `current_value` = :v WHERE `sequence_key` = :k')
+                    ->execute([':v' => $startFrom - 1, ':k' => $seqKey]);
+                $updatedCount++;
+            }
+        }
+
+        if (!empty($errors)) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => implode(' ', array_unique($errors))];
+        }
+
+        $pdo->commit();
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity(
+                'enroll_number_settings_updated',
+                'settings',
+                0,
+                "Updated Enrollment Number settings: prefix '{$prefix}', updated {$updatedCount} course starting counter(s).",
+                $adminId > 0 ? $adminId : null
+            );
+        }
+        return [
+            'success' => true,
+            'message' => 'Settings saved successfully.',
+            'prefix'  => $prefix,
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('saveEnrollmentNumberSettings failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to save enrollment number settings. Please try again.'];
+    }
+}
+
+/**
+ * Concurrency-safe permanent Registration Number generator (default: ACE16, ACE17, ...)
+ * and independent per-course Enrollment Number generator (default: ACE/2026/PY/300).
  * One permanent registration number per student across multiple courses.
+ * Preserves all existing legacy numbers untouched.
  */
 function allocateStudentAndEnrollmentNumbers(PDO $pdo, int $studentId, int $courseId, int $studentCourseId = 0): array
 {
@@ -66,73 +420,80 @@ function allocateStudentAndEnrollmentNumbers(PDO $pdo, int $studentId, int $cour
             return ['success' => false, 'message' => 'Course record not found.'];
         }
 
-        // 1. Permanent Registration No. (Reuse existing valid student registration number if present)
+        // 1. Permanent Registration No. (Reuse existing registration number, including legacy formats)
         $regNo = trim((string)($student['registration_no'] ?? ''));
         if ($regNo === '') {
-            // Check if student already received a registration number on another course row
             $altRegStmt = $pdo->prepare("SELECT `registration_no` FROM `student_courses` WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) != '' ORDER BY `id` ASC LIMIT 1");
             $altRegStmt->execute([':sid' => $studentId]);
             $regNo = trim((string)($altRegStmt->fetchColumn() ?: ''));
         }
+        if ($regNo === '') {
+            $altCertReg = $pdo->prepare("SELECT `registration_no` FROM `certificates` WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) != '' ORDER BY `id` ASC LIMIT 1");
+            $altCertReg->execute([':sid' => $studentId]);
+            $regNo = trim((string)($altCertReg->fetchColumn() ?: ''));
+        }
         $regReused = ($regNo !== '');
 
         if ($regNo === '') {
+            $regPrefix = getGlobalRegPrefix($pdo);
+            $dupStuReg = $pdo->prepare("SELECT `id` FROM `students` WHERE `registration_no` = :r AND `id` != :sid LIMIT 1");
+            $dupScReg  = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE `registration_no` = :r AND `student_id` != :sid LIMIT 1");
+            $dupCtReg  = $pdo->prepare("SELECT `id` FROM `certificates` WHERE `registration_no` = :r AND `student_id` != :sid LIMIT 1");
+            $dupRqReg  = $pdo->prepare("SELECT `id` FROM `certificate_requests` WHERE `generated_registration_no` = :r AND `student_id` != :sid LIMIT 1");
             do {
                 $regSeq = nextAtomicSequence(
                     $pdo,
-                    'student_reg_no:E',
-                    static function (PDO $db): int {
-                        $q1 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `students` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
-                        $q2 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `student_courses` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
-                        $q3 = (int)($db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(`registration_no`, 3) AS UNSIGNED)), 0) FROM `certificates` WHERE `registration_no` REGEXP '^E-[0-9]+$'")->fetchColumn() ?: 0);
-                        return max($q1, $q2, $q3);
-                    }
+                    'student_reg_no:global',
+                    static fn(PDO $db): int => getRegNumberSafeLastUsed($db, $regPrefix)
                 );
-                $cand = sprintf('E-%04d', $regSeq);
-                $dupChk = $pdo->prepare("SELECT `id` FROM `students` WHERE `registration_no` = :r AND `id` != :sid LIMIT 1");
-                $dupChk->execute([':r' => $cand, ':sid' => $studentId]);
-            } while ($dupChk->fetchColumn());
+                $cand = formatRegistrationNumber($regPrefix, $regSeq);
+                $dupStuReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupScReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupCtReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupRqReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $collision = (bool)($dupStuReg->fetchColumn() || $dupScReg->fetchColumn() || $dupCtReg->fetchColumn() || $dupRqReg->fetchColumn());
+            } while ($collision);
             $regNo = $cand;
         }
 
-        // 2. Course Enrollment No.: ACE/{enrollment_year}/{course_code}/{sequence}
+        // 2. Independent Course-Specific Enrollment No.: {PREFIX}/{YEAR}/{COURSE_CODE}/{SERIAL}
         $enrollNo = trim((string)($sc['enrollment_no'] ?? ''));
         $enrollReused = ($enrollNo !== '');
 
         if ($enrollNo === '') {
-            $rawCode = strtoupper(trim((string)($course['course_code'] ?? '')));
+            $rawCode   = strtoupper(trim((string)($course['course_code'] ?? '')));
             $cleanCode = (string)preg_replace('/[^A-Z0-9\-]/', '', $rawCode);
-            if ($cleanCode === '' || preg_match('/^AC-[A-F0-9]{12}$/', $cleanCode)) {
+            if (isPlaceholderCourseCode($cleanCode)) {
                 if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
                 return [
                     'success' => false,
-                    'message' => "Course Code is missing or unconfigured for course '{$course['course_name']}'. Please configure a valid short Course Code (e.g., PY, C, CPP, JAVA) before generating Enrollment Numbers.",
+                    'message' => "Please add a course short code first for '{$course['course_name']}' (e.g., PY, C, CPP, JAVA) before generating numbers.",
                 ];
             }
 
             $enrolledRaw = trim((string)($sc['enrolled_at'] ?? $sc['created_at'] ?? ''));
-            $enrTs = $enrolledRaw !== '' ? strtotime($enrolledRaw) : false;
-            $enrYear = ($enrTs !== false) ? date('Y', $enrTs) : date('Y');
-            $seqKey  = "course_enroll_no:{$enrYear}:{$cleanCode}";
-            $prefix  = "ACE/{$enrYear}/{$cleanCode}/";
+            $enrTs       = $enrolledRaw !== '' ? strtotime($enrolledRaw) : false;
+            $enrYear     = ($enrTs !== false) ? date('Y', $enrTs) : date('Y');
+            $enrPrefix   = getGlobalEnrollPrefix($pdo);
+            // Stable course_id counter: never resets on year change or course code edit
+            $seqKey      = 'course_enroll_no:course:' . $courseId;
+
+            $dupScEnr = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE `enrollment_no` = :e AND `id` != :scid LIMIT 1");
+            $dupCtEnr = $pdo->prepare("SELECT `id` FROM `certificates` WHERE `enrollment_no` = :e LIMIT 1");
+            $dupRqEnr = $pdo->prepare("SELECT `id` FROM `certificate_requests` WHERE `generated_enrollment_no` = :e AND `student_course_id` != :scid LIMIT 1");
 
             do {
                 $enrSeq = nextAtomicSequence(
                     $pdo,
                     $seqKey,
-                    static function (PDO $db) use ($prefix): int {
-                        $like = $prefix . '%';
-                        $s1 = $db->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `student_courses` WHERE `enrollment_no` LIKE :p AND `enrollment_no` REGEXP '^ACE/[0-9]{4}/[^/]+/[0-9]+$'");
-                        $s1->execute([':p' => $like]);
-                        $s2 = $db->prepare("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`enrollment_no`, '/', -1) AS UNSIGNED)), 0) FROM `certificates` WHERE `enrollment_no` LIKE :p AND `enrollment_no` REGEXP '^ACE/[0-9]{4}/[^/]+/[0-9]+$'");
-                        $s2->execute([':p' => $like]);
-                        return max((int)$s1->fetchColumn(), (int)$s2->fetchColumn());
-                    }
+                    static fn(PDO $db): int => getCourseEnrollSafeLastUsed($db, $courseId, $cleanCode)
                 );
-                $candEnr = sprintf('ACE/%s/%s/%02d', $enrYear, $cleanCode, $enrSeq);
-                $dupE = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE `enrollment_no` = :e AND `id` != :scid LIMIT 1");
-                $dupE->execute([':e' => $candEnr, ':scid' => $studentCourseId]);
-            } while ($dupE->fetchColumn());
+                $candEnr = formatEnrollmentNumber($enrPrefix, $enrYear, $cleanCode, $enrSeq);
+                $dupScEnr->execute([':e' => $candEnr, ':scid' => $studentCourseId]);
+                $dupCtEnr->execute([':e' => $candEnr]);
+                $dupRqEnr->execute([':e' => $candEnr, ':scid' => $studentCourseId]);
+                $enrCollision = (bool)($dupScEnr->fetchColumn() || $dupCtEnr->fetchColumn() || $dupRqEnr->fetchColumn());
+            } while ($enrCollision);
             $enrollNo = $candEnr;
         }
 
@@ -167,19 +528,19 @@ function allocateStudentAndEnrollmentNumbers(PDO $pdo, int $studentId, int $cour
             $pdo->commit();
         }
         return [
-            'success'            => true,
-            'student_course_id'  => $studentCourseId,
-            'registration_no'    => $regNo,
-            'enrollment_no'      => $enrollNo,
+            'success'             => true,
+            'student_course_id'   => $studentCourseId,
+            'registration_no'     => $regNo,
+            'enrollment_no'       => $enrollNo,
             'registration_reused' => $regReused,
-            'enrollment_reused'  => $enrollReused,
+            'enrollment_reused'   => $enrollReused,
         ];
     } catch (Throwable $e) {
         if ($startedTxn && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         logAppError('allocateStudentAndEnrollmentNumbers failed: ' . $e->getMessage());
-        return ['success' => false, 'message' => 'Unable to generate Registration & Enrollment Numbers.'];
+        return ['success' => false, 'message' => 'Unable to generate numbers. Please try again.'];
     }
 }
 

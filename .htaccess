@@ -25,6 +25,21 @@ Options -Indexes
     Header setifempty X-Content-Type-Options "nosniff"
     Header setifempty X-Frame-Options "SAMEORIGIN"
     Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Fingerprinted Vite production bundles (CSS, JS, bundled fonts) — immutable 1-year cache
+    <FilesMatch "\.(css|js|woff2|woff|ttf|svg)$">
+        Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{REQUEST_URI} =~ m#/assets/dist/assets/#"
+    </FilesMatch>
+
+    # Non-fingerprinted images & icons — 30-day cache
+    <FilesMatch "\.(jpe?g|png|webp|gif|ico)$">
+        Header setifempty Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+
+    # Non-fingerprinted JS/CSS (versioned via ?v=filemtime) — 7-day cache with revalidation fallback
+    <FilesMatch "\.(css|js)$">
+        Header setifempty Cache-Control "public, max-age=604800, stale-while-revalidate=86400" "expr=%{REQUEST_URI} !~ m#/assets/dist/assets/#"
+    </FilesMatch>
 </IfModule>
 
 <IfModule mod_deflate.c>

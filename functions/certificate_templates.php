@@ -296,10 +296,10 @@ function getDefaultCertificateTemplateSettings(): array
         // G. Director Signature
         'signature_asset'           => '',
         'signature_enabled'         => true,
-        'signature_x'               => '142.5',
-        'signature_y'               => '235.5',
-        'signature_width'           => '36',
-        'signature_height'          => '17',
+        'signature_x'               => '130.5',
+        'signature_y'               => '230.5',
+        'signature_width'           => '60',
+        'signature_height'          => '22',
         'signature_line_x1'         => '139',
         'signature_line_x2'         => '182',
         'signature_line_y'          => '253.5',
@@ -660,7 +660,7 @@ function sanitizeAndValidateCertificateTemplateSettings(array $raw, ?array $base
         'signature_width'         => [14.0, 75.0, 2],
         'signature_height'        => [6.0, 40.0, 2],
         'signature_x'             => [110.0, 175.0, 2],
-        'signature_y'             => [215.0, 250.0, 2],
+        'signature_y'             => [210.0, 250.0, 2],
         'inner_border_width'      => [0.1, 2.0, 2],
         'footer_divider_width'    => [40.0, 170.0, 1],
         'footer_divider_thickness' => [0.2, 3.0, 2],
@@ -966,10 +966,11 @@ function uploadCertificateTemplateAsset(string $assetType, array $file, int $adm
         return ['success' => false, 'message' => 'Please select a valid image file to upload.'];
     }
 
-    $maxBytes = 5 * 1024 * 1024;
+    $maxBytes = ($assetType === 'signature') ? (2 * 1024 * 1024) : (5 * 1024 * 1024);
+    $maxLabel = ($assetType === 'signature') ? '2 MB' : '5 MB';
     $size = (int)($file['size'] ?? 0);
     if ($size <= 0 || $size > $maxBytes) {
-        return ['success' => false, 'message' => 'Image size must be between 1 byte and 5 MB.'];
+        return ['success' => false, 'message' => "Image size must be between 1 byte and {$maxLabel}."];
     }
 
     $origName = basename((string)($file['name'] ?? 'asset'));
@@ -1046,9 +1047,247 @@ function uploadCertificateTemplateAsset(string $assetType, array $file, int $adm
         'asset_id'  => $assetId,
         'asset_ref' => 'asset:' . $uuid,
         'asset_uuid' => $uuid,
-        'width'     => (int)$imgInfo[0],
-        'height'    => (int)$imgInfo[1],
+        'width'      => (int)$imgInfo[0],
+        'height'     => (int)$imgInfo[1],
     ];
+}
+
+/**
+ * Recommended Director signature dimensions (mm) and validation bounds.
+ */
+const ACESD_SIG_RECOMMENDED_WIDTH  = 60.0;
+const ACESD_SIG_RECOMMENDED_HEIGHT = 22.0;
+const ACESD_SIG_MIN_WIDTH          = 14.0;
+const ACESD_SIG_MAX_WIDTH          = 75.0;
+const ACESD_SIG_MIN_HEIGHT         = 6.0;
+const ACESD_SIG_MAX_HEIGHT         = 40.0;
+
+/**
+ * Calculates safe centered placement of the director signature relative to the signature line.
+ * Prevents overlapping the inner border, QR code, award text, signature line, or director label.
+ */
+function calculateDirectorSignaturePlacement(float $width, float $height, array $tplSettings): array
+{
+    if (!is_finite($width) || $width < ACESD_SIG_MIN_WIDTH || $width > ACESD_SIG_MAX_WIDTH) {
+        return ['valid' => false, 'error' => 'Signature width must be between 14 mm and 75 mm.'];
+    }
+    if (!is_finite($height) || $height < ACESD_SIG_MIN_HEIGHT || $height > ACESD_SIG_MAX_HEIGHT) {
+        return ['valid' => false, 'error' => 'Signature height must be between 6 mm and 40 mm.'];
+    }
+
+    $lineX1      = (float)($tplSettings['signature_line_x1'] ?? 139.0);
+    $lineX2      = (float)($tplSettings['signature_line_x2'] ?? 182.0);
+    $lineY       = (float)($tplSettings['signature_line_y'] ?? 253.5);
+    $innerX      = (float)($tplSettings['inner_border_x'] ?? 16.0);
+    $innerW      = (float)($tplSettings['inner_border_w'] ?? 178.0);
+    $qrX         = (float)($tplSettings['qr_x'] ?? 23.5);
+    $qrSize      = (float)($tplSettings['qr_size'] ?? 38.0);
+    $awardLine2Y = (float)($tplSettings['award_line_2_y'] ?? 204.0);
+
+    $centerX     = ($lineX1 + $lineX2) / 2.0;
+    $rightLimit  = ($innerX + $innerW) - 1.5; // Keep safe margin inside inner border
+    $leftLimit   = ($qrX + $qrSize) + 4.0;    // Keep clear gap from QR code
+    $topLimit    = $awardLine2Y + 6.0;        // Keep clear gap below award wording
+    $bottomLimit = $lineY - 1.0;              // Sit 1 mm cleanly above signature line
+
+    $x = $centerX - ($width / 2.0);
+    $clampedRight = false;
+    if ($x + $width > $rightLimit) {
+        $x = $rightLimit - $width;
+        $clampedRight = true;
+    }
+    if ($x < $leftLimit) {
+        return ['valid' => false, 'error' => 'Signature width is too large and would overlap the QR code or border.'];
+    }
+
+    $y = $bottomLimit - $height;
+    if ($y < $topLimit) {
+        return ['valid' => false, 'error' => 'Signature height is too tall and would overlap certificate text above.'];
+    }
+    if ($y < 210.0 || $y > 250.0) {
+        return ['valid' => false, 'error' => 'Signature placement falls outside safe vertical boundaries.'];
+    }
+
+    return [
+        'valid'         => true,
+        'error'         => '',
+        'width'         => round($width, 2),
+        'height'        => round($height, 2),
+        'x'             => round($x, 2),
+        'y'             => round($y, 2),
+        'center_x'      => round($centerX, 2),
+        'line_y'        => round($lineY, 2),
+        'clamped_right' => $clampedRight,
+    ];
+}
+
+/**
+ * Safely trims transparent outer padding from a PNG signature in memory (never modifies disk file).
+ * Preserves actual ink strokes with a small transparent safety margin and keeps original aspect ratio.
+ */
+function trimTransparentSignaturePngToBytes(string $diskPath, string $mime): ?string
+{
+    if ($mime !== 'image/png' || !function_exists('imagecreatefrompng') || !function_exists('imagepng')) {
+        return null;
+    }
+    $src = @imagecreatefrompng($diskPath);
+    if (!$src) {
+        return null;
+    }
+    $w = imagesx($src);
+    $h = imagesy($src);
+    if ($w < 16 || $h < 16) {
+        imagedestroy($src);
+        return null;
+    }
+
+    $minX = $w;
+    $minY = $h;
+    $maxX = -1;
+    $maxY = -1;
+    $hasTransparency = false;
+
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            $rgba  = imagecolorat($src, $x, $y);
+            $alpha = ($rgba >> 24) & 0x7F; // 0 = opaque, 127 = fully transparent
+            if ($alpha >= 122) {
+                $hasTransparency = true;
+            } else {
+                if ($x < $minX) $minX = $x;
+                if ($y < $minY) $minY = $y;
+                if ($x > $maxX) $maxX = $x;
+                if ($y > $maxY) $maxY = $y;
+            }
+        }
+    }
+
+    if (!$hasTransparency || $maxX < $minX || $maxY < $minY) {
+        imagedestroy($src);
+        return null;
+    }
+
+    // Keep 2 px safety margin around actual strokes so anti-aliased edges are never clipped
+    $pad  = 2;
+    $cropX = max(0, $minX - $pad);
+    $cropY = max(0, $minY - $pad);
+    $cropW = min($w - $cropX, ($maxX - $minX + 1) + ($pad * 2));
+    $cropH = min($h - $cropY, ($maxY - $minY + 1) + ($pad * 2));
+
+    // Skip if negligible padding (< 4 px trimmed on both axes)
+    if (($w - $cropW) < 4 && ($h - $cropH) < 4) {
+        imagedestroy($src);
+        return null;
+    }
+
+    $dst = imagecreatetruecolor($cropW, $cropH);
+    if (!$dst) {
+        imagedestroy($src);
+        return null;
+    }
+    imagealphablending($dst, false);
+    imagesavealpha($dst, true);
+    $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+    imagefilledrectangle($dst, 0, 0, $cropW, $cropH, $transparent);
+    imagecopy($dst, $src, 0, 0, $cropX, $cropY, $cropW, $cropH);
+
+    ob_start();
+    $ok = imagepng($dst, null, 6);
+    $bytes = $ok ? (string)ob_get_clean() : '';
+    if (!$ok) {
+        ob_end_clean();
+    }
+    imagedestroy($dst);
+    imagedestroy($src);
+
+    return ($bytes !== '') ? $bytes : null;
+}
+
+/**
+ * Publishes a new template version updating ONLY the Director Signature asset & flag.
+ * Archives the prior version and never deletes historical asset files or alters issued snapshots.
+ */
+function updateDirectorSignatureSettings(string $assetRefOrUuid, bool $enabled, int $adminId, string $note = ''): array
+{
+    $published = getPublishedCertificateTemplate();
+    $settings  = is_array($published['settings'] ?? null) ? $published['settings'] : getDefaultCertificateTemplateSettings();
+
+    $raw = trim($assetRefOrUuid);
+    if ($raw !== '') {
+        $uuid = str_starts_with($raw, 'asset:') ? substr($raw, 6) : $raw;
+        $asset = getCertificateTemplateAssetByUuid($uuid);
+        if (!$asset || ($asset['asset_type'] ?? '') !== 'signature') {
+            return ['success' => false, 'message' => 'Please upload a valid signature image.'];
+        }
+        $settings['signature_asset']   = 'asset:' . (string)$asset['asset_uuid'];
+        $settings['signature_enabled'] = $enabled;
+        // Re-center signature using existing dimensions safely
+        $curW = (float)($settings['signature_width'] ?? ACESD_SIG_RECOMMENDED_WIDTH);
+        $curH = (float)($settings['signature_height'] ?? ACESD_SIG_RECOMMENDED_HEIGHT);
+        $pos  = calculateDirectorSignaturePlacement($curW, $curH, $settings);
+        if (!empty($pos['valid'])) {
+            $settings['signature_width']  = (string)$pos['width'];
+            $settings['signature_height'] = (string)$pos['height'];
+            $settings['signature_x']      = (string)$pos['x'];
+            $settings['signature_y']      = (string)$pos['y'];
+        }
+    } else {
+        $settings['signature_asset']   = '';
+        $settings['signature_enabled'] = false;
+    }
+
+    $label = $raw !== '' ? 'Director Signature Updated' : 'Director Signature Removed';
+    $auditNote = $note !== '' ? $note : ($raw !== '' ? 'Updated authorized director facsimile signature.' : 'Removed active director signature from future certificates.');
+    $res = publishCertificateTemplate($settings, $adminId, $label, $auditNote);
+    if (!empty($res['success']) && function_exists('logAdminActivity')) {
+        logAdminActivity(
+            $raw !== '' ? 'director_signature_updated' : 'director_signature_removed',
+            'certificate_template',
+            (int)($res['version_id'] ?? 0),
+            $auditNote . ' Historical snapshots remain preserved.',
+            $adminId > 0 ? $adminId : null
+        );
+    }
+    return $res;
+}
+
+/**
+ * Publishes a new template version updating ONLY signature width, height, and auto-centered x/y.
+ * Preserves the uploaded signature asset, all unrelated template settings, and historical snapshots.
+ */
+function saveDirectorSignatureSize(float $width, float $height, int $adminId): array
+{
+    $published = getPublishedCertificateTemplate();
+    $settings  = is_array($published['settings'] ?? null) ? $published['settings'] : getDefaultCertificateTemplateSettings();
+
+    $pos = calculateDirectorSignaturePlacement($width, $height, $settings);
+    if (empty($pos['valid'])) {
+        return ['success' => false, 'message' => (string)$pos['error']];
+    }
+
+    $settings['signature_width']  = (string)$pos['width'];
+    $settings['signature_height'] = (string)$pos['height'];
+    $settings['signature_x']      = (string)$pos['x'];
+    $settings['signature_y']      = (string)$pos['y'];
+
+    $auditNote = sprintf(
+        'Updated director signature size to %s mm × %s mm (auto-positioned at x=%s, y=%s).',
+        $pos['width'],
+        $pos['height'],
+        $pos['x'],
+        $pos['y']
+    );
+    $res = publishCertificateTemplate($settings, $adminId, 'Director Signature Size Updated', $auditNote);
+    if (!empty($res['success']) && function_exists('logAdminActivity')) {
+        logAdminActivity(
+            'director_signature_size_updated',
+            'certificate_template',
+            (int)($res['version_id'] ?? 0),
+            $auditNote . ' Historical snapshots remain preserved.',
+            $adminId > 0 ? $adminId : null
+        );
+    }
+    return $res;
 }
 
 function getCertificateTemplateAssetByUuid(string $assetUuid): ?array
@@ -1088,9 +1327,17 @@ function resolveCertificateAssetDataUri(string $assetRef, string $role): string
     if (preg_match('/^asset:([0-9a-f\-]{36})$/i', trim($assetRef), $m)) {
         $asset = getCertificateTemplateAssetByUuid($m[1]);
         if ($asset && !empty($asset['disk_path'])) {
-            $bin = @file_get_contents((string)$asset['disk_path']);
-            if ($bin !== false) {
-                $mime = (string)($asset['mime_type'] ?: 'image/png');
+            $mime = (string)($asset['mime_type'] ?: 'image/png');
+            $bin  = null;
+            if ($role === 'signature' && $mime === 'image/png') {
+                // Trim outer transparent padding strictly in memory; original uploaded file stays untouched
+                $bin = trimTransparentSignaturePngToBytes((string)$asset['disk_path'], $mime);
+            }
+            if ($bin === null) {
+                $rawBin = @file_get_contents((string)$asset['disk_path']);
+                $bin    = ($rawBin !== false) ? $rawBin : null;
+            }
+            if ($bin !== null) {
                 $cache[$key] = 'data:' . $mime . ';base64,' . base64_encode($bin);
                 return $cache[$key];
             }

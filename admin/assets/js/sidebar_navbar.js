@@ -124,6 +124,9 @@ function resolveActiveNav() {
   if (path.includes('/certificates/fees.php'))        return { group: 'finance', navId: 'navCertFees' };
   if (path.includes('/institute-payments/'))          return { group: 'finance', navId: 'navInstPayOverview' };
 
+  if (path.includes('/certificates/number-settings.php')) return { group: 'certMgmt', navId: 'navCertNumberSettings' };
+  if (path.includes('/certificates/signature.php'))       return { group: 'certMgmt', navId: 'navCertSignature' };
+  if (path.includes('/certificates/template.php'))        return { group: 'certMgmt', navId: 'navCertTemplate' };
   if (path.includes('/certificates/requests.php') || path.includes('/certificates/request_view.php') || path.includes('/certificates/verify_payment.php') || path.includes('/certificates/verify_student.php') || path.includes('/certificates/generate.php'))    return { group: 'certMgmt', navId: 'navCertRequests' };
   if (path.includes('/certificates/'))                return { group: 'certMgmt', navId: 'navCertIssued' };
 
@@ -260,12 +263,53 @@ function adminDismissToast(toast) {
   setTimeout(() => toast.remove(), 450);
 }
 
-/** Shared AJAX binary status toggle handler for Courses, Centres, etc. */
+/** Shared AJAX binary status toggle handler for Courses, Categories, Centres, etc.
+ *  Updates row label(s), peer desktop/mobile toggle checkboxes, top KPI cards, and mobile filter pills without reloading.
+ */
+function adminUpdateKpiCounts(kpiCounts, pillCounts) {
+  if (kpiCounts && typeof kpiCounts === 'object') {
+    Object.keys(kpiCounts).forEach(key => {
+      const val = Number(kpiCounts[key]);
+      if (!Number.isFinite(val)) return;
+      const formatted = val.toLocaleString('en-IN');
+      document.querySelectorAll(`[data-kpi="${key}"]`).forEach(el => {
+        if (el.textContent.trim() === formatted) return;
+        el.textContent = formatted;
+        el.style.transition = 'transform 180ms ease, color 180ms ease';
+        el.style.transform = 'scale(1.12)';
+        setTimeout(() => { el.style.transform = ''; }, 200);
+      });
+    });
+  }
+  if (pillCounts && typeof pillCounts === 'object') {
+    Object.keys(pillCounts).forEach(filterKey => {
+      const map = pillCounts[filterKey];
+      if (!map || typeof map !== 'object') return;
+      Object.keys(map).forEach(filterVal => {
+        const val = Number(map[filterVal]);
+        if (!Number.isFinite(val)) return;
+        const formatted = val.toLocaleString('en-IN');
+        document.querySelectorAll(`.mv-pill[data-filter-key="${filterKey}"][data-filter-val="${filterVal}"] .mv-pill-cnt`).forEach(el => {
+          el.textContent = formatted;
+        });
+      });
+    });
+  }
+}
+
 function adminToggleStatus(cfg) {
   const { url, id, checkbox, labelId, activeText = 'Active', inactiveText = 'Inactive', csrfToken } = cfg;
   const status = checkbox.checked ? 1 : 0;
   const lbl = document.getElementById(labelId);
-  checkbox.disabled = true;
+  const toggleKey = checkbox.getAttribute('data-toggle-key');
+  const peerCheckboxes = toggleKey
+    ? Array.from(document.querySelectorAll(`input[type="checkbox"][data-toggle-key="${toggleKey}"]`))
+    : [checkbox];
+  const peerLabels = toggleKey
+    ? Array.from(document.querySelectorAll(`[data-toggle-label="${toggleKey}"]`))
+    : (lbl ? [lbl] : []);
+
+  peerCheckboxes.forEach(cb => { cb.disabled = true; });
 
   const body = new URLSearchParams({
     id: String(id),
@@ -282,25 +326,108 @@ function adminToggleStatus(cfg) {
     body: body.toString()
   })
     .then(r => r.json())
-    .then(data => {
-      if (data.success) {
-        if (lbl) {
-          lbl.textContent = status ? activeText : inactiveText;
-          lbl.className = 'text-xs font-bold ' + (status ? 'text-emerald-600' : 'text-slate-500');
-        }
+    .then(res => {
+      if (res && res.success) {
+        const isActive = Boolean(status);
+        peerCheckboxes.forEach(cb => { cb.checked = isActive; });
+        peerLabels.forEach(el => {
+          el.textContent = isActive ? activeText : inactiveText;
+          el.className = 'text-[11px] font-bold ' + (isActive ? 'text-emerald-600' : 'text-slate-500');
+        });
+        const payload = (res.data && typeof res.data === 'object') ? res.data : res;
+        adminUpdateKpiCounts(payload.kpi_counts || res.kpi_counts, payload.pill_counts || res.pill_counts);
       } else {
-        checkbox.checked = !checkbox.checked;
-        adminShowToast('error', data.message || 'Status update failed.');
+        peerCheckboxes.forEach(cb => { cb.checked = !status; });
+        adminShowToast('error', (res && res.message) || 'Status update failed.');
       }
     })
     .catch(() => {
-      checkbox.checked = !checkbox.checked;
+      peerCheckboxes.forEach(cb => { cb.checked = !status; });
       adminShowToast('error', 'Network error updating status.');
     })
     .finally(() => {
-      checkbox.disabled = false;
+      peerCheckboxes.forEach(cb => { cb.disabled = false; });
     });
 }
+
+/* ============================================================
+   SLEEK NON-BLOCKING TOP PAGE LOADING BAR
+   Smooth feedback for navigation & AJAX actions; never blocks UI
+   ============================================================ */
+(function () {
+  if (window.AcesdPageLoader) return;
+  let wrap = null;
+  let bar = null;
+  let timer = null;
+  let safetyTimer = null;
+  let progress = 0;
+
+  function ensureDom() {
+    if (wrap && bar) return;
+    wrap = document.createElement('div');
+    wrap.className = 'acesd-top-loader';
+    wrap.setAttribute('aria-hidden', 'true');
+    bar = document.createElement('div');
+    bar.className = 'acesd-top-loader-bar';
+    wrap.appendChild(bar);
+    document.body.appendChild(wrap);
+  }
+
+  function setProgress(val) {
+    ensureDom();
+    progress = Math.max(0, Math.min(1, val));
+    bar.style.transform = `scaleX(${progress})`;
+  }
+
+  function start() {
+    ensureDom();
+    clearInterval(timer);
+    clearTimeout(safetyTimer);
+    wrap.classList.add('is-active');
+    setProgress(0.14);
+    timer = setInterval(() => {
+      if (progress < 0.88) {
+        setProgress(progress + Math.max(0.02, (0.9 - progress) * 0.14));
+      }
+    }, 220);
+    // Safety auto-finish so loader can never get stuck
+    safetyTimer = setTimeout(done, 12000);
+  }
+
+  function done() {
+    if (!wrap || !bar) return;
+    clearInterval(timer);
+    clearTimeout(safetyTimer);
+    setProgress(1);
+    setTimeout(() => {
+      wrap.classList.remove('is-active');
+      setTimeout(() => setProgress(0), 200);
+    }, 180);
+  }
+
+  window.AcesdPageLoader = { start, done };
+
+  // Start gracefully on internal full-page navigation clicks
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+    if (link.target && link.target !== '_self') return;
+    if (link.hasAttribute('download')) return;
+    const raw = (link.getAttribute('href') || '').trim();
+    if (!raw || raw === '#' || raw.startsWith('#') || raw.startsWith('javascript:') || raw.startsWith('mailto:') || raw.startsWith('tel:')) return;
+    try {
+      const dest = new URL(link.href, window.location.href);
+      if (dest.origin !== window.location.origin) return;
+      if (dest.pathname === window.location.pathname && dest.search === window.location.search) return;
+      start();
+    } catch {}
+  });
+
+  // Always reset cleanly on bfcache restore / page load / AJAX completion
+  window.addEventListener('pageshow', done);
+  document.addEventListener('acesd:listing-updated', done);
+})();
 
 /** Shared floating portal positioning & closing for Students and Certificates tables. */
 function adminPositionPortal(portal, trigger) {

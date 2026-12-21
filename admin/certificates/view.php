@@ -57,7 +57,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
 $cert          = getCertificateDataForView($certCode, 0, $certDbId) ?: $cert;
 $resolved      = resolveOfficialCertificateForRender($cert);
 $renderData    = $resolved['render_data'];
-$artworkHtml   = renderCertificateArtworkHtml($resolved['template_settings'], $renderData);
+$hasSignature = !empty($resolved['template_settings']['signature_enabled'])
+    && !empty($resolved['template_settings']['signature_asset'])
+    && resolveCertificateAssetDataUri((string)$resolved['template_settings']['signature_asset'], 'signature') !== '';
+$artworkHtml   = renderCertificateArtworkHtml($resolved['template_settings'], $renderData, [
+    'include_signature' => $hasSignature,
+]);
 $iframeDocHtml = renderIsolatedCertificateDocument($artworkHtml, [
     'title'            => 'Preview — ' . $certCode,
     'auto_print'       => false,
@@ -87,8 +92,8 @@ $csrf     = ensureCsrfToken();
     <?php include __DIR__ . '/../includes/head.php'; ?>
     <title>Certificate Preview <?= e($certCode) ?> — ACESD Admin</title>
     <style>
-        .cv-iframe { width:100%; height:820px; border:0; border-radius:14px; background:#e5e5e5; }
-        @media (max-width: 768px) { .cv-iframe { height:560px; } }
+        .cv-iframe { width:100%; height:820px; border:0; border-radius:14px; background:#e5e5e5; display:block; }
+        @media (max-width: 991.98px) { .cv-iframe { height: clamp(420px, 134vw, 760px); } }
     </style>
 </head>
 <body>
@@ -131,7 +136,7 @@ $csrf     = ensureCsrfToken();
                         </div>
                         <div class="action-buttons">
                             <?php if ($isValid): ?>
-                                <a href="print.php?id=<?= urlencode($certCode) ?>" target="_blank" class="vapp-btn-action is-approve">
+                                <a href="print.php?id=<?= urlencode($certCode) ?>&amp;sig=<?= $hasSignature ? '1' : '0' ?>" data-sig-print-link target="_blank" class="vapp-btn-action is-approve">
                                     <i class="fa-solid fa-print"></i>
                                     <span>Print A4</span>
                                 </a>
@@ -242,7 +247,23 @@ $csrf     = ensureCsrfToken();
                         <?php endif; ?>
 
                         <?php if ($isValid): ?>
-                            <a href="print.php?id=<?= urlencode($certCode) ?>" target="_blank" class="btn btn-sm btn-outline-primary w-full font-semibold">
+                            <label class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs <?= $hasSignature ? 'cursor-pointer' : 'opacity-75' ?>">
+                                <input
+                                    type="checkbox"
+                                    id="printWithSigToggle"
+                                    class="mt-0.5 size-4 rounded border-slate-300 accent-[#0B1F3A]"
+                                    <?= $hasSignature ? 'checked' : 'disabled' ?>
+                                />
+                                <span class="min-w-0">
+                                    <span class="block font-bold text-[#0B1F3A]">Print with Director Signature</span>
+                                    <span class="block text-[11px] text-slate-500 mt-0.5">
+                                        <?= $hasSignature
+                                            ? 'Applies only to this print. Uncheck to print with a blank line for manual signing.'
+                                            : 'No director signature is configured for this certificate template.' ?>
+                                    </span>
+                                </span>
+                            </label>
+                            <a href="print.php?id=<?= urlencode($certCode) ?>&amp;sig=<?= $hasSignature ? '1' : '0' ?>" data-sig-print-link target="_blank" class="btn btn-sm btn-outline-primary w-full font-semibold">
                                 <i class="fas fa-print mr-1.5"></i> Print Official A4 Certificate
                             </a>
                             <button type="button" class="btn btn-sm btn-outline-danger w-full" data-bs-toggle="modal" data-bs-target="#revokeCertViewModal">
@@ -294,7 +315,7 @@ $csrf     = ensureCsrfToken();
                     <div class="card-badge">210 mm &times; 297 mm Portrait</div>
                 </div>
                 <div class="card-body-modern p-3">
-                    <iframe class="cv-iframe" srcdoc="<?= e($iframeDocHtml) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
+                    <iframe id="certPreviewIframe" class="cv-iframe" srcdoc="<?= e($iframeDocHtml) ?>" title="Official Certificate <?= e($certCode) ?>"></iframe>
                     <p class="text-[11px] text-slate-500 mt-2 mb-0">
                         <i class="fas fa-info-circle mr-1"></i>
                         For exact 2mm margins on A4 output in your browser print dialog, set Paper: <strong>A4 (not Letter)</strong>, Orientation: <strong>Portrait</strong>, Margins: <strong>None</strong>, Scale: <strong>100%</strong>, disable <strong>Headers and footers</strong>, and enable <strong>Background graphics</strong>. Standard office printers may impose tiny non-printable physical margins.
@@ -369,6 +390,26 @@ $csrf     = ensureCsrfToken();
     </div>
     <?php endif; ?>
 
+    <script>
+    (function() {
+        const cb = document.getElementById('printWithSigToggle');
+        const iframe = document.getElementById('certPreviewIframe');
+        const links = document.querySelectorAll('[data-sig-print-link]');
+        const basePrint = <?= json_encode('print.php?id=' . urlencode($certCode)) ?>;
+        const syncSig = () => {
+            const on = !!(cb && cb.checked && !cb.disabled);
+            links.forEach((a) => {
+                a.setAttribute('href', `${basePrint}&sig=${on ? '1' : '0'}`);
+            });
+            try {
+                const sigImg = iframe?.contentDocument?.getElementById('director-signature-img');
+                if (sigImg) sigImg.style.display = on ? '' : 'none';
+            } catch {}
+        };
+        cb?.addEventListener('change', syncSig);
+        iframe?.addEventListener('load', syncSig);
+    })();
+    </script>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 </body>

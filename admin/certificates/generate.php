@@ -19,8 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flashSet('cert_gen_err', 'Security token invalid or expired.');
     } else {
         $action = trim((string)($_POST['action'] ?? ''));
-        if ($action === 'issue') {
-            $res = reviewCertificateRequest($reqId, 'issue', $adminId, $_POST);
+        if ($action === 'issue' || $action === 'generate_numbers') {
+            $res = reviewCertificateRequest($reqId, $action, $adminId, $_POST);
             flashSet(!empty($res['success']) ? 'cert_gen_ok' : 'cert_gen_err', (string)($res['message'] ?? 'Updated.'));
         } else {
             flashSet('cert_gen_err', 'Unsupported action.');
@@ -58,7 +58,10 @@ if ($isIssued && $certDbId > 0) {
     $certFull      = getCertificateDataForView($certCode, 0, $certDbId) ?: [];
     $resolved      = resolveOfficialCertificateForRender($certFull);
     $renderData    = $resolved['render_data'];
-    $artworkHtml   = renderCertificateArtworkHtml($resolved['template_settings'], $renderData);
+    $hasSignature  = !empty($resolved['template_settings']['signature_enabled'])
+        && !empty($resolved['template_settings']['signature_asset'])
+        && resolveCertificateAssetDataUri((string)$resolved['template_settings']['signature_asset'], 'signature') !== '';
+    $artworkHtml   = renderCertificateArtworkHtml($resolved['template_settings'], $renderData, ['include_signature' => $hasSignature]);
     $tplVerDisplay = 'v' . (int)($resolved['version_no'] ?? $tplVer) . (!empty($resolved['is_snapshot']) ? ' (Snapshot Locked)' : '');
 } else {
     $previewSource = [
@@ -72,8 +75,11 @@ if ($isIssued && $certDbId > 0) {
         'issue_date'      => date('Y-m-d'),
         'centre_name'     => (string)$row['centre_name'],
     ];
+    $hasSignature  = !empty($tplSettings['signature_enabled'])
+        && !empty($tplSettings['signature_asset'])
+        && resolveCertificateAssetDataUri((string)$tplSettings['signature_asset'], 'signature') !== '';
     $renderData    = buildCertificateRenderData($previewSource, $tplSettings);
-    $artworkHtml   = renderCertificateArtworkHtml($tplSettings, $renderData);
+    $artworkHtml   = renderCertificateArtworkHtml($tplSettings, $renderData, ['include_signature' => $hasSignature]);
     $tplVerDisplay = 'v' . $tplVer . ' (' . ($tplLabel !== '' ? $tplLabel : 'Published') . ')';
 }
 
@@ -364,11 +370,25 @@ $flashErr = flashGet('cert_gen_err');
                                         <div>Enrollment No.: <strong class="font-mono"><?= e($enrNo) ?></strong></div>
                                         <div>Approved Grade: <strong class="font-mono"><?= e((string)($row['grade'] ?? '—')) ?></strong></div>
                                     </div>
+                                    <label class="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-xs <?= $hasSignature ? 'cursor-pointer' : 'opacity-75' ?>">
+                                        <input
+                                            type="checkbox"
+                                            id="printWithSigToggle"
+                                            class="mt-0.5 size-4 rounded border-slate-300 accent-[#0B1F3A]"
+                                            <?= $hasSignature ? 'checked' : 'disabled' ?>
+                                        />
+                                        <span class="min-w-0">
+                                            <span class="block font-bold text-[#0B1F3A]">Print with Director Signature</span>
+                                            <span class="block text-[11px] text-slate-600">
+                                                <?= $hasSignature ? 'Applies only to this print.' : 'No director signature is configured.' ?>
+                                            </span>
+                                        </span>
+                                    </label>
                                     <div class="flex flex-wrap gap-2 pt-1">
                                         <a href="<?= e('view.php?id=' . urlencode($certCode) . '&from=index') ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">
                                             <i class="fa-solid fa-eye mr-1"></i> Preview &amp; Send
                                         </a>
-                                        <a href="<?= e('print.php?id=' . urlencode($certCode)) ?>" target="_blank" class="btn btn-sm btn-outline-success">
+                                        <a href="<?= e('print.php?id=' . urlencode($certCode) . '&sig=' . ($hasSignature ? '1' : '0')) ?>" data-sig-print-link target="_blank" class="btn btn-sm btn-outline-success">
                                             <i class="fa-solid fa-print mr-1"></i> Print A4
                                         </a>
                                         <a href="index.php" class="btn btn-sm btn-outline-primary">
@@ -398,7 +418,16 @@ $flashErr = flashGet('cert_gen_err');
                                         <?php endif; ?>
                                     </ul>
                                     <div class="flex flex-wrap gap-2 pt-1">
-                                        <?php if (!empty($elig['can_verify_student'])): ?>
+                                        <?php if (!empty($elig['can_generate_numbers'])): ?>
+                                            <form method="POST" class="m-0">
+                                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>" />
+                                                <input type="hidden" name="request_id" value="<?= $reqId ?>" />
+                                                <input type="hidden" name="action" value="generate_numbers" />
+                                                <button type="submit" class="btn btn-sm btn-primary font-semibold" style="background:#0B1F3A;border-color:#0B1F3A;">
+                                                    <i class="fa-solid fa-hashtag mr-1"></i> Generate Numbers
+                                                </button>
+                                            </form>
+                                        <?php elseif (!empty($elig['can_verify_student'])): ?>
                                             <a href="verify_student.php?request_id=<?= $reqId ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">Verify Student Details</a>
                                         <?php elseif (($elig['primary_action_key'] ?? '') === 'verify_payment' && userCanAccess('institute_payments_manage')): ?>
                                             <a href="verify_payment.php?request_id=<?= $reqId ?>" class="btn btn-sm btn-primary" style="background:#002d54;border-color:#002d54;">Verify Payment</a>
@@ -460,7 +489,7 @@ $flashErr = flashGet('cert_gen_err');
                             <span class="card-badge">210 mm &times; 297 mm A4</span>
                         </div>
                         <div class="card-body-modern p-3">
-                            <iframe class="cg-iframe" srcdoc="<?= e($iframeDocHtml) ?>" title="Certificate Preview"></iframe>
+                            <iframe id="certPreviewIframe" class="cg-iframe" srcdoc="<?= e($iframeDocHtml) ?>" title="Certificate Preview"></iframe>
                         </div>
                     </div>
                 </div>
@@ -470,6 +499,27 @@ $flashErr = flashGet('cert_gen_err');
         </div>
     </div>
 
+    <script>
+    (function() {
+        const cb = document.getElementById('printWithSigToggle');
+        const iframe = document.getElementById('certPreviewIframe');
+        const links = document.querySelectorAll('[data-sig-print-link]');
+        const basePrint = <?= json_encode('print.php?id=' . urlencode($certCode)) ?>;
+        const syncSig = () => {
+            if (!cb) return;
+            const on = !!(cb.checked && !cb.disabled);
+            links.forEach((a) => {
+                a.setAttribute('href', `${basePrint}&sig=${on ? '1' : '0'}`);
+            });
+            try {
+                const sigImg = iframe?.contentDocument?.getElementById('director-signature-img');
+                if (sigImg) sigImg.style.display = on ? '' : 'none';
+            } catch {}
+        };
+        cb?.addEventListener('change', syncSig);
+        iframe?.addEventListener('load', syncSig);
+    })();
+    </script>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>
 </html>

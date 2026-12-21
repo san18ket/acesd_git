@@ -633,3 +633,611 @@ function streamReportCsv(string $reportType, array $filters = []): never
     }
     exit;
 }
+
+// =============================================================================
+// REDESIGNED DASHBOARD HELPERS (MAIN ADMIN & INSTITUTE PORTAL)
+// Authoritative single source of truth — zero duplicate calculation logic.
+// =============================================================================
+
+/**
+ * Format a numeric rupee value using authentic Indian digit grouping (e.g. ₹2,50,000).
+ */
+function formatInr(float|int|string $amount, bool $showDecimals = false): string
+{
+    $num = is_numeric($amount) ? (float)$amount : 0.0;
+    $neg = $num < 0;
+    $abs = abs($num);
+
+    $formatted = number_format($abs, $showDecimals ? 2 : 0, '.', '');
+    [$intPart, $decPart] = array_pad(explode('.', $formatted, 2), 2, '');
+
+    $len = strlen($intPart);
+    if ($len > 3) {
+        $last3 = substr($intPart, -3);
+        $rest  = substr($intPart, 0, $len - 3);
+        $rest  = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest) ?? $rest;
+        $intPart = $rest . ',' . $last3;
+    }
+
+    $out = $intPart . ($showDecimals && $decPart !== '' ? ('.' . $decPart) : '');
+    return ($neg ? '-' : '') . '₹' . $out;
+}
+
+/**
+ * Parse and strictly validate dashboard date-range filter parameters.
+ * Default preset: this_month.
+ *
+ * @return array{preset:string,label:string,from:?string,to:?string,from_dt:?string,to_dt:?string,is_all_time:bool,error:string}
+ */
+function resolveDashboardDateRange(array $query): array
+{
+    $tz  = new DateTimeZone(date_default_timezone_get() ?: 'Asia/Kolkata');
+    $now = new DateTimeImmutable('now', $tz);
+
+    $allowed = ['today', 'this_week', 'this_month', 'last_month', 'this_year', 'all_time', 'custom'];
+    $preset  = strtolower(trim((string)($query['range'] ?? 'this_month')));
+    if (!in_array($preset, $allowed, true)) {
+        $preset = 'this_month';
+    }
+
+    $error = '';
+    $from  = null;
+    $to    = null;
+    $label = 'This Month';
+
+    switch ($preset) {
+        case 'today':
+            $from  = $now->format('Y-m-d');
+            $to    = $from;
+            $label = 'Today (' . $now->format('d M Y') . ')';
+            break;
+        case 'this_week':
+            $monday = $now->modify('monday this week');
+            $sunday = $monday->modify('+6 days');
+            $from   = $monday->format('Y-m-d');
+            $to     = $sunday->format('Y-m-d');
+            $label  = 'This Week (' . $monday->format('d M') . ' – ' . $sunday->format('d M Y') . ')';
+            break;
+        case 'last_month':
+            $first = $now->modify('first day of last month');
+            $last  = $now->modify('last day of last month');
+            $from  = $first->format('Y-m-d');
+            $to    = $last->format('Y-m-d');
+            $label = 'Last Month (' . $first->format('M Y') . ')';
+            break;
+        case 'this_year':
+            $first = $now->setDate((int)$now->format('Y'), 1, 1);
+            $last  = $now->setDate((int)$now->format('Y'), 12, 31);
+            $from  = $first->format('Y-m-d');
+            $to    = $last->format('Y-m-d');
+            $label = 'This Year (' . $now->format('Y') . ')';
+            break;
+        case 'all_time':
+            $label = 'All Time';
+            break;
+        case 'custom':
+            $rawFrom = trim((string)($query['date_from'] ?? ''));
+            $rawTo   = trim((string)($query['date_to'] ?? ''));
+            $fromOk  = $rawFrom !== '' && isValidDate($rawFrom);
+            $toOk    = $rawTo !== '' && isValidDate($rawTo);
+            if ($fromOk && $toOk && $rawFrom <= $rawTo) {
+                $from  = $rawFrom;
+                $to    = $rawTo;
+                $fObj  = DateTimeImmutable::createFromFormat('Y-m-d', $from, $tz);
+                $tObj  = DateTimeImmutable::createFromFormat('Y-m-d', $to, $tz);
+                $label = ($fObj ? $fObj->format('d M Y') : $from) . ' – ' . ($tObj ? $tObj->format('d M Y') : $to);
+            } else {
+                $error  = 'Invalid custom date range. Showing This Month instead.';
+                $preset = 'this_month';
+                $first  = $now->modify('first day of this month');
+                $last   = $now->modify('last day of this month');
+                $from   = $first->format('Y-m-d');
+                $to     = $last->format('Y-m-d');
+                $label  = 'This Month (' . $first->format('M Y') . ')';
+            }
+            break;
+        case 'this_month':
+        default:
+            $preset = 'this_month';
+            $first  = $now->modify('first day of this month');
+            $last   = $now->modify('last day of this month');
+            $from   = $first->format('Y-m-d');
+            $to     = $last->format('Y-m-d');
+            $label  = 'This Month (' . $first->format('M Y') . ')';
+            break;
+    }
+
+    return [
+        'preset'      => $preset,
+        'label'       => $label,
+        'from'        => $from,
+        'to'          => $to,
+        'from_dt'     => $from !== null ? ($from . ' 00:00:00') : null,
+        'to_dt'       => $to !== null ? ($to . ' 23:59:59') : null,
+        'is_all_time' => $preset === 'all_time',
+        'error'       => $error,
+    ];
+}
+
+/**
+ * Return the last N consecutive calendar months (including current month) with readable labels.
+ *
+ * @return array<int, array{ym:string,short:string,label:string,year:string}>
+ */
+function getDashboardMonthBuckets(int $months = 6): array
+{
+    $tz     = new DateTimeZone(date_default_timezone_get() ?: 'Asia/Kolkata');
+    $base   = (new DateTimeImmutable('first day of this month', $tz));
+    $months = max(1, min(12, $months));
+    $out    = [];
+    for ($i = $months - 1; $i >= 0; $i--) {
+        $dt = $base->modify("-{$i} months");
+        $out[] = [
+            'ym'    => $dt->format('Y-m'),
+            'short' => $dt->format('M'),
+            'label' => $dt->format('M Y'),
+            'year'  => $dt->format('Y'),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Batched organization-wide Certificate Fee summary reconciling 100% identically
+ * with calculateInstituteFinancials() (minor units, zero double-counting, excludes ACETECH centre_id IS NULL).
+ *
+ * @return array{total_fees:string,total_received:string,outstanding:string,waived:string,pending_verification:string,period_received:string,by_centre:array<int,array{total_fees_minor:int,received_minor:int,outstanding_minor:int,waived_minor:int,pending_minor:int}>}
+ */
+function getOrganizationCertificateFeeSummary(PDO $pdo, ?string $fromDate = null, ?string $toDate = null): array
+{
+    $enrolStmt = $pdo->query("
+        SELECT
+            sc.`centre_id`,
+            sc.`certification_charge`,
+            cr.`id` AS request_id,
+            cr.`fee_waived`,
+            cr.`waived_amount`
+        FROM `student_courses` sc
+        INNER JOIN `centres` ce ON ce.`id` = sc.`centre_id` AND ce.`centre_type` = 'authorised_centre'
+        LEFT JOIN `certificate_requests` cr ON cr.`student_course_id` = sc.`id` AND cr.`status` != 'rejected'
+        WHERE sc.`centre_id` IS NOT NULL
+          AND sc.`status` IN ('active', 'completed', 'certified')
+          AND sc.`certification_charge` IS NOT NULL
+    ");
+    $enrolments = $enrolStmt ? $enrolStmt->fetchAll() : [];
+
+    $totalFeesMinor    = 0;
+    $totalRecMinor     = 0;
+    $totalWaivedMinor  = 0;
+    $totalOutMinor     = 0;
+    $totalPendVerMinor = 0;
+    $byCentre          = [];
+
+    $requestIds = [];
+    foreach ($enrolments as $e) {
+        if ($e['request_id'] !== null) {
+            $requestIds[(int)$e['request_id']] = true;
+        }
+    }
+    $verifiedMap = [];
+    $pendingMap  = [];
+    if (!empty($requestIds)) {
+        $ids = array_keys($requestIds);
+        $ph  = implode(',', array_fill(0, count($ids), '?'));
+
+        $vpStmt = $pdo->prepare("
+            SELECT ipa.`certificate_request_id`, SUM(ipa.`allocated_amount`) AS verified_paid
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ipa.`certificate_request_id` IN ({$ph})
+              AND ip.`status` = 'verified'
+            GROUP BY ipa.`certificate_request_id`
+        ");
+        $vpStmt->execute($ids);
+        foreach ($vpStmt->fetchAll() as $r) {
+            $verifiedMap[(int)$r['certificate_request_id']] = moneyToMinorUnits((string)$r['verified_paid']);
+        }
+
+        $ppStmt = $pdo->prepare("
+            SELECT ipa.`certificate_request_id`, SUM(ipa.`allocated_amount`) AS pending_alloc
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ipa.`certificate_request_id` IN ({$ph})
+              AND ip.`status` = 'pending_verification'
+            GROUP BY ipa.`certificate_request_id`
+        ");
+        $ppStmt->execute($ids);
+        foreach ($ppStmt->fetchAll() as $r) {
+            $pendingMap[(int)$r['certificate_request_id']] = moneyToMinorUnits((string)$r['pending_alloc']);
+        }
+    }
+
+    foreach ($enrolments as $enr) {
+        $cid       = (int)$enr['centre_id'];
+        $reqId     = $enr['request_id'] !== null ? (int)$enr['request_id'] : null;
+        $feeMinor  = max(0, moneyToMinorUnits((string)$enr['certification_charge']));
+        $waivedMin = ($reqId !== null && (int)$enr['fee_waived'] === 1)
+            ? max(0, moneyToMinorUnits((string)($enr['waived_amount'] ?? '0')))
+            : 0;
+        $verMin    = $reqId !== null ? ($verifiedMap[$reqId] ?? 0) : 0;
+        $pendMin   = $reqId !== null ? ($pendingMap[$reqId] ?? 0) : 0;
+        $outMin    = max(0, $feeMinor - $verMin - $waivedMin);
+
+        $totalFeesMinor    += $feeMinor;
+        $totalRecMinor     += $verMin;
+        $totalWaivedMinor  += $waivedMin;
+        $totalOutMinor     += $outMin;
+        $totalPendVerMinor += $pendMin;
+
+        if (!isset($byCentre[$cid])) {
+            $byCentre[$cid] = [
+                'total_fees_minor'  => 0,
+                'received_minor'    => 0,
+                'outstanding_minor' => 0,
+                'waived_minor'      => 0,
+                'pending_minor'     => 0,
+            ];
+        }
+        $byCentre[$cid]['total_fees_minor']  += $feeMinor;
+        $byCentre[$cid]['received_minor']    += $verMin;
+        $byCentre[$cid]['outstanding_minor'] += $outMin;
+        $byCentre[$cid]['waived_minor']      += $waivedMin;
+        $byCentre[$cid]['pending_minor']     += $pendMin;
+    }
+
+    // Period-based verified payment receipts (for selected date filter)
+    if ($fromDate !== null && $toDate !== null) {
+        $pStmt = $pdo->prepare("
+            SELECT COALESCE(SUM(ipa.`allocated_amount`), 0)
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ip.`status` = 'verified'
+              AND ip.`payment_date` BETWEEN :df AND :dt
+        ");
+        $pStmt->execute([':df' => $fromDate, ':dt' => $toDate]);
+        $periodRecMinor = moneyToMinorUnits((string)($pStmt->fetchColumn() ?: '0'));
+    } else {
+        $periodRecMinor = $totalRecMinor;
+    }
+
+    return [
+        'total_fees'           => minorUnitsToDecimal($totalFeesMinor),
+        'total_received'       => minorUnitsToDecimal($totalRecMinor),
+        'outstanding'          => minorUnitsToDecimal($totalOutMinor),
+        'waived'               => minorUnitsToDecimal($totalWaivedMinor),
+        'pending_verification' => minorUnitsToDecimal($totalPendVerMinor),
+        'period_received'      => minorUnitsToDecimal($periodRecMinor),
+        'by_centre'            => $byCentre,
+    ];
+}
+
+/**
+ * Authoritative Main Admin Dashboard payload (admin/index.php).
+ */
+function getAdminDashboardOverview(array $range): array
+{
+    $pdo = getPdo();
+
+    // 1. Lifetime KPIs
+    $totalStudents = (int)$pdo->query('SELECT COUNT(*) FROM `students`')->fetchColumn();
+    $activeInst    = (int)$pdo->query("SELECT COUNT(*) FROM `centres` WHERE `centre_type` = 'authorised_centre' AND `auth_status` = 'active' AND `status` = 1")->fetchColumn();
+    $activeCourses = (int)$pdo->query('SELECT COUNT(*) FROM `courses` WHERE `status` = 1')->fetchColumn();
+    $validCerts    = (int)$pdo->query("SELECT COUNT(*) FROM `certificates` WHERE `status` = 'valid'")->fetchColumn();
+    $revokedCerts  = (int)$pdo->query("SELECT COUNT(*) FROM `certificates` WHERE `status` = 'revoked'")->fetchColumn();
+
+    // 2. Period-based activity counts
+    if (!$range['is_all_time'] && $range['from_dt'] !== null && $range['to_dt'] !== null) {
+        $enrP = $pdo->prepare('SELECT COUNT(*) FROM `student_courses` WHERE `created_at` BETWEEN :f AND :t');
+        $enrP->execute([':f' => $range['from_dt'], ':t' => $range['to_dt']]);
+        $periodEnrollments = (int)$enrP->fetchColumn();
+
+        $crtP = $pdo->prepare("SELECT COUNT(*) FROM `certificates` WHERE `status` = 'valid' AND COALESCE(`issue_date`, DATE(`created_at`)) BETWEEN :f AND :t");
+        $crtP->execute([':f' => $range['from'], ':t' => $range['to']]);
+        $periodCerts = (int)$crtP->fetchColumn();
+    } else {
+        $periodEnrollments = (int)$pdo->query('SELECT COUNT(*) FROM `student_courses`')->fetchColumn();
+        $periodCerts       = $validCerts;
+    }
+
+    // 3. Action Required (current live pending work — never hidden by historical date filters)
+    $pendingApps = (int)$pdo->query("SELECT COUNT(*) FROM `institute_inquiries` WHERE `status` IN ('pending','under_review')")->fetchColumn();
+    $pendingInq  = (int)$pdo->query("SELECT COUNT(*) FROM `student_inquiries` WHERE `status` = 'Pending'")->fetchColumn();
+    $pendingPay  = (int)$pdo->query("SELECT COUNT(*) FROM `institute_payments` WHERE `status` = 'pending_verification'")->fetchColumn();
+
+    $reqPendingApproval = (int)$pdo->query("
+        SELECT COUNT(*) FROM `certificate_requests`
+        WHERE `status` IN ('pending','under_review')
+    ")->fetchColumn();
+    $reqApprovedAwaitingGen = (int)$pdo->query("
+        SELECT COUNT(*) FROM `certificate_requests`
+        WHERE `status` = 'approved'
+    ")->fetchColumn();
+    $awaitingDelivery = (int)$pdo->query("
+        SELECT COUNT(*) FROM `certificates`
+        WHERE `status` = 'valid' AND COALESCE(`delivery_status`, 'pending') != 'delivered'
+    ")->fetchColumn();
+
+    // 4. Authoritative Certificate Fee Summary (matches calculateInstituteFinancials())
+    $finance = getOrganizationCertificateFeeSummary($pdo, $range['from'], $range['to']);
+
+    // 5. Monthly Performance (Last 6 consecutive months, readable labels)
+    $months = getDashboardMonthBuckets(6);
+    $startYm = $months[0]['ym'] . '-01';
+
+    $mEnrStmt = $pdo->prepare("
+        SELECT DATE_FORMAT(`created_at`, '%Y-%m') AS ym, COUNT(*) AS cnt
+        FROM `student_courses`
+        WHERE `created_at` >= :start
+        GROUP BY ym
+    ");
+    $mEnrStmt->execute([':start' => $startYm . ' 00:00:00']);
+    $mEnrMap = [];
+    foreach ($mEnrStmt->fetchAll() as $r) {
+        $mEnrMap[(string)$r['ym']] = (int)$r['cnt'];
+    }
+
+    $mCertStmt = $pdo->prepare("
+        SELECT DATE_FORMAT(COALESCE(`issue_date`, DATE(`created_at`)), '%Y-%m') AS ym, COUNT(*) AS cnt
+        FROM `certificates`
+        WHERE `status` = 'valid' AND COALESCE(`issue_date`, DATE(`created_at`)) >= :start
+        GROUP BY ym
+    ");
+    $mCertStmt->execute([':start' => $startYm]);
+    $mCertMap = [];
+    foreach ($mCertStmt->fetchAll() as $r) {
+        $mCertMap[(string)$r['ym']] = (int)$r['cnt'];
+    }
+
+    $monthlyEnrollments = [];
+    $monthlyCerts       = [];
+    foreach ($months as $m) {
+        $monthlyEnrollments[] = $mEnrMap[$m['ym']] ?? 0;
+        $monthlyCerts[]       = $mCertMap[$m['ym']] ?? 0;
+    }
+
+    // 6. Registration Sources (UNIQUE students, mutually exclusive — sums EXACTLY to totalStudents)
+    $srcStmt = $pdo->query("
+        SELECT
+            CASE
+                WHEN UPPER(COALESCE(s.`source_system`, '')) = 'ACETECH' THEN 'acetech'
+                WHEN EXISTS (
+                    SELECT 1 FROM `student_courses` sc
+                    WHERE sc.`student_id` = s.`id` AND sc.`registration_source` = 'institute'
+                ) THEN 'institute'
+                WHEN EXISTS (
+                    SELECT 1 FROM `student_courses` sc
+                    WHERE sc.`student_id` = s.`id` AND sc.`registration_source` = 'self'
+                ) THEN 'self'
+                ELSE 'legacy'
+            END AS bucket,
+            COUNT(*) AS cnt
+        FROM `students` s
+        GROUP BY bucket
+    ");
+    $srcMap = ['acetech' => 0, 'institute' => 0, 'self' => 0, 'legacy' => 0];
+    foreach (($srcStmt ? $srcStmt->fetchAll() : []) as $r) {
+        $bk = (string)$r['bucket'];
+        if (isset($srcMap[$bk])) {
+            $srcMap[$bk] = (int)$r['cnt'];
+        }
+    }
+
+    // 7. Top 5 Institutes ranked by unique student count
+    $instRows = $pdo->query("
+        SELECT
+            ce.`id`,
+            ce.`centre_name`,
+            ce.`centre_code`,
+            ce.`auth_status`,
+            COUNT(DISTINCT sc.`student_id`) AS unique_students,
+            (
+                SELECT COUNT(*)
+                FROM `certificates` c
+                INNER JOIN `student_courses` sc2 ON sc2.`id` = c.`student_course_id`
+                WHERE sc2.`centre_id` = ce.`id` AND c.`status` = 'valid'
+            ) AS valid_certs
+        FROM `centres` ce
+        LEFT JOIN `student_courses` sc ON sc.`centre_id` = ce.`id`
+        WHERE ce.`centre_type` = 'authorised_centre'
+        GROUP BY ce.`id`, ce.`centre_name`, ce.`centre_code`, ce.`auth_status`
+        ORDER BY unique_students DESC, valid_certs DESC, ce.`centre_name` ASC
+        LIMIT 5
+    ")->fetchAll() ?: [];
+
+    $topInstitutes = [];
+    foreach ($instRows as $ir) {
+        $cid = (int)$ir['id'];
+        $fin = $finance['by_centre'][$cid] ?? ['outstanding_minor' => 0];
+        $topInstitutes[] = [
+            'id'              => $cid,
+            'centre_name'     => (string)$ir['centre_name'],
+            'centre_code'     => (string)$ir['centre_code'],
+            'auth_status'     => (string)($ir['auth_status'] ?? 'active'),
+            'unique_students' => (int)$ir['unique_students'],
+            'valid_certs'     => (int)$ir['valid_certs'],
+            'outstanding'     => minorUnitsToDecimal((int)$fin['outstanding_minor']),
+        ];
+    }
+
+    return [
+        'kpis' => [
+            'total_students'     => $totalStudents,
+            'active_institutes'  => $activeInst,
+            'active_courses'     => $activeCourses,
+            'valid_certificates' => $validCerts,
+            'revoked_certs'      => $revokedCerts,
+            'period_enrollments' => $periodEnrollments,
+            'period_certs'       => $periodCerts,
+        ],
+        'actions' => [
+            'pending_applications'    => $pendingApps,
+            'pending_inquiries'       => $pendingInq,
+            'pending_payments'        => $pendingPay,
+            'awaiting_approval'       => $reqPendingApproval,
+            'approved_awaiting_gen'   => $reqApprovedAwaitingGen,
+            'awaiting_delivery'       => $awaitingDelivery,
+        ],
+        'finance' => [
+            'total_fees'           => $finance['total_fees'],
+            'total_received'       => $finance['total_received'],
+            'outstanding'          => $finance['outstanding'],
+            'waived'               => $finance['waived'],
+            'pending_verification' => $finance['pending_verification'],
+            'period_received'      => $finance['period_received'],
+        ],
+        'monthly' => [
+            'months'      => $months,
+            'enrollments' => $monthlyEnrollments,
+            'certs'       => $monthlyCerts,
+        ],
+        'sources' => [
+            'total'   => $totalStudents,
+            'buckets' => $srcMap,
+        ],
+        'top_institutes' => $topInstitutes,
+    ];
+}
+
+/**
+ * Authoritative Institute Admin Dashboard payload (institute/index.php).
+ * Strictly isolated to $centreId; reuses calculateInstituteFinancials().
+ */
+function getInstituteDashboardOverview(int $centreId, array $range): array
+{
+    $pdo = getPdo();
+
+    $scStmt = $pdo->prepare("
+        SELECT
+            COUNT(DISTINCT `student_id`) AS unique_students,
+            COUNT(*) AS total_enrollments,
+            SUM(CASE WHEN `status` = 'active' THEN 1 ELSE 0 END) AS active_enrollments,
+            SUM(CASE WHEN `status` = 'completed' THEN 1 ELSE 0 END) AS completed_enrollments,
+            SUM(CASE WHEN `status` = 'completed' AND COALESCE(`certification_status`, 'none') != 'certified' THEN 1 ELSE 0 END) AS completed_uncertified
+        FROM `student_courses`
+        WHERE `centre_id` = :cid
+    ");
+    $scStmt->execute([':cid' => $centreId]);
+    $sc = $scStmt->fetch() ?: [];
+
+    $certStmt = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM `certificates` c
+        INNER JOIN `student_courses` sc ON sc.`id` = c.`student_course_id`
+        WHERE sc.`centre_id` = :cid AND c.`status` = 'valid'
+    ");
+    $certStmt->execute([':cid' => $centreId]);
+    $validCerts = (int)$certStmt->fetchColumn();
+
+    // Period-based stats
+    if (!$range['is_all_time'] && $range['from_dt'] !== null && $range['to_dt'] !== null) {
+        $pEnrStmt = $pdo->prepare('SELECT COUNT(*) FROM `student_courses` WHERE `centre_id` = :cid AND `created_at` BETWEEN :f AND :t');
+        $pEnrStmt->execute([':cid' => $centreId, ':f' => $range['from_dt'], ':t' => $range['to_dt']]);
+        $periodEnrollments = (int)$pEnrStmt->fetchColumn();
+
+        $pCertStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM `certificates` c
+            INNER JOIN `student_courses` sc ON sc.`id` = c.`student_course_id`
+            WHERE sc.`centre_id` = :cid AND c.`status` = 'valid'
+              AND COALESCE(c.`issue_date`, DATE(c.`created_at`)) BETWEEN :f AND :t
+        ");
+        $pCertStmt->execute([':cid' => $centreId, ':f' => $range['from'], ':t' => $range['to']]);
+        $periodCerts = (int)$pCertStmt->fetchColumn();
+
+        $pPayStmt = $pdo->prepare("
+            SELECT COALESCE(SUM(ipa.`allocated_amount`), 0)
+            FROM `institute_payment_allocations` ipa
+            INNER JOIN `institute_payments` ip ON ip.`id` = ipa.`payment_id`
+            WHERE ip.`centre_id` = :cid AND ip.`status` = 'verified'
+              AND ip.`payment_date` BETWEEN :f AND :t
+        ");
+        $pPayStmt->execute([':cid' => $centreId, ':f' => $range['from'], ':t' => $range['to']]);
+        $periodReceived = minorUnitsToDecimal(moneyToMinorUnits((string)($pPayStmt->fetchColumn() ?: '0')));
+    } else {
+        $periodEnrollments = (int)($sc['total_enrollments'] ?? 0);
+        $periodCerts       = $validCerts;
+        $periodReceived    = null;
+    }
+
+    // Pending student inquiries
+    $inqStmt = $pdo->prepare("SELECT COUNT(*) FROM `student_inquiries` WHERE `centre_id` = :cid AND `status` = 'Pending'");
+    $inqStmt->execute([':cid' => $centreId]);
+    $pendingInq = (int)$inqStmt->fetchColumn();
+
+    // Mutually exclusive Certificate Request statuses
+    $creqStmt = $pdo->prepare("
+        SELECT
+            SUM(CASE WHEN `status` = 'pending' THEN 1 ELSE 0 END) AS awaiting_payment,
+            SUM(CASE WHEN `status` = 'under_review' THEN 1 ELSE 0 END) AS under_review,
+            SUM(CASE WHEN `status` = 'correction_required' THEN 1 ELSE 0 END) AS correction_required,
+            SUM(CASE WHEN `status` = 'approved' THEN 1 ELSE 0 END) AS approved,
+            SUM(CASE WHEN `status` = 'issued' THEN 1 ELSE 0 END) AS issued
+        FROM `certificate_requests`
+        WHERE `centre_id` = :cid
+    ");
+    $creqStmt->execute([':cid' => $centreId]);
+    $creq = $creqStmt->fetch() ?: [];
+
+    // Authoritative institute financials (identical to Main Admin)
+    $finFull = function_exists('calculateInstituteFinancials') ? calculateInstituteFinancials($pdo, $centreId) : null;
+    $ov      = is_array($finFull['overview'] ?? null) ? $finFull['overview'] : [];
+    $paymentsDueCount = 0;
+    foreach ((array)($finFull['students'] ?? []) as $stRow) {
+        if ((int)($stRow['total_pending_minor'] ?? 0) > 0) {
+            $paymentsDueCount++;
+        }
+    }
+
+    // Monthly student enrollment growth (last 6 consecutive months)
+    $months  = getDashboardMonthBuckets(6);
+    $startYm = $months[0]['ym'] . '-01 00:00:00';
+    $trStmt  = $pdo->prepare("
+        SELECT DATE_FORMAT(`created_at`, '%Y-%m') AS ym, COUNT(*) AS cnt
+        FROM `student_courses`
+        WHERE `centre_id` = :cid AND `created_at` >= :start
+        GROUP BY ym
+    ");
+    $trStmt->execute([':cid' => $centreId, ':start' => $startYm]);
+    $trMap = [];
+    foreach ($trStmt->fetchAll() as $r) {
+        $trMap[(string)$r['ym']] = (int)$r['cnt'];
+    }
+    $monthlyEnrollments = array_map(static fn($m) => $trMap[$m['ym']] ?? 0, $months);
+
+    $totalReceived = (string)($ov['total_received'] ?? '0.00');
+    return [
+        'kpis' => [
+            'unique_students'       => (int)($sc['unique_students'] ?? 0),
+            'active_enrollments'    => (int)($sc['active_enrollments'] ?? 0),
+            'completed_enrollments' => (int)($sc['completed_enrollments'] ?? 0),
+            'valid_certificates'    => $validCerts,
+            'period_enrollments'    => $periodEnrollments,
+            'period_certs'          => $periodCerts,
+        ],
+        'actions' => [
+            'pending_inquiries'    => $pendingInq,
+            'ready_for_request'    => (int)($sc['completed_uncertified'] ?? 0),
+            'payments_due'         => $paymentsDueCount,
+            'correction_required'  => (int)($creq['correction_required'] ?? 0),
+            'ready_to_print'       => (int)($creq['issued'] ?? 0),
+        ],
+        'finance' => [
+            'total_fees'           => (string)($ov['total_fees'] ?? '0.00'),
+            'total_received'       => $totalReceived,
+            'outstanding'          => (string)($ov['pending_amount'] ?? '0.00'),
+            'waived'               => (string)($ov['waived_amount'] ?? '0.00'),
+            'pending_verification' => (string)($ov['pending_verification'] ?? '0.00'),
+            'period_received'      => $periodReceived ?? $totalReceived,
+        ],
+        'request_statuses' => [
+            'awaiting_payment'    => (int)($creq['awaiting_payment'] ?? 0),
+            'under_review'        => (int)($creq['under_review'] ?? 0),
+            'correction_required' => (int)($creq['correction_required'] ?? 0),
+            'approved'            => (int)($creq['approved'] ?? 0),
+            'issued'              => (int)($creq['issued'] ?? 0),
+        ],
+        'monthly' => [
+            'months'      => $months,
+            'enrollments' => $monthlyEnrollments,
+        ],
+    ];
+}

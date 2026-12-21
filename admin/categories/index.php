@@ -2,9 +2,9 @@
 $requiredPermission = 'courses_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-$error      = '';
-$editCat    = null;
-$editId     = (int)($_GET['edit'] ?? 0);
+$error   = '';
+$editCat = null;
+$editId  = (int)($_GET['edit'] ?? 0);
 if ($editId > 0) {
     $editCat = getCourseCategoryById($editId);
 }
@@ -16,11 +16,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = trim((string)($_POST['action'] ?? ''));
 
         if ($action === 'save_category') {
-            $catId = (int)($_POST['category_id'] ?? 0);
-            $res   = saveCourseCategory([
+            $catId    = (int)($_POST['category_id'] ?? 0);
+            $existing = $catId > 0 ? getCourseCategoryById($catId) : null;
+            $res      = saveCourseCategory([
                 'name'          => (string)($_POST['name'] ?? ''),
-                'display_order' => (string)($_POST['display_order'] ?? '0'),
-                'status'        => (string)($_POST['status'] ?? '1'),
+                'display_order' => $existing ? (string)$existing['display_order'] : '0',
+                'status'        => $existing ? (string)$existing['status'] : '1',
             ], $catId);
             if (!empty($res['success'])) {
                 flashSet('categories_success', $catId > 0 ? 'Category updated successfully.' : 'Category created successfully.');
@@ -50,15 +51,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories   = getCourseCategories(false);
 $flashSuccess = flashGet('categories_success');
 $formName     = $editCat ? (string)$editCat['name'] : '';
-$formOrder    = $editCat ? (string)$editCat['display_order'] : '0';
-$formStatus   = $editCat ? (string)$editCat['status'] : '1';
+$csrf         = ensureCsrfToken();
 
-$activeCatCnt = count(array_filter($categories, static fn($c) => (int)$c['status'] === 1));
-$catLinkedCourses = array_sum(array_map(static fn($c) => (int)($c['active_courses_count'] ?? 0), $categories));
+$activeCatCnt   = count(array_filter($categories, static fn($c) => (int)$c['status'] === 1));
+$inactiveCatCnt = max(0, count($categories) - $activeCatCnt);
 $catKpiCards = [
     ['kpi_key' => 'total', 'label' => 'Total Categories', 'value' => count($categories), 'sub' => 'Curriculum groups', 'icon' => 'fa-solid fa-tags', 'icon_class' => 'icon-navy', 'tone' => 'navy'],
     ['kpi_key' => 'active', 'label' => 'Active Categories', 'value' => $activeCatCnt, 'sub' => 'Visible in catalog', 'icon' => 'fa-solid fa-circle-check', 'icon_class' => 'icon-emerald', 'tone' => 'emerald'],
-    ['kpi_key' => 'linked', 'label' => 'Active Courses', 'value' => $catLinkedCourses, 'sub' => 'Categorized active courses', 'icon' => 'fa-solid fa-book', 'icon_class' => 'icon-sky', 'tone' => 'sky'],
+    ['kpi_key' => 'inactive', 'label' => 'Inactive Categories', 'value' => $inactiveCatCnt, 'sub' => 'Hidden from catalog', 'icon' => 'fa-solid fa-eye-slash', 'icon_class' => 'icon-amber', 'tone' => 'amber'],
 ];
 ?>
 <!doctype html>
@@ -80,7 +80,7 @@ $catKpiCards = [
 
     <?= renderListingPageHeader([
         'title'       => 'Course Categories',
-        'description' => 'Organize courses into structured curriculum categories and control storefront display order.',
+        'description' => 'Organize courses into structured curriculum categories and manage visibility.',
         'breadcrumbs' => [
             ['label' => 'Admin', 'url' => adminUrl('index.php')],
             ['label' => 'Courses Management', 'url' => adminUrl('courses/index.php')],
@@ -113,21 +113,13 @@ $catKpiCards = [
                     <input type="hidden" name="category_id" value="<?= $editCat ? (int)$editCat['id'] : 0 ?>" />
 
                     <div>
-                        <label class="form-label">Category Name <span class="text-red-600">*</span></label>
-                        <input type="text" name="name" class="form-control" required maxlength="120" value="<?= e($formName) ?>" placeholder="e.g. Core CSE" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="form-label">Display Order</label>
-                            <input type="number" name="display_order" class="form-control" value="<?= e($formOrder) ?>" />
-                        </div>
-                        <div>
-                            <label class="form-label">Status</label>
-                            <select name="status" class="form-select">
-                                <option value="1" <?= $formStatus === '1' ? 'selected' : '' ?>>Active</option>
-                                <option value="0" <?= $formStatus === '0' ? 'selected' : '' ?>>Hidden</option>
-                            </select>
-                        </div>
+                        <label class="form-label" for="categoryNameInput">Category Name <span class="text-red-600">*</span></label>
+                        <input type="text" id="categoryNameInput" name="name" class="form-control" required maxlength="120" value="<?= e($formName) ?>" placeholder="e.g. Core CSE" />
+                        <?php if (!$editCat): ?>
+                            <p class="mt-1.5 text-[11px] text-slate-500 mb-0">
+                                New categories are set to <strong>Active</strong> automatically. Use the toggle in the table to hide or show anytime.
+                            </p>
+                        <?php endif; ?>
                     </div>
 
                     <div class="flex gap-2 pt-2">
@@ -155,46 +147,48 @@ $catKpiCards = [
                                 <tr>
                                     <th class="col-priority-1" style="width:68px;">Sr. No.</th>
                                     <th>Category</th>
-                                    <th class="col-priority-2">Slug</th>
-                                    <th class="col-priority-3">Order</th>
-                                    <th class="col-priority-3">Active Courses</th>
                                     <th>Status</th>
                                     <th class="table-col-actions text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($categories as $idx => $cat):
-                                    $srNo = $idx + 1;
+                                    $srNo     = $idx + 1;
+                                    $catId    = (int)$cat['id'];
+                                    $isActive = (int)$cat['status'] === 1;
                                 ?>
                                     <tr>
                                         <td class="col-sr-no font-mono text-xs font-bold text-[#082038]"><?= $srNo ?></td>
                                         <td class="tbl-primary-text"><?= e((string)$cat['name']) ?></td>
-                                        <td class="col-priority-2"><code class="tbl-code-pill"><?= e((string)$cat['slug']) ?></code></td>
-                                        <td class="col-priority-3 text-xs font-bold"><?= (int)$cat['display_order'] ?></td>
-                                        <td class="col-priority-3 text-xs font-bold"><?= (int)$cat['active_courses_count'] ?></td>
                                         <td>
-                                            <span class="cust-toggle-pill <?= (int)$cat['status'] === 1 ? 'is-active' : 'is-inactive' ?>">
-                                                <?= (int)$cat['status'] === 1 ? 'Active' : 'Hidden' ?>
-                                            </span>
+                                            <div class="flex items-center gap-2 whitespace-nowrap">
+                                                <label class="toggle-switch" title="Toggle category visibility">
+                                                    <input type="checkbox" data-toggle-key="cat-<?= $catId ?>" <?= $isActive ? 'checked' : '' ?> onchange="toggleCategoryStatus(<?= $catId ?>, this)">
+                                                    <span class="toggle-slider"></span>
+                                                </label>
+                                                <span class="text-[11px] font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="cat-status-lbl-<?= $catId ?>" data-toggle-label="cat-<?= $catId ?>">
+                                                    <?= $isActive ? 'Active' : 'Hidden' ?>
+                                                </span>
+                                            </div>
                                         </td>
                                         <td class="table-col-actions text-right">
                                             <?php ob_start(); ?>
-                                            <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
+                                            <a href="index.php?edit=<?= $catId ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
                                             <form method="POST">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="toggle_category" />
-                                                <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
-                                                <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
-                                                <button type="submit" class="action-dropdown-item <?= (int)$cat['status'] === 1 ? 'warning' : 'success' ?>">
-                                                    <i class="fas <?= (int)$cat['status'] === 1 ? 'fa-eye-slash' : 'fa-check-circle' ?>"></i>
-                                                    <span><?= (int)$cat['status'] === 1 ? 'Hide Category' : 'Activate Category' ?></span>
+                                                <input type="hidden" name="category_id" value="<?= $catId ?>" />
+                                                <input type="hidden" name="status" value="<?= $isActive ? 0 : 1 ?>" />
+                                                <button type="submit" class="action-dropdown-item <?= $isActive ? 'warning' : 'success' ?>">
+                                                    <i class="fas <?= $isActive ? 'fa-eye-slash' : 'fa-check-circle' ?>"></i>
+                                                    <span><?= $isActive ? 'Hide Category' : 'Activate Category' ?></span>
                                                 </button>
                                             </form>
                                             <div class="action-dropdown-divider"></div>
                                             <form method="POST">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_category" />
-                                                <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                                <input type="hidden" name="category_id" value="<?= $catId ?>" />
                                                 <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
                                             </form>
                                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
@@ -208,40 +202,35 @@ $catKpiCards = [
                     <!-- Mobile App-Like Cards (<= 768px) -->
                     <div class="cards-grid">
                         <?php foreach ($categories as $idx => $cat):
-                            $srNo = $idx + 1;
+                            $srNo     = $idx + 1;
+                            $catId    = (int)$cat['id'];
+                            $isActive = (int)$cat['status'] === 1;
                         ?>
                         <div class="mv-booking-card-wrapper">
                             <div class="mv-booking-card">
                                 <div class="mv-card-header">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-2">
-                                            <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
-                                            <div class="mv-card-title truncate"><?= e((string)$cat['name']) ?></div>
-                                        </div>
-                                        <div class="mv-card-sub"><?= e((string)$cat['slug']) ?> &bull; <?= (int)$cat['active_courses_count'] ?> active course(s)</div>
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded shrink-0"><?= $srNo ?></span>
+                                        <div class="mv-card-title truncate"><?= e((string)$cat['name']) ?></div>
                                     </div>
-                                    <span class="cust-toggle-pill <?= (int)$cat['status'] === 1 ? 'is-active' : 'is-inactive' ?>">
-                                        <?= (int)$cat['status'] === 1 ? 'Active' : 'Hidden' ?>
-                                    </span>
+                                    <div class="flex items-center gap-2 whitespace-nowrap shrink-0">
+                                        <label class="toggle-switch" title="Toggle category visibility">
+                                            <input type="checkbox" data-toggle-key="cat-<?= $catId ?>" <?= $isActive ? 'checked' : '' ?> onchange="toggleCategoryStatus(<?= $catId ?>, this)">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                        <span class="text-[11px] font-bold <?= $isActive ? 'text-emerald-600' : 'text-slate-500' ?>" id="cat-mob-status-lbl-<?= $catId ?>" data-toggle-label="cat-<?= $catId ?>">
+                                            <?= $isActive ? 'Active' : 'Hidden' ?>
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="mv-card-actions justify-end">
                                     <?php ob_start(); ?>
-                                    <a href="index.php?edit=<?= (int)$cat['id'] ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
-                                    <form method="POST">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="action" value="toggle_category" />
-                                        <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
-                                        <input type="hidden" name="status" value="<?= (int)$cat['status'] === 1 ? 0 : 1 ?>" />
-                                        <button type="submit" class="action-dropdown-item <?= (int)$cat['status'] === 1 ? 'warning' : 'success' ?>">
-                                            <i class="fas <?= (int)$cat['status'] === 1 ? 'fa-eye-slash' : 'fa-check-circle' ?>"></i>
-                                            <span><?= (int)$cat['status'] === 1 ? 'Hide Category' : 'Activate Category' ?></span>
-                                        </button>
-                                    </form>
+                                    <a href="index.php?edit=<?= $catId ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
                                     <div class="action-dropdown-divider"></div>
                                     <form method="POST">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete_category" />
-                                        <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>" />
+                                        <input type="hidden" name="category_id" value="<?= $catId ?>" />
                                         <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
                                     </form>
                                     <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
@@ -258,5 +247,23 @@ $catKpiCards = [
 
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     </div>
+
+    <script>
+    const CAT_CSRF_TOKEN = <?= json_encode($csrf) ?>;
+
+    function toggleCategoryStatus(id, checkbox) {
+        const isMobile = Boolean(checkbox.closest('.cards-grid'));
+        const labelId  = isMobile ? ('cat-mob-status-lbl-' + id) : ('cat-status-lbl-' + id);
+        adminToggleStatus({
+            url: 'toggle_status.php',
+            id: id,
+            checkbox: checkbox,
+            labelId: labelId,
+            activeText: 'Active',
+            inactiveText: 'Hidden',
+            csrfToken: CAT_CSRF_TOKEN
+        });
+    }
+    </script>
 </body>
 </html>

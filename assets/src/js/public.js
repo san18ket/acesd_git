@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   createIcons();
 
   // ───── Theme Toggle (Light / Luxury Dark) ─────
-  const themeToggleBtn = document.getElementById('theme-toggle-btn');
+  const themeToggleBtns = document.querySelectorAll('#theme-toggle-btn, [data-theme-toggle]');
   const rootHtml = document.documentElement;
   const THEME_KEY = 'acesd_theme';
   let themeTransitionTimer = null;
@@ -26,11 +26,14 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const syncThemeToggleUi = (isDark) => {
-    if (!themeToggleBtn) return;
     const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-    themeToggleBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-    themeToggleBtn.setAttribute('aria-label', label);
-    themeToggleBtn.setAttribute('title', label);
+    themeToggleBtns.forEach((btn) => {
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      const txt = btn.querySelector('.theme-toggle-label');
+      if (txt) txt.textContent = isDark ? 'Light mode' : 'Dark mode';
+    });
   };
 
   const applyTheme = (theme, animate = false) => {
@@ -62,13 +65,13 @@ document.addEventListener('DOMContentLoaded', () => {
   applyTheme(initialTheme, false);
   persistTheme(initialTheme);
 
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener('click', () => {
+  themeToggleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
       const nextTheme = rootHtml.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       applyTheme(nextTheme, true);
       persistTheme(nextTheme);
     });
-  }
+  });
 
   const configEl = document.getElementById('acesd-public-config');
   let appConfig = {
@@ -139,31 +142,49 @@ document.addEventListener('DOMContentLoaded', () => {
   updateNavScroll();
 
   if (headerEl && rootEl) {
+    const primaryNavBar = headerEl.querySelector('nav');
     const syncNavHeight = () => {
-      rootEl.style.setProperty('--n3-nav-space', `${headerEl.getBoundingClientRect().height}px`);
+      const target = primaryNavBar || headerEl;
+      rootEl.style.setProperty('--n3-nav-space', `${target.getBoundingClientRect().height}px`);
     };
     syncNavHeight();
-    new ResizeObserver(syncNavHeight).observe(headerEl);
+    new ResizeObserver(syncNavHeight).observe(primaryNavBar || headerEl);
   }
 
   if (mobileToggle && mobileMenu) {
+    const mobileBackdrop = document.getElementById('n3-mobile-backdrop');
+    const DESKTOP_NAV_BREAKPOINT = 1280;
+
     const setMobileMenuOpen = (open) => {
       mobileMenu.dataset.open = open ? 'true' : 'false';
       mobileMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
       mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mobileToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      if (mobileBackdrop) {
+        mobileBackdrop.dataset.open = open ? 'true' : 'false';
+      }
+      rootHtml.classList.toggle('n3-menu-open', open);
       updateNavScroll();
     };
-    const closeMobileMenu = () => {
+
+    const closeMobileMenu = (restoreFocus = false) => {
       if (mobileMenu.dataset.open !== 'true') return;
       setMobileMenuOpen(false);
+      if (restoreFocus) {
+        mobileToggle.focus({ preventScroll: true });
+      }
     };
+
     mobileToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       const opening = mobileMenu.dataset.open !== 'true';
       setMobileMenuOpen(opening);
     });
+    if (mobileBackdrop) {
+      mobileBackdrop.addEventListener('click', () => closeMobileMenu(true));
+    }
     mobileMenu.querySelectorAll('.mobile-nav-link').forEach((link) => {
-      link.addEventListener('click', closeMobileMenu);
+      link.addEventListener('click', () => closeMobileMenu(false));
     });
     document.addEventListener('click', (e) => {
       if (mobileMenu.dataset.open !== 'true') return;
@@ -171,11 +192,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (target instanceof Node && (mobileMenu.contains(target) || mobileToggle.contains(target))) {
         return;
       }
-      closeMobileMenu();
+      closeMobileMenu(false);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && mobileMenu.dataset.open === 'true') {
-        closeMobileMenu();
+        closeMobileMenu(true);
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= DESKTOP_NAV_BREAKPOINT && mobileMenu.dataset.open === 'true') {
+        closeMobileMenu(false);
       }
     });
   }
@@ -382,10 +408,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const w = window.innerWidth;
     if (w >= 1280) return 4;
     if (w >= 1024) return 3;
-    return 2;
+    if (w >= 640) return 2;
+    return 1;
   };
 
-  const getInitialRows = () => (window.innerWidth < 640 ? 2 : 1);
+  const getInitialRows = () => (window.innerWidth < 640 ? 4 : 1);
 
   const showAllCourses = coursesGrid?.dataset.showAll === 'true';
   let activeCategory = coursesGrid?.dataset.initialCategory || 'All Courses';

@@ -9,4 +9,5 @@ if (!defined('ACESD_BOOTSTRAPPED')) {
 </div>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 <?= renderViteAssets(['assets/src/js/admin.js']) ?>
-<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>"></script>
+<?php $__snJs = ADMIN_PATH . '/assets/js/sidebar_navbar.js'; ?>
+<script src="<?= e(adminUrl('assets/js/sidebar_navbar.js')) ?>?v=<?= is_file($__snJs) ? filemtime($__snJs) : '1' ?>"></script>

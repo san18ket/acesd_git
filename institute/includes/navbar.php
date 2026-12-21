@@ -30,13 +30,13 @@ $__csrfToken  = ensureCsrfToken();
     </a>
     <div class="mv-dash-top-actions">
         <button type="button"
-                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1"
-                style="width:36px;height:36px;"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038]"
+                style="width:42px;height:42px;"
                 aria-label="Notifications"
                 data-notification-bell="true"
                 data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
                 data-notification-csrf="<?= e($__csrfToken) ?>"
-                data-notification-history-url="<?= e(instituteUrl('notifications/index.php')) ?>">
+                data-notification-history-url="<?= e(instituteUrl('notifications.php')) ?>">
             <i class="fas fa-bell text-xs"></i>
             <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold px-1 min-w-[16px] h-[16px] <?= $__instUnread > 0 ? '' : 'hidden' ?>"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
         </button>
@@ -86,7 +86,7 @@ $__csrfToken  = ensureCsrfToken();
                 data-notification-bell="true"
                 data-notification-api="<?= e(instituteUrl('notifications/api/api.php')) ?>"
                 data-notification-csrf="<?= e($__csrfToken) ?>"
-                data-notification-history-url="<?= e(instituteUrl('notifications/index.php')) ?>">
+                data-notification-history-url="<?= e(instituteUrl('notifications.php')) ?>">
             <i class="fas fa-bell text-sm"></i>
             <span class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] <?= $__instUnread > 0 ? '' : 'hidden' ?>"><?= $__instUnread > 99 ? '99+' : $__instUnread ?></span>
         </button>

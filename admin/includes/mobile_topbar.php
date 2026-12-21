@@ -37,8 +37,8 @@ $__mvInitial    = strtoupper(mb_substr($__mvAdminName !== '' ? $__mvAdminName : 
     <?php $__mvCsrf = ensureCsrfToken(); ?>
     <div class="mv-dash-top-actions">
         <button type="button"
-                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038] mr-1"
-                style="width:36px;height:36px;"
+                class="relative inline-flex items-center justify-center rounded-full bg-slate-100 text-[#082038]"
+                style="width:42px;height:42px;"
                 aria-label="Notifications"
                 data-notification-bell="true"
                 data-notification-api="<?= e(adminUrl('notifications/api/api.php')) ?>"

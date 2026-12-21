@@ -105,7 +105,7 @@ $csvUrl = $repBase . $sep . http_build_query([
 
     echo renderListingMobileHeader([
         'title'               => e($dataset['title']),
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => '<a href="' . e($csvUrl) . '" class="mv-add-btn"><i class="fa-solid fa-file-csv"></i><span>CSV</span></a>',
         'form_action'         => appUrl('institute/reports/index.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -120,7 +120,7 @@ $csvUrl = $repBase . $sep . http_build_query([
         'title'       => e($dataset['title']),
         'description' => 'Generate institute-scoped student, enrollment, certificate, and payment reports.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Reports'],
             ['label' => e($dataset['title'])],
         ],

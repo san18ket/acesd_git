@@ -190,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'title'       => 'Bulk Student Registration (CSV)',
         'description' => 'Validate authorized course codes and enroll multiple students in batch with automatic Institute Registration tracking.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Students', 'url' => instituteUrl('students/index.php')],
             ['label' => 'Bulk CSV'],
         ],

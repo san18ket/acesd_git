@@ -186,7 +186,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                     required
                     autocomplete="email"
                     placeholder="student@college.edu"
-                    class="h-11 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] pr-3.5 pl-10 text-sm text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                    class="h-12 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] pr-3.5 pl-10 text-base text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -211,14 +211,14 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                     required
                     autocomplete="current-password"
                     placeholder="Enter your password"
-                    class="h-11 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] pr-11 pl-10 text-sm text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                    class="h-12 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] pr-12 pl-10 text-base text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     id="login-password-toggle"
                     aria-label="Show password"
                     aria-pressed="false"
-                    class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-[#74716c] transition-colors hover:bg-[#efede7] hover:text-[#171717]"
+                    class="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-[#74716c] transition-colors hover:bg-[#efede7] hover:text-[#171717]"
                   >
                     <i data-lucide="eye" data-eye-show class="size-4"></i>
                     <i data-lucide="eye-off" data-eye-hide class="hidden size-4"></i>
@@ -258,7 +258,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                     required
                     autocomplete="email"
                     placeholder="student@college.edu"
-                    class="h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 text-sm text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                    class="h-11 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 text-base text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <p id="recovery-request-status" role="status" class="hidden text-xs font-medium"></p>
@@ -294,7 +294,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                     minlength="8"
                     autocomplete="new-password"
                     placeholder="Enter new password"
-                    class="h-10 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 text-sm text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                    class="h-11 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 text-base text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <p id="recovery-complete-status" role="status" class="hidden text-xs font-medium"></p>

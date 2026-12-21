@@ -94,10 +94,12 @@ $__logoSrc  = $__logoUrl;
             </div>
             <div class="nav-submenu" id="certMgmtSubmenu">
                 <div class="nav-submenu-inner">
-                    <a href="<?= e(adminUrl('certificates/requests.php')) ?>" class="nav-sub-item" id="navCertRequests"><span class="sub-icon sub-icon-1"><i class="fas fa-inbox"></i></span><span class="sub-label">Requests</span></a>
+                    <a href="<?= e(adminUrl('certificates/requests.php')) ?>" class="nav-sub-item" id="navCertRequests"><span class="sub-icon sub-icon-1"><i class="fas fa-inbox"></i></span><span class="sub-label">Certificate Requests</span></a>
                     <a href="<?= e(adminUrl('certificates/index.php')) ?>" class="nav-sub-item" id="navCertIssued"><span class="sub-icon sub-icon-4"><i class="fas fa-certificate"></i></span><span class="sub-label">Issued Certificates</span></a>
                     <?php if (userCanAccess('certificate_manage')): ?>
                     <a href="<?= e(adminUrl('certificates/template.php')) ?>" class="nav-sub-item" id="navCertTemplate"><span class="sub-icon sub-icon-2"><i class="fas fa-palette"></i></span><span class="sub-label">Certificate Template</span></a>
+                    <a href="<?= e(adminUrl('certificates/number-settings.php')) ?>" class="nav-sub-item" id="navCertNumberSettings"><span class="sub-icon sub-icon-3"><i class="fas fa-hashtag"></i></span><span class="sub-label">Number Settings</span></a>
+                    <a href="<?= e(adminUrl('certificates/signature.php')) ?>" class="nav-sub-item" id="navCertSignature"><span class="sub-icon sub-icon-1"><i class="fas fa-signature"></i></span><span class="sub-label">Director Signature</span></a>
                     <?php endif; ?>
                 </div>
             </div>

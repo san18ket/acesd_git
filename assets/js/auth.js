@@ -81,13 +81,33 @@
     confirmInput.addEventListener('input', updateFeedback);
   }
 
+  function initAuthSubmitState() {
+    var forms = document.querySelectorAll('form[data-auth-form]');
+    forms.forEach(function (form) {
+      form.addEventListener('submit', function () {
+        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+          return;
+        }
+        var btn = form.querySelector('button[type="submit"]');
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        var span = btn.querySelector('span');
+        if (span) {
+          span.textContent = 'Signing in...';
+        }
+      });
+    });
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       initPasswordToggles();
       initPasswordMatchHint();
+      initAuthSubmitState();
     });
   } else {
     initPasswordToggles();
     initPasswordMatchHint();
+    initAuthSubmitState();
   }
 })();

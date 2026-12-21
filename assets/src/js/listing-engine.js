@@ -417,6 +417,7 @@
       const mvSearchIcon = document.getElementById('mvSearchIcon');
 
       clearErrorBanner();
+      if (window.AcesdPageLoader) window.AcesdPageLoader.start();
       if (section) section.classList.add('is-filtering');
       if (searchIcon) searchIcon.className = 'fa-solid fa-spinner fa-spin fbc-search-icon';
       if (mvSearchIcon) mvSearchIcon.className = 'fa-solid fa-spinner fa-spin mv-search-ico';
@@ -475,6 +476,7 @@
           showErrorBanner(targetUrl, pageNum);
         })
         .finally(() => {
+          if (window.AcesdPageLoader) window.AcesdPageLoader.done();
           if (section) section.classList.remove('is-filtering');
           if (searchIcon) searchIcon.className = 'fa-solid fa-magnifying-glass fbc-search-icon';
           if (mvSearchIcon) mvSearchIcon.className = 'fa-solid fa-magnifying-glass mv-search-ico';

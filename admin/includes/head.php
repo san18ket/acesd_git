@@ -19,4 +19,4 @@ $__headIcon = !empty($__company['logo']) ? resolveUploadUrl('company', (string)$
 <title><?= $__headName ?> | Admin Console</title>
 <link rel="icon" href="<?= $__headIcon !== '' ? e($__headIcon) : 'data:,' ?>" />
 <?= renderViteAssets(['assets/src/css/admin.css']) ?>
-<script src="<?= e(appUrl('assets/js/image-preview.js')) ?>?v=<?= file_exists(ASSETS_PATH . '/js/image-preview.js') ? filemtime(ASSETS_PATH . '/js/image-preview.js') : '1.0' ?>"></script>
+<script src="<?= e(appUrl('assets/js/image-preview.js')) ?>?v=<?= file_exists(ASSETS_PATH . '/js/image-preview.js') ? filemtime(ASSETS_PATH . '/js/image-preview.js') : '1.0' ?>" defer></script>

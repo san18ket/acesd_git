@@ -258,7 +258,8 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     $borderUri   = !empty($s['border_visible']) ? resolveCertificateAssetDataUri((string)$s['border_asset'], 'border') : '';
     $wmLogoUri   = !empty($s['logo_watermark_enabled']) ? resolveCertificateAssetDataUri((string)$s['logo_watermark_asset'], 'watermark_logo') : '';
     $headerUri   = !empty($s['header_logo_visible']) ? resolveCertificateAssetDataUri((string)$s['header_logo_asset'], 'header_logo') : '';
-    $sigUri      = (!empty($s['signature_enabled']) && !empty($s['signature_asset']))
+    $showSig     = array_key_exists('include_signature', $options) ? (bool)$options['include_signature'] : true;
+    $sigUri      = ($showSig && !empty($s['signature_enabled']) && !empty($s['signature_asset']))
         ? resolveCertificateAssetDataUri((string)$s['signature_asset'], 'signature')
         : '';
 
@@ -597,7 +598,7 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
         $sy = escapeCertificateSvgText((string)$s['signature_y']);
         $sw = escapeCertificateSvgText((string)$s['signature_width']);
         $sh = escapeCertificateSvgText((string)$s['signature_height']);
-        $svg[] = "  <image x=\"{$sx}\" y=\"{$sy}\" width=\"{$sw}\" height=\"{$sh}\" preserveAspectRatio=\"xMidYMid meet\" href=\"" . escapeCertificateSvgText($sigUri) . "\"/>";
+        $svg[] = "  <image id=\"director-signature-img\" x=\"{$sx}\" y=\"{$sy}\" width=\"{$sw}\" height=\"{$sh}\" preserveAspectRatio=\"xMidYMid meet\" href=\"" . escapeCertificateSvgText($sigUri) . "\"/>";
     }
     $svg[] = "  <line x1=\"{$slX1}\" y1=\"{$slY}\" x2=\"{$slX2}\" y2=\"{$slY}\" stroke=\"{$sigLineClr}\" stroke-width=\"0.35\"/>";
     $svg[] = "  <text class=\"acesd-cert-fit-text\" data-max-width=\"52\" x=\"{$dlX}\" y=\"{$dlY}\" text-anchor=\"middle\" font-family=\"{$bodyFont}\" font-size=\"{$dlFs}\" font-weight=\"700\" fill=\"{$cClr}\">{$dirDesigEsc}</text>";

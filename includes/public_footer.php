@@ -24,8 +24,8 @@ $footerAddress = trim((string)($compInfo['address'] ?? ''));
 $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites'] : [];
 ?>
 <footer class="overflow-hidden border-t border-border bg-background text-foreground" style="--df-accent: #1C5973;">
-  <div class="mx-auto grid max-w-360 grid-cols-2 gap-x-6 gap-y-12 px-5 pt-14 pb-12 sm:gap-x-10 sm:px-8 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] lg:px-14">
-    <div class="col-span-2 md:col-span-1">
+  <div class="mx-auto grid max-w-360 grid-cols-1 gap-x-6 gap-y-10 px-4 pt-12 pb-10 sm:grid-cols-2 sm:gap-x-10 sm:px-8 sm:pt-14 sm:pb-12 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] lg:px-14">
+    <div class="sm:col-span-2 md:col-span-1">
       <a href="<?= e($topHref) ?>" class="inline-flex items-center gap-2.5 rounded-sm text-base font-semibold tracking-tight">
         <span class="acesd-logo-badge flex size-9 items-center justify-center overflow-hidden rounded-lg border border-[#d9d6d0] bg-white p-0.5">
           <img src="<?= e($footerLogo) ?>" alt="<?= e($footerSite) ?> Official Logo" class="size-full object-contain mix-blend-multiply" />
@@ -59,19 +59,19 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
 
       <form id="footer-subscribe-form" class="mt-7 max-w-sm">
         <label for="df-email" class="block text-sm font-medium text-foreground">Get new CSE batch &amp; exam updates</label>
-        <div class="mt-2 flex gap-2">
+        <div class="mt-2 flex flex-col gap-2 min-[400px]:flex-row">
           <input
             id="df-email"
             type="email"
             required
             autocomplete="email"
             placeholder="student@college.edu"
-            class="h-10 min-w-0 flex-1 rounded-full border border-input bg-white px-4 text-sm text-foreground transition-colors focus:border-[var(--df-accent)] focus:outline-2 focus:outline-offset-0 focus:outline-[var(--df-accent)]"
+            class="h-11 min-w-0 flex-1 rounded-full border border-input bg-white px-4 text-base text-foreground transition-colors focus:border-[var(--df-accent)] focus:outline-2 focus:outline-offset-0 focus:outline-[var(--df-accent)] sm:h-10 sm:text-sm"
           />
           <button
             type="submit"
             id="df-subscribe-btn"
-            class="h-10 shrink-0 cursor-pointer rounded-full bg-[#1C5973] px-5 text-sm font-medium text-white transition hover:bg-[#144257] active:scale-[0.97] disabled:opacity-60"
+            class="h-11 shrink-0 cursor-pointer rounded-full bg-[#1C5973] px-5 text-sm font-medium text-white transition hover:bg-[#144257] active:scale-[0.97] disabled:opacity-60 sm:h-10"
           >
             Subscribe
           </button>
@@ -192,13 +192,13 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
           2026 CSE Batches Open
         </a>
       </div>
-      <div class="-mr-2 flex items-center gap-1">
-        <a href="<?= e($topHref) ?>" aria-label="Website" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="globe" class="size-4"></i></a>
-        <a href="<?= e($coursesHref) ?>" aria-label="CSE Courses" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="code-2" class="size-4"></i></a>
-        <a href="<?= e($certHref) ?>" aria-label="Certification" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="graduation-cap" class="size-4"></i></a>
-        <a href="<?= e($contactHref) ?>" aria-label="Contact" class="grid h-9 w-9 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground"><i data-lucide="mail" class="size-4"></i></a>
-        <span class="mx-2 h-4 w-px bg-border" aria-hidden="true"></span>
-        <button type="button" id="back-to-top-btn" class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1 transition-colors hover:text-foreground">
+      <div class="flex flex-wrap items-center gap-1">
+        <a href="<?= e($topHref) ?>" aria-label="Website" class="grid size-11 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground sm:size-9"><i data-lucide="globe" class="size-4"></i></a>
+        <a href="<?= e($coursesHref) ?>" aria-label="CSE Courses" class="grid size-11 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground sm:size-9"><i data-lucide="code-2" class="size-4"></i></a>
+        <a href="<?= e($certHref) ?>" aria-label="Certification" class="grid size-11 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground sm:size-9"><i data-lucide="graduation-cap" class="size-4"></i></a>
+        <a href="<?= e($contactHref) ?>" aria-label="Contact" class="grid size-11 place-items-center rounded-md transition-colors hover:bg-foreground/5 hover:text-foreground sm:size-9"><i data-lucide="mail" class="size-4"></i></a>
+        <span class="mx-1 hidden h-4 w-px bg-border sm:mx-2 sm:block" aria-hidden="true"></span>
+        <button type="button" id="back-to-top-btn" class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm px-2 transition-colors hover:text-foreground sm:min-h-9 sm:px-1">
           Back to top
           <i data-lucide="arrow-up" class="size-3.5"></i>
         </button>

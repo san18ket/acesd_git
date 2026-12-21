@@ -61,7 +61,7 @@ $flashErr = flashGet('inst_pay_err');
     <!-- Mobile App Bar Header (<= 768px) -->
     <?= renderListingMobileHeader([
         'title'               => $view === 'outstanding' ? 'Outstanding Fees' : ($view === 'receipts' ? 'Payment Receipts' : 'Payments'),
-        'back_url'            => instituteUrl('dashboard.php'),
+        'back_url'            => instituteUrl('index.php'),
         'action_html'         => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('certificates/requests.php?filter=payment_pending')) . '" class="mv-add-btn"><i class="fa-solid fa-indian-rupee-sign"></i><span>Pay</span></a>' : '',
         'form_action'         => appUrl('institute/payments/index.php'),
         'hidden_inputs'       => $ctxHidden,
@@ -80,7 +80,7 @@ $flashErr = flashGet('inst_pay_err');
         'title'       => 'Institute Certification Payments',
         'description' => 'Review submitted fee payments, download verified receipts, and monitor outstanding certification request fees.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Finance'],
             ['label' => $view === 'outstanding' ? 'Outstanding Dues' : 'Payments'],
         ],

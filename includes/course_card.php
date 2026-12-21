@@ -93,33 +93,33 @@ if (!function_exists('renderCourseCard')) {
             </div>
           </div>
 
-          <div class="flex flex-1 flex-col p-2.5 pt-2.5 sm:p-5 sm:pt-4">
+          <div class="flex flex-1 flex-col p-4 sm:p-5 sm:pt-4">
             <h3
               title="<?= e($item['title']) ?>"
-              class="line-clamp-2 min-h-[2.6em] text-[13px] leading-[1.3] font-semibold tracking-[-0.02em] text-[#171717] transition-colors duration-200 group-hover:text-[#1C5973] sm:min-h-[2.65em] sm:text-[16.5px] sm:leading-[1.32]"
+              class="acesd-wrap-anywhere line-clamp-2 min-h-[2.6em] text-[17px] leading-[1.32] font-semibold tracking-[-0.02em] text-[#171717] transition-colors duration-200 group-hover:text-[#1C5973] sm:min-h-[2.65em] sm:text-[18px]"
             >
               <?= e($item['title']) ?>
             </h3>
 
-            <p class="mt-1.5 line-clamp-3 min-h-[4.35em] text-[11px] leading-[1.45] text-[#5e5b56] sm:mt-2.5 sm:min-h-[4.8em] sm:text-[13.5px] sm:leading-[1.6]">
+            <p class="mt-2 line-clamp-3 min-h-[4.4em] text-[14.5px] leading-[1.55] text-[#5e5b56] sm:mt-2.5 sm:min-h-[4.8em] sm:text-[14px] sm:leading-[1.6]">
               <?= e($item['card_desc']) ?>
             </p>
 
-            <div class="mt-auto pt-2.5 sm:pt-5">
-              <div class="flex flex-col-reverse gap-1.5 border-t border-[#efede7] pt-2.5 sm:flex-row sm:items-center sm:gap-2.5 sm:pt-4">
+            <div class="mt-auto pt-4 sm:pt-5">
+              <div class="flex flex-col-reverse gap-2 border-t border-[#efede7] pt-3.5 sm:flex-row sm:items-center sm:gap-2.5 sm:pt-4">
                 <a
                   href="<?= e(appUrl('syllabus.php?id=' . $item['id'])) ?>"
-                  class="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#d9d6d0] bg-[#faf9f6] px-2 text-[11.5px] font-semibold text-[#171717] transition-all duration-200 hover:border-[#1C5973] hover:bg-[#1C5973]/6 hover:text-[#1C5973] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973] sm:h-10 sm:w-auto sm:flex-1 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[13px]"
+                  class="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#d9d6d0] bg-[#faf9f6] px-3 text-[14px] font-semibold text-[#171717] transition-all duration-200 hover:border-[#1C5973] hover:bg-[#1C5973]/6 hover:text-[#1C5973] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973] sm:h-10.5 sm:w-auto sm:flex-1 sm:text-[13.5px]"
                 >
-                  <i data-lucide="file-text" class="size-3 opacity-75 sm:size-3.5"></i>
+                  <i data-lucide="file-text" class="size-3.5 opacity-75"></i>
                   <span>Syllabus</span>
                 </a>
                 <a
                   href="<?= e(appUrl('enroll.php?id=' . $item['id'])) ?>"
-                  class="group/btn inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#ff7a2f] px-2 text-[11.5px] font-semibold text-white shadow-[0_4px_12px_-5px_rgba(255,122,47,0.55)] transition-all duration-200 hover:bg-[#e86920] hover:shadow-[0_10px_20px_-8px_rgba(255,122,47,0.68)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7a2f] sm:h-10 sm:w-auto sm:flex-1 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[13px] sm:shadow-[0_6px_16px_-6px_rgba(255,122,47,0.55)]"
+                  class="group/btn inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#ff7a2f] px-3 text-[14px] font-semibold text-white shadow-[0_6px_16px_-6px_rgba(255,122,47,0.55)] transition-all duration-200 hover:bg-[#e86920] hover:shadow-[0_10px_20px_-8px_rgba(255,122,47,0.68)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7a2f] sm:h-10.5 sm:w-auto sm:flex-1 sm:text-[13.5px]"
                 >
                   <span>Enroll</span>
-                  <i data-lucide="arrow-right" class="size-3 transition-transform duration-200 group-hover/btn:translate-x-0.5 sm:size-3.5"></i>
+                  <i data-lucide="arrow-right" class="size-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5"></i>
                 </a>
               </div>
             </div>

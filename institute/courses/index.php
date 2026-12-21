@@ -24,7 +24,7 @@ $icKpiCards = [
     <div class="bookings-page-view">
     <?= renderListingMobileHeader([
         'title'       => 'Authorized Courses',
-        'back_url'    => instituteUrl('dashboard.php'),
+        'back_url'    => instituteUrl('index.php'),
         'action_html' => !instituteIsReadOnly() ? '<a href="' . e(instituteUrl('students/register.php')) . '" class="mv-add-btn"><i class="fa-solid fa-user-plus"></i><span>Register</span></a>' : '',
         'show_search' => false,
     ]) ?>
@@ -33,7 +33,7 @@ $icKpiCards = [
         'title'       => 'Authorized Courses',
         'description' => 'Courses authorized by ACESD Administration for student enrollment and certification requests at your institute.',
         'breadcrumbs' => [
-            ['label' => 'Institute Portal', 'url' => instituteUrl('dashboard.php')],
+            ['label' => 'Institute Portal', 'url' => instituteUrl('index.php')],
             ['label' => 'Course Management'],
             ['label' => 'Authorized Courses'],
         ],
