@@ -128,6 +128,22 @@ if ($__ctxParam !== '') {
         exit;
     }
 
+    // Immediate server-side session invalidation when credentials are reset or username changed
+    $__instExpectedVer = (int)($__instUser['session_version'] ?? 1);
+    if (isset($_SESSION['institute_session_version']) && (int)$_SESSION['institute_session_version'] !== $__instExpectedVer) {
+        logoutInstituteAccount();
+        if (function_exists('isJsonRequest') && isJsonRequest()) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'Your session ended because your account credentials were updated. Please sign in again.']);
+            exit;
+        }
+        flashSet('inst_login_error', 'Your session ended because your account credentials were updated. Please sign in again.');
+        header('Location: ' . appUrl('institute/login.php'));
+        exit;
+    }
+    $_SESSION['institute_session_version'] = $__instExpectedVer;
+
     $__authSt = (string)($__instUser['auth_status'] ?? 'inactive');
     if ($__authSt !== 'active' || (int)($__instUser['centre_status'] ?? 0) !== 1 || ($__instUser['ownership_type'] ?? '') !== 'external_partner') {
         logoutInstituteAccount();
@@ -136,9 +152,15 @@ if ($__ctxParam !== '') {
         exit;
     }
 
-    // Enforce mandatory password change on first login
+    // Enforce mandatory password change on first login or after admin password reset
     $__curScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     if ((int)$__instUser['must_change_password'] === 1 && !in_array($__curScript, ['change-password.php', 'logout.php'], true)) {
+        if (function_exists('isJsonRequest') && isJsonRequest()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'You must change your temporary password before continuing.']);
+            exit;
+        }
         header('Location: ' . appUrl('institute/change-password.php'));
         exit;
     }

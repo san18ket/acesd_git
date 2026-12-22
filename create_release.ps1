@@ -73,6 +73,7 @@ $excludePatterns = @(
     "DATABASE_AUDIT_REPORT.md",
     "FINAL_AUDIT_REPORT.md",
     "FINAL_TEST_REPORT.md",
+    "ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT.md",
     "RESPONSIVE_DESIGN_REPORT.md",
     "SECURITY_AUDIT_REPORT.md",
     "CHANGELOG.md",
@@ -137,7 +138,7 @@ Write-Host "=== Copying Root-Level Files ==="
 $rootExtensions = @(".php", ".htaccess", ".example", ".xml", ".jpg", ".png", ".ico", ".txt", ".md", ".template")
 $rootFiles = Get-ChildItem -Path $projectRoot -File | Where-Object {
     $_.Extension -in $rootExtensions -and
-    $_.Name -notmatch "fix_|ACESD-FINAL-RELEASE|DATABASE_AUDIT|FINAL_AUDIT|FINAL_TEST|SECURITY_AUDIT|CHANGELOG|README|CPANEL_DEPLOYMENT|FRONTEND_INTEGRATION|package|vite.config"
+    $_.Name -notmatch "fix_|ACESD-FINAL-RELEASE|DATABASE_AUDIT|FINAL_AUDIT|FINAL_TEST|ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT|SECURITY_AUDIT|CHANGELOG|README|CPANEL_DEPLOYMENT|FRONTEND_INTEGRATION|package|vite.config"
 }
 $rootCopied = 0
 foreach ($file in $rootFiles) {
@@ -233,6 +234,14 @@ $requiredFiles = @(
     "database/migrations/016_approved_certificate_design_v2.php",
     "database/migrations/017_migrate_existing_certificate_snapshots_v2.php",
     "database/migrations/018_student_name_font_cormorant_garamond.php",
+    "database/migrations/019_numbering_settings_defaults.php",
+    "database/migrations/020_account_management_and_delete_permissions.php",
+    "database/migrations/021_expand_delete_permissions_defaults.php",
+    "functions/account_management.php",
+    "functions/delete_permissions.php",
+    "admin/settings/account-management.php",
+    "admin/settings/delete-permissions.php",
+    "admin/change-password.php",
     "functions/certificate_renderer.php",
     "functions/certificate_templates.php",
     "functions/qrcode.php",
@@ -318,6 +327,7 @@ $sourceExcludePatterns = @(
     "DATABASE_AUDIT_REPORT.md",
     "FINAL_AUDIT_REPORT.md",
     "FINAL_TEST_REPORT.md",
+    "ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT.md",
     "RESPONSIVE_DESIGN_REPORT.md",
     "SECURITY_AUDIT_REPORT.md",
     "CHANGELOG.md",

@@ -2,6 +2,8 @@
 $requiredPermission = 'courses_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
+$canDeleteCourses = isMainAdminDeleteEnabled('courses');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_all_fees') {
     flashSet('courses_error', 'Training fee display is disabled in ACESD Certification Management.');
     redirect('index.php');
@@ -306,12 +308,11 @@ $csrf         = ensureCsrfToken();
                                 <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
                                 <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
                                 <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
+                                <?php if ($canDeleteCourses): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <form method="POST" action="delete.php">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="id" value="<?= $cid ?>" />
-                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
-                                </form>
+                                <button type="button" class="action-dropdown-item warning" data-acesd-delete="1" data-entity="courses" data-id="<?= $cid ?>" data-label="<?= e((string)$c['title']) ?>" data-mode="archive"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
+                                <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="courses" data-id="<?= $cid ?>" data-label="<?= e((string)$c['title']) ?>" data-mode="delete"><i class="fas fa-trash-alt"></i> <span>Delete Course</span></button>
+                                <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -372,12 +373,11 @@ $csrf         = ensureCsrfToken();
                             <a href="view.php?id=<?= $cid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Course</span></a>
                             <a href="edit.php?id=<?= $cid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Course</span></a>
                             <a href="<?= e(appUrl('syllabus.php?id=' . $cid)) ?>" target="_blank" class="action-dropdown-item"><i class="fas fa-external-link-alt"></i> <span>Live Syllabus</span></a>
+                            <?php if ($canDeleteCourses): ?>
                             <div class="action-dropdown-divider"></div>
-                            <form method="POST" action="delete.php">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="id" value="<?= $cid ?>" />
-                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
-                            </form>
+                            <button type="button" class="action-dropdown-item warning" data-acesd-delete="1" data-entity="courses" data-id="<?= $cid ?>" data-label="<?= e((string)$c['title']) ?>" data-mode="archive"><i class="fas fa-archive"></i> <span>Archive Course</span></button>
+                            <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="courses" data-id="<?= $cid ?>" data-label="<?= e((string)$c['title']) ?>" data-mode="delete"><i class="fas fa-trash-alt"></i> <span>Delete Course</span></button>
+                            <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
@@ -405,6 +405,7 @@ $csrf         = ensureCsrfToken();
 
     <script>
     const CSRF_TOKEN = <?= json_encode($csrf) ?>;
+    const CAN_DELETE_COURSES = <?= $canDeleteCourses ? 'true' : 'false' ?>;
     let _activeCourseActionBtn = null;
 
     function closeCourseActionPortal() {
@@ -449,37 +450,39 @@ $csrf         = ensureCsrfToken();
             return a;
         };
 
-        const archiveBtn = document.createElement('button');
-        archiveBtn.type = 'button';
-        archiveBtn.className = 'ap-item ap-archive';
-        archiveBtn.setAttribute('role', 'menuitem');
-        const arcWrap = document.createElement('span');
-        arcWrap.className = 'ap-icon ap-icon-archive';
-        const arcIco = document.createElement('i');
-        arcIco.className = 'fas fa-archive';
-        arcWrap.appendChild(arcIco);
-        archiveBtn.append(arcWrap, document.createTextNode(' Archive Course'));
-        archiveBtn.addEventListener('click', () => {
-            closeCourseActionPortal();
-            const idInput = document.getElementById('archiveCoursePortalId');
-            const form = document.getElementById('archiveCoursePortalForm');
-            if (idInput && form) {
-                idInput.value = String(data.id || '');
-                form.submit();
-            }
-        });
-
-        const div = document.createElement('div');
-        div.className = 'ap-divider';
-
-        itemsEl.append(
+        const nodes = [
             makeLink(data.viewUrl, 'ap-item', 'ap-icon-view', 'fas fa-eye', 'View Course'),
             makeLink(data.roadmapUrl, 'ap-item ap-roadmap', 'ap-icon-roadmap', 'fas fa-sitemap', 'Roadmap Flowchart'),
             makeLink(data.editUrl, 'ap-item', 'ap-icon-edit', 'fas fa-pen', 'Edit Course'),
-            makeLink(data.syllabusUrl, 'ap-item', 'ap-icon-ext', 'fas fa-external-link-alt', 'Live Syllabus', true),
-            div,
-            archiveBtn
-        );
+            makeLink(data.syllabusUrl, 'ap-item', 'ap-icon-ext', 'fas fa-external-link-alt', 'Live Syllabus', true)
+        ];
+        <?php if ($canDeleteCourses): ?>
+        if (CAN_DELETE_COURSES) {
+            const archiveBtn = document.createElement('button');
+            archiveBtn.type = 'button';
+            archiveBtn.className = 'ap-item ap-archive';
+            archiveBtn.setAttribute('role', 'menuitem');
+            const arcWrap = document.createElement('span');
+            arcWrap.className = 'ap-icon ap-icon-archive';
+            const arcIco = document.createElement('i');
+            arcIco.className = 'fas fa-archive';
+            arcWrap.appendChild(arcIco);
+            archiveBtn.append(arcWrap, document.createTextNode(' Archive Course'));
+            archiveBtn.addEventListener('click', () => {
+                closeCourseActionPortal();
+                const idInput = document.getElementById('archiveCoursePortalId');
+                const form = document.getElementById('archiveCoursePortalForm');
+                if (idInput && form) {
+                    idInput.value = String(data.id || '');
+                    form.submit();
+                }
+            });
+            const div = document.createElement('div');
+            div.className = 'ap-divider';
+            nodes.push(div, archiveBtn);
+        }
+        <?php endif; ?>
+        itemsEl.append(...nodes);
 
         portal.classList.add('open');
         adminPositionPortal(portal, btn);

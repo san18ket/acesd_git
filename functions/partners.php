@@ -502,6 +502,55 @@ function rejectInstituteInquiry(int $inquiryId, int $adminId, string $reason): a
 }
 
 /**
+ * Safely delete an eligible unapproved institute partnership inquiry (pending, under_review, or rejected).
+ * Approved applications linked to authorized centres are strictly protected.
+ */
+function deleteInstituteInquiry(int $inquiryId, int $adminId): array
+{
+    if ($inquiryId <= 0) {
+        return ['success' => false, 'message' => 'Invalid application ID.'];
+    }
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT `id`, `inquiry_no`, `institute_name`, `status`, `centre_id`, `owner_photo` FROM `institute_inquiries` WHERE `id` = :id LIMIT 1 FOR UPDATE');
+        $stmt->execute([':id' => $inquiryId]);
+        $inq = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$inq) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Institute inquiry not found.'];
+        }
+        if (($inq['status'] ?? '') === 'approved' || !empty($inq['centre_id'])) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Approved institute applications are linked to authorized centres and cannot be deleted.'];
+        }
+
+        $pdo->prepare('DELETE FROM `institute_inquiries` WHERE `id` = :id')->execute([':id' => $inquiryId]);
+        $pdo->commit();
+
+        if (!empty($inq['owner_photo']) && function_exists('safeUnlinkUpload')) {
+            safeUnlinkUpload('institute_owners', (string)$inq['owner_photo']);
+        }
+        if (function_exists('logAdminActivity')) {
+            logAdminActivity(
+                'institute_inquiry_deleted',
+                'institute_inquiry',
+                $inquiryId,
+                "Deleted unapproved institute application {$inq['inquiry_no']} ({$inq['institute_name']}).",
+                $adminId > 0 ? $adminId : null
+            );
+        }
+        return ['success' => true, 'message' => 'Institute inquiry deleted successfully.'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('deleteInstituteInquiry failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to delete institute inquiry.'];
+    }
+}
+
+/**
  * Transactionally approve an institute application:
  * creates `centres` row, `institute_accounts` row, `institute_courses` rows,
  * links `institute_inquiries`, logs activity, and prevents concurrent duplicate approval.
@@ -986,7 +1035,7 @@ function getInstituteAccountById(int $id): ?array
     $pdo  = getPdo();
     $stmt = $pdo->prepare('
         SELECT ia.`id`, ia.`centre_id`, ia.`full_name`, ia.`username`, ia.`email`,
-               ia.`must_change_password`, ia.`is_active`, ia.`last_login_at`, ia.`password_changed_at`,
+               ia.`must_change_password`, ia.`session_version`, ia.`is_active`, ia.`last_login_at`, ia.`password_changed_at`,
                ia.`created_at`, ia.`updated_at`,
                ce.`centre_code`, ce.`centre_name`, ce.`centre_type`, ce.`ownership_type`, ce.`auth_status`, ce.`status` AS centre_status,
                ce.`city`, ce.`state`, ce.`pincode`, ce.`address_line`, ce.`phone`, ce.`email` AS centre_email,
@@ -1183,16 +1232,20 @@ function resetInstituteAccountPassword(int $accountId, int $adminId, ?string $ne
     if (!$acc || ($expectedCentreId > 0 && (int)$acc['centre_id'] !== $expectedCentreId)) {
         return ['success' => false, 'message' => 'Institute account not found.'];
     }
-    $raw = ($newPassword !== null && $newPassword !== '') ? $newPassword : generateSecureTempPassword(12);
-    if (strlen($raw) < 8) {
-        return ['success' => false, 'message' => 'Password must be at least 8 characters.'];
+    $minLen = defined('ACCOUNT_MIN_PASSWORD_LENGTH') ? ACCOUNT_MIN_PASSWORD_LENGTH : 15;
+    $raw = ($newPassword !== null && $newPassword !== '')
+        ? $newPassword
+        : (function_exists('generateCryptographicPassword') ? generateCryptographicPassword(18) : generateSecureTempPassword(18));
+    if (mb_strlen($raw, 'UTF-8') < $minLen) {
+        return ['success' => false, 'message' => "Password must be at least {$minLen} characters."];
     }
     $mustChg = $requireChange ? 1 : 0;
-    $pdo = getPdo();
-    $ok  = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = :mcp, `password_changed_at` = CURRENT_TIMESTAMP WHERE `id` = :id')
-        ->execute([':ph' => password_hash($raw, PASSWORD_DEFAULT), ':mcp' => $mustChg, ':id' => $accountId]);
+    $hash    = function_exists('hashAccountPassword') ? hashAccountPassword($raw) : password_hash($raw, PASSWORD_DEFAULT);
+    $pdo     = getPdo();
+    $ok      = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = :mcp, `session_version` = `session_version` + 1, `password_changed_at` = CURRENT_TIMESTAMP WHERE `id` = :id')
+        ->execute([':ph' => $hash, ':mcp' => $mustChg, ':id' => $accountId]);
     if ($ok && function_exists('logAdminActivity')) {
-        logAdminActivity('institute_password_reset', 'institute_account', $accountId, "Reset password for institute account '{$acc['username']}' ({$acc['centre_code']}).", $adminId > 0 ? $adminId : null);
+        logAdminActivity('institute_password_reset', 'institute_account', $accountId, "Reset password for institute account '{$acc['username']}' ({$acc['centre_code']}). Active sessions invalidated.", $adminId > 0 ? $adminId : null);
     }
     return [
         'success'              => $ok,
@@ -1260,9 +1313,13 @@ function attemptInstituteLogin(string $identifier, string $password): array
         return ['success' => false, 'message' => $msg];
     }
 
-    if (password_needs_rehash((string)$row['password_hash'], PASSWORD_DEFAULT)) {
+    $rehashNeeded = function_exists('accountPasswordNeedsRehash')
+        ? accountPasswordNeedsRehash((string)$row['password_hash'])
+        : password_needs_rehash((string)$row['password_hash'], PASSWORD_DEFAULT);
+    if ($rehashNeeded) {
+        $newHash = function_exists('hashAccountPassword') ? hashAccountPassword($password) : password_hash($password, PASSWORD_DEFAULT);
         $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph WHERE `id` = :id')
-            ->execute([':ph' => password_hash($password, PASSWORD_DEFAULT), ':id' => (int)$row['id']]);
+            ->execute([':ph' => $newHash, ':id' => (int)$row['id']]);
     }
     $pdo->prepare('UPDATE `institute_accounts` SET `last_login_at` = NOW() WHERE `id` = :id')->execute([':id' => (int)$row['id']]);
 
@@ -1272,6 +1329,7 @@ function attemptInstituteLogin(string $identifier, string $password): array
     $_SESSION['institute_account_id']           = (int)$row['id'];
     $_SESSION['institute_centre_id']            = (int)$row['centre_id'];
     $_SESSION['institute_username']             = (string)$row['username'];
+    $_SESSION['institute_session_version']      = (int)($row['session_version'] ?? 1);
     $_SESSION['institute_must_change_password'] = (int)$row['must_change_password'] === 1;
     $_SESSION['institute_last_activity']        = time();
 
@@ -1297,6 +1355,7 @@ function logoutInstituteAccount(): void
         $_SESSION['institute_account_id'],
         $_SESSION['institute_centre_id'],
         $_SESSION['institute_username'],
+        $_SESSION['institute_session_version'],
         $_SESSION['institute_must_change_password'],
         $_SESSION['institute_last_activity']
     );
@@ -1326,16 +1385,26 @@ function logoutInstituteAccount(): void
 
 function changeInstituteAccountPassword(int $accountId, string $currentPassword, string $newPassword, bool $requireCurrent = true): array
 {
-    if ($accountId <= 0 || strlen($newPassword) < 8) {
-        return ['success' => false, 'message' => 'New password must be at least 8 characters long.'];
+    $minLen = defined('ACCOUNT_MIN_PASSWORD_LENGTH') ? ACCOUNT_MIN_PASSWORD_LENGTH : 15;
+    if ($accountId <= 0) {
+        return ['success' => false, 'message' => 'Invalid institute account.'];
+    }
+    if (function_exists('validateNewAccountPassword')) {
+        $pwCheck = validateNewAccountPassword($newPassword, $minLen);
+        if (!$pwCheck['valid']) {
+            return ['success' => false, 'message' => $pwCheck['message']];
+        }
+    } elseif (mb_strlen($newPassword, 'UTF-8') < $minLen) {
+        return ['success' => false, 'message' => "New password must be at least {$minLen} characters long."];
     }
     $pdo  = getPdo();
-    $stmt = $pdo->prepare('SELECT `id`, `username`, `password_hash` FROM `institute_accounts` WHERE `id` = :id LIMIT 1');
+    $stmt = $pdo->prepare('SELECT `id`, `username`, `password_hash`, `must_change_password`, `session_version` FROM `institute_accounts` WHERE `id` = :id LIMIT 1');
     $stmt->execute([':id' => $accountId]);
     $row = $stmt->fetch();
     if (!$row) {
         return ['success' => false, 'message' => 'Account not found.'];
     }
+    $isForced = ((int)($row['must_change_password'] ?? 0) === 1);
     if ($requireCurrent && !password_verify($currentPassword, (string)$row['password_hash'])) {
         return ['success' => false, 'message' => 'Current password is incorrect.'];
     }
@@ -1343,14 +1412,27 @@ function changeInstituteAccountPassword(int $accountId, string $currentPassword,
         return ['success' => false, 'message' => 'New password must be different from your current password.'];
     }
 
-    $ok = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = 0, `password_changed_at` = NOW() WHERE `id` = :id')
-        ->execute([':ph' => password_hash($newPassword, PASSWORD_DEFAULT), ':id' => $accountId]);
+    $newHash    = function_exists('hashAccountPassword') ? hashAccountPassword($newPassword) : password_hash($newPassword, PASSWORD_DEFAULT);
+    $newVersion = (int)($row['session_version'] ?? 1) + 1;
+    $ok = $pdo->prepare('UPDATE `institute_accounts` SET `password_hash` = :ph, `must_change_password` = 0, `session_version` = :sv, `password_changed_at` = NOW() WHERE `id` = :id')
+        ->execute([':ph' => $newHash, ':sv' => $newVersion, ':id' => $accountId]);
     if ($ok) {
         if (isset($_SESSION['institute_account_id']) && (int)$_SESSION['institute_account_id'] === $accountId) {
             $_SESSION['institute_must_change_password'] = false;
+            $_SESSION['institute_session_version']      = $newVersion;
+            if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id(true);
+            }
         }
         if (function_exists('logAdminActivity')) {
-            logAdminActivity('institute_password_changed', 'institute_account', $accountId, "Institute account '{$row['username']}' updated password.", null, (string)$row['username']);
+            logAdminActivity(
+                $isForced ? 'institute_temp_password_changed' : 'institute_password_changed',
+                'institute_account',
+                $accountId,
+                ($isForced ? "Institute account '{$row['username']}' completed required temporary password change." : "Institute account '{$row['username']}' updated password."),
+                null,
+                (string)$row['username']
+            );
         }
     }
     return ['success' => $ok, 'message' => $ok ? 'Password updated successfully.' : 'Failed to update password.'];

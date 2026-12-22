@@ -180,3 +180,49 @@
   - `npm run build` & `npm run verify:build` passed (`1.29s`).
   - **29/29 PASS** (`FAIL=0`) in isolated rolled-back MariaDB transaction tests confirming exact paisa-level reconciliation between Main Admin and Institute financials, unique student counts, revoked cert exclusion, source bucket totals, date filter validation, institute isolation, and SVG rendering with zero `NaN`/`Infinity`.
   - **NOT TESTED:** Live browser visual screenshots across `320px`–`1920px` and live external ACETECH transfer script (see `DASHBOARD_REDESIGN_REPORT.md`).
+
+## 7. Schema Version 20 Update — Account Management & Centralized Delete Permissions (2026-12-22)
+
+- **Migration `020_account_management_and_delete_permissions.php`:** Additive, idempotent upgrade (zero new tables). Extends `users` (`username`, `must_change_password`, `session_version`, `last_login_at`, `password_changed_at`) and `institute_accounts` (`session_version`), and seeds all-disabled safe defaults (`delete_permissions_main_admin`, `delete_permissions_institutes`) in `app_settings`.
+- **New Features:** `admin/settings/account-management.php`, `admin/settings/delete-permissions.php`, `admin/change-password.php`, enhanced `institute/change-password.php` (**My Account**), `functions/account_management.php`, `functions/delete_permissions.php`, and CLI-only `scripts/emergency_admin_recovery.php` + `EMERGENCY_ADMIN_RECOVERY.md`.
+- **Verification Executed (Isolated Test DBs Only):**
+  - `php -l`: **30/30** created/modified PHP files passed (`0` errors).
+  - Vite + Tailwind build (`npm run build`): **PASS** (`1.53s`).
+  - Isolated DB unit & security suite (`acesd_acct_del_test`): **61/61 PASS**.
+  - Live HTTP security & session suite (`acesd_browser_test`): **29/29 PASS** (caught & fixed un-gated JS action-portal flag in `admin/students/index.php`).
+  - Headless Chrome CDP responsive audit (320, 360, 375, 390, 430, 768, 1024, 1366, 1920): **18/18 PASS**, **0** console errors, **0** JS exceptions; **10** screenshots captured.
+  - Full details: `ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT.md`.
+  - **NOT TESTED:** Full production payment/certificate/ACETECH live regression against live DB (prohibited); physical mobile device testing; cPanel deployment.
+  - **PWA Installation:** Pending (not implemented in this task).
+
+---
+
+## 8. Schema Version 21 Update — Complete Delete Permissions Coverage & Settings Redesign (2026-12-22)
+
+- **Migration `021_expand_delete_permissions_defaults.php`:** Additive, idempotent upgrade adding `student_inquiries: false` and `institute_inquiries: false` defaults only if missing (preserves all existing settings).
+- **Complete Inventories:** Main Admin covers **24 actual pages** (6 Delete Supported including **Student Inquiries** & **Institute Inquiries**, 1 Archive Only, 10 Protected, 7 Not Applicable). Institute Admin covers **11 actual pages** (2 real wired Delete Supported modules: `student_inquiries` & eligible active `students`, 5 Protected, 4 Not Applicable).
+- **Redesigned Pages:** `admin/settings/delete-permissions.php` (grouped ACESD list table, client-side filters preserving unsaved state, info modal, concurrency-safe `FOR UPDATE` saves) and `admin/settings/account-management.php` (single-row ACESD table with all actions in the final unclipped `⋮ Actions` column, filters, pagination).
+- **Verification Executed (Isolated DBs Only):** `14/14` `php -l` **PASS**; `npm run build` **PASS** (`1.29s`); `26/26` V2 DB/security/isolation assertions **PASS**; **18/18** Chrome CDP responsive checks (`320–1920px`, `0` overflows, `0` console errors, `0` JS exceptions) **PASS**. Full inventory & screenshots documented in `ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT.md`.
+- **Instant Auto-Save Toggle Update (2026-12-22):** Removed `Save Permissions` and `Cancel Changes` buttons and unsaved-change warnings from `admin/settings/delete-permissions.php`; each toggle now persists immediately via CSRF-protected AJAX POST (`action=toggle_permission`) with live KPI/pill/institute-overview updates, toast feedback, and automatic revert on error (`Disable All` retained with confirmation). Verified: `php -l` **PASS**, `npm run build` **PASS** (`639ms`), headless Chrome CDP isolated test suite **26/26 PASS** (`0` console errors, `0` JS exceptions, `0` overflows at `1366px`/`390px`).
+
+---
+
+## 9. Delete Buttons & Complete Permission Audit Fix (2026-12-22)
+
+- **Confirmed Fixes:**
+  - `admin/centres/index.php`: Added shared `$renderCentreDeleteAction()` helper restoring `Delete Institute` (and `Protected (Cannot Delete)` locked indicator for dependency-linked centres) in Authorized Centres **desktop & mobile** Action dropdowns and General Centres views; added `Portal Account` to Authorized Centres mobile dropdown; explicit `userCanAccess('centres_manage')` check.
+  - `admin/centres/delete.php`: Added strict allowlisted `buildCentresReturnUrl()` preserving `type`, `status`, `auth_status`, `state`, `search`, `page`, and `limit` safely (blocks open redirects).
+  - `admin/students/rejected.php`: Added missing mobile `Delete Inquiry` action and `?deleted=1` flash message.
+  - `admin/students/inquiries.php`: Added `?deleted=1` flash message.
+  - `admin/categories/index.php`: Added explicit `userCanAccess('courses_manage')` check beside delete toggle.
+  - `functions/frontend.php`: Added shared-filename reference check inside `deleteGalleryImage()` before unlinking.
+- **Verification Executed (Isolated `acesd_browser_test` DB):** `6/6` `php -l` **PASS**; headless Chrome CDP complete audit (`cdp_complete_audit.mjs`) **29/29 PASS** (`0` console errors, `0` JS exceptions, `0` overflows at `1366px`/`390px`). Full page-wise matrix and note on Gallery (AJAX endpoint only, no UI page exists): `DELETE_PERMISSIONS_COMPLETE_AUDIT.md`.
+
+---
+
+## 10. Dependency-Aware Deletion & Cascade Record Management (2026-12-22)
+
+- **New Modules:** `functions/record_deletion.php` (registered in `config/bootstrap.php`), `admin/ajax/deletion.php`, `admin/includes/deletion_modal.php` (included via `admin/includes/footer.php`). Zero new DB tables, zero migrations, zero `SET FOREIGN_KEY_CHECKS=0`.
+- **Capabilities:** Complete 34-table InnoDB dependency mapping, deduplicated direct/indirect impact previews with lazy loading, shared-record/ACETECH/certificate/payment protections, single-use server-bound plan tokens with SHA-256 staleness detection, private redacted `AES-256-GCM` recovery snapshots in `storage/private/deletion_backups/`, transactional child-to-parent execution, post-commit reference-checked file cleanup with retry, and redacted audit logging.
+- **Wired Pages:** `admin/centres/index.php`, `admin/students/index.php`, `admin/courses/index.php` (`Archive Course` + `Delete Course`), `admin/categories/index.php` (Uncategorized / Move / Delete Eligible Unused Courses), `admin/students/inquiries.php`, `admin/students/rejected.php`, `admin/centres/applications.php`.
+- **Verification Executed (Isolated `acesd_dep_test` DB):** `12/12` `php -l` **PASS**; `npm run build` **PASS** (`880ms`); backend unit & security suite (`run_dep_unit_tests.php`) **29/29 PASS**; live headless Chrome CDP modal test (`cdp_dep_verify.mjs`) **7/7 PASS** (`0` console errors, `0` JS exceptions, `0` mobile overflow at `390px`). Full report & screenshots: `DEPENDENCY_AWARE_DELETION_REPORT.md`.

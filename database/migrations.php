@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 19;
+const LATEST_SCHEMA_VERSION = 21;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -569,6 +569,14 @@ function getAvailableMigrations(): array
         19 => [
             'name' => '019_numbering_settings_defaults',
             'file' => __DIR__ . '/migrations/019_numbering_settings_defaults.php',
+        ],
+        20 => [
+            'name' => '020_account_management_and_delete_permissions',
+            'file' => __DIR__ . '/migrations/020_account_management_and_delete_permissions.php',
+        ],
+        21 => [
+            'name' => '021_expand_delete_permissions_defaults',
+            'file' => __DIR__ . '/migrations/021_expand_delete_permissions_defaults.php',
         ],
     ];
 }

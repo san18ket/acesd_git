@@ -5,6 +5,7 @@ $requiredPermission = 'institute_applications_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $pdo = getPdo();
+$canDeleteInstInq = isMainAdminDeleteEnabled('institute_inquiries') && userCanAccess('institute_applications_manage');
 $allCourses = $pdo->query("SELECT `id`, COALESCE(NULLIF(`title`, ''), `name`) AS `title`, `course_code`, `status` FROM `courses` WHERE `status` = 1 AND `is_active` = 1 ORDER BY `title` ASC")->fetchAll();
 
 // Handle POST Actions: mark_review, approve, reject
@@ -35,6 +36,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flashSet('inst_app_success', 'Partner application rejected.');
         } else {
             flashSet('inst_app_error', (string)($res['message'] ?? 'Unable to reject application.'));
+        }
+    } elseif ($action === 'delete' && $inquiryId > 0) {
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('institute_inquiries', $actor, $inquiryId);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('institute_inquiries', $inquiryId, $auth['reason'], $actor);
+            flashSet('inst_app_error', $auth['reason']);
+        } else {
+            $res = deleteInstituteInquiry($inquiryId, $adminId);
+            flashSet(!empty($res['success']) ? 'inst_app_success' : 'inst_app_error', (string)($res['message'] ?? 'Operation finished.'));
         }
     } elseif ($action === 'approve' && $inquiryId > 0) {
         $courseIds = array_map('intval', (array)($_POST['course_ids'] ?? []));
@@ -394,6 +405,10 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                                 <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
                                     <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="action-dropdown-item success"><i class="fas fa-building"></i> <span>Open Institute</span></a>
                                 <?php endif; ?>
+                                <?php if ($canDeleteInstInq): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="institute_inquiries" data-id="<?= (int)$r['id'] ?>" data-label="<?= e((string)$r['institute_name']) ?>"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
+                                <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -446,6 +461,10 @@ if (is_string($approvedCredentialsBanner) && $approvedCredentialsBanner !== '') 
                                     data-id="<?= (int)$r['id'] ?>" data-name="<?= e($r['institute_name']) ?>"><i class="fas fa-times-circle"></i> <span>Reject Application</span></button>
                             <?php elseif ($st === 'approved' && !empty($r['centre_id'])): ?>
                                 <a href="details.php?id=<?= (int)$r['centre_id'] ?>" class="action-dropdown-item success"><i class="fas fa-building"></i> <span>Open Institute</span></a>
+                            <?php endif; ?>
+                            <?php if ($canDeleteInstInq): ?>
+                                <div class="action-dropdown-divider"></div>
+                                <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="institute_inquiries" data-id="<?= (int)$r['id'] ?>" data-label="<?= e((string)$r['institute_name']) ?>"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>

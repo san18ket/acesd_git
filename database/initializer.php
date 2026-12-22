@@ -53,6 +53,8 @@ function requiredDatabaseTables(): array
 function getCriticalSchemaColumnsMap(): array
 {
     return [
+        'users'                => ['username', 'must_change_password', 'session_version', 'last_login_at'],
+        'institute_accounts'   => ['session_version'],
         'courses'              => ['course_code', 'roadmap', 'show_fees'],
         'students'             => ['reg_no_unique'],
         'student_courses'      => ['enr_no_unique', 'certification_charge'],

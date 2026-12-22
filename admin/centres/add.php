@@ -64,30 +64,17 @@ $csrf         = ensureCsrfToken();
             <div class="alert alert-danger rounded-2xl mb-4"><?= e($flashError) ?></div>
         <?php endif; ?>
 
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-            <div class="xl:col-span-9">
-                <div class="glass-card">
-                    <?= renderInstituteRegistrationForm([
-                        'action_url'   => 'add.php',
-                        'csrf_token'   => $csrf,
-                        'values'       => $formValues,
-                        'errors'       => $fieldErrors,
-                        'form_error'   => $formError,
-                        'context'      => 'admin',
-                        'cancel_url'   => 'applications.php',
-                        'submit_label' => 'Submit Institute Application',
-                    ]) ?>
-                </div>
-            </div>
-
-            <div class="xl:col-span-3 space-y-4">
-                <div class="glass-card text-xs space-y-3">
-                    <h6 class="font-bold text-sm text-[#002d54] mb-1">Approval Workflow</h6>
-                    <p class="text-slate-600 mb-0">1. Submitted applications enter <strong>Institute Applications</strong> as Pending.</p>
-                    <p class="text-slate-600 mb-0">2. Approving an application generates the unique Centre Code, Portal Login, and Authorized Courses.</p>
-                    <p class="text-slate-600 mb-0">3. Approved institutes immediately appear in Authorized Institutes and student registration.</p>
-                </div>
-            </div>
+        <div class="glass-card">
+            <?= renderInstituteRegistrationForm([
+                'action_url'   => 'add.php',
+                'csrf_token'   => $csrf,
+                'values'       => $formValues,
+                'errors'       => $fieldErrors,
+                'form_error'   => $formError,
+                'context'      => 'admin',
+                'cancel_url'   => 'applications.php',
+                'submit_label' => 'Submit Institute Application',
+            ]) ?>
         </div>
     </div>
 

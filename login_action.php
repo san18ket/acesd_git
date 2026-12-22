@@ -17,6 +17,9 @@ $password = (string)($_POST['password'] ?? '');
 
 $res = attemptAdminLogin($username, $password);
 if ($res['success']) {
+    if (!empty($res['must_change_password'])) {
+        redirect(adminUrl('change-password.php'));
+    }
     redirect(adminUrl('index.php'));
 }
 

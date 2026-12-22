@@ -13,6 +13,8 @@ $allowlist = [
     'delete_course',
     'toggle_centre',
     'delete_student',
+    'delete_student_inquiry',
+    'delete_institute_inquiry',
     'mark_student_certified',
     'revoke_certificate',
     'get_student_courses',
@@ -39,6 +41,8 @@ $permissionMap = [
     'delete_course'             => 'courses_manage',
     'toggle_centre'             => 'centres_manage',
     'delete_student'            => 'students_manage',
+    'delete_student_inquiry'    => 'students_manage',
+    'delete_institute_inquiry'  => 'institute_applications_manage',
     'mark_student_certified'    => 'students_certify',
     'revoke_certificate'        => 'students_certify',
     'get_student_courses'       => 'students_view',
@@ -64,12 +68,20 @@ switch ($action) {
         exit;
 
     case 'delete_gallery':
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'Invalid gallery image']);
+        $id    = (int)($_POST['id'] ?? 0);
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('gallery', $actor, $id);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('gallery', $id, $auth['reason'], $actor);
+            http_response_code($auth['code']);
+            echo json_encode(['success' => false, 'message' => $auth['reason']]);
             exit;
         }
-        echo json_encode(['success' => deleteGalleryImage($id)]);
+        $ok = deleteGalleryImage($id);
+        if ($ok) {
+            logAdminActivity('gallery_deleted', 'gallery', $id, "Deleted gallery image #{$id}.");
+        }
+        echo json_encode(['success' => $ok]);
         exit;
 
     case 'edit_gallery':
@@ -97,9 +109,13 @@ switch ($action) {
         exit;
 
     case 'delete_course':
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'Invalid course']);
+        $id    = (int)($_POST['id'] ?? 0);
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('courses', $actor, $id);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('courses', $id, $auth['reason'], $actor);
+            http_response_code($auth['code']);
+            echo json_encode(['success' => false, 'message' => $auth['reason']]);
             exit;
         }
         $res = deleteOrArchiveCourse($id);
@@ -120,11 +136,47 @@ switch ($action) {
         exit;
 
     case 'delete_student':
-        $id = (int)($_POST['id'] ?? 0);
+        $id    = (int)($_POST['id'] ?? 0);
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('students', $actor, $id);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('students', $id, $auth['reason'], $actor);
+            http_response_code($auth['code']);
+            echo json_encode(['success' => false, 'message' => $auth['reason']]);
+            exit;
+        }
         $res = deleteStudent($id);
         if (!empty($res['success'])) {
             logAdminActivity('student_deleted', 'student', $id, "Deleted student #{$id}.");
         }
+        echo json_encode($res);
+        exit;
+
+    case 'delete_student_inquiry':
+        $id    = (int)($_POST['id'] ?? 0);
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('student_inquiries', $actor, $id);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('student_inquiries', $id, $auth['reason'], $actor);
+            http_response_code($auth['code']);
+            echo json_encode(['success' => false, 'message' => $auth['reason']]);
+            exit;
+        }
+        $res = deleteStudentInquiry($id, (int)($_SESSION['admin_id'] ?? 0), 0);
+        echo json_encode($res);
+        exit;
+
+    case 'delete_institute_inquiry':
+        $id    = (int)($_POST['id'] ?? 0);
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('institute_inquiries', $actor, $id);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('institute_inquiries', $id, $auth['reason'], $actor);
+            http_response_code($auth['code']);
+            echo json_encode(['success' => false, 'message' => $auth['reason']]);
+            exit;
+        }
+        $res = deleteInstituteInquiry($id, (int)($_SESSION['admin_id'] ?? 0));
         echo json_encode($res);
         exit;
 

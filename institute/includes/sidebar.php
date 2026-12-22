@@ -93,7 +93,7 @@ $__instTitle = (string)($__instCentre['centre_name'] ?? 'Institute Portal');
             </a>
             <?php if (!defined('INSTITUTE_IS_DELEGATED') || !INSTITUTE_IS_DELEGATED): ?>
             <a href="<?= e(instituteUrl('change-password.php')) ?>" class="nav-item" id="instNavPwd">
-                <i class="fas fa-key"></i><span>Change Password</span>
+                <i class="fas fa-user-cog"></i><span>My Account</span>
             </a>
             <a href="<?= e(instituteUrl('logout.php')) ?>" class="nav-item mt-2" style="color:#e11d48;">
                 <i class="fas fa-sign-out-alt"></i><span>Logout</span>

@@ -522,6 +522,13 @@ function deleteStudent(int $studentId): array
         return ['success' => false, 'message' => 'Students with certificates cannot be deleted. Certificate records must be preserved.'];
     }
 
+    if (function_exists('checkRecordDeletionEligibility')) {
+        $elig = checkRecordDeletionEligibility('students', $studentId);
+        if (!$elig['eligible']) {
+            return ['success' => false, 'message' => $elig['reason']];
+        }
+    }
+
     $del = $pdo->prepare('DELETE FROM `students` WHERE `id` = :id');
     $ok  = $del->execute([':id' => $studentId]);
     if ($ok && !empty($student['profile_photo'])) {

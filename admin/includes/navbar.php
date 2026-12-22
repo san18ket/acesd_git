@@ -62,6 +62,9 @@ include __DIR__ . '/mobile_topbar.php';
                 <div class="font-bold text-sm text-[#082038]"><?= e($_SESSION['admin_name'] ?? 'Admin') ?></div>
                 <div class="text-xs text-slate-500"><?= e($_SESSION['admin_email'] ?? '') ?></div>
             </div>
+            <a href="<?= e(adminUrl('change-password.php')) ?>" class="pd-item" style="text-decoration:none;">
+                <i class="fas fa-key"></i> My Password
+            </a>
             <a href="<?= e(appUrl('')) ?>" target="_blank" rel="noopener" class="pd-item" style="text-decoration:none;">
                 <i class="fas fa-globe"></i> View Public Portal
             </a>

@@ -137,6 +137,8 @@ $functionModules = [
     'mailer.php',
     'activity_logs.php',
     'auth.php',
+    'account_management.php',
+    'delete_permissions.php',
     'frontend.php',
     'pricing.php',
     'courses.php',
@@ -155,6 +157,7 @@ $functionModules = [
     'partners.php',
     'certificate_requests.php',
     'institute_payments.php',
+    'record_deletion.php',
 ];
 
 foreach ($functionModules as $moduleFile) {

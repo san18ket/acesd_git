@@ -12,7 +12,7 @@ function getCurrentAdmin(): ?array
         return null;
     }
     $pdo  = getPdo();
-    $stmt = $pdo->prepare('SELECT `id`, `name`, `email`, `role`, `is_active` FROM `users` WHERE `id` = :id LIMIT 1');
+    $stmt = $pdo->prepare('SELECT `id`, `name`, COALESCE(NULLIF(`username`, ""), `email`) AS `username`, `email`, `role`, `is_active`, `must_change_password`, `session_version`, `last_login_at`, `password_changed_at` FROM `users` WHERE `id` = :id LIMIT 1');
     $stmt->execute([':id' => $adminId]);
     $row = $stmt->fetch();
     return $row ?: null;
@@ -309,27 +309,38 @@ function attemptAdminLogin(string $username, string $password): array
     }
 
     $pdo  = getPdo();
-    $stmt = $pdo->prepare('SELECT `id`, `name`, `email`, `password`, `role`, `is_active` FROM `users` WHERE (`email` = :u1 OR `name` = :u2) AND `is_active` = 1 LIMIT 1');
+    $stmt = $pdo->prepare('SELECT `id`, `name`, `username`, `email`, `password`, `role`, `is_active`, `must_change_password`, `session_version` FROM `users` WHERE (LOWER(`username`) = LOWER(:u1) OR (`username` IS NULL AND LOWER(`email`) = LOWER(:u2))) AND `is_active` = 1 LIMIT 1');
     $stmt->execute([':u1' => $username, ':u2' => $username]);
     $row = $stmt->fetch();
 
     if ($row && password_verify($password, (string)$row['password'])) {
-        if (password_needs_rehash((string)$row['password'], PASSWORD_DEFAULT)) {
+        $rehashNeeded = function_exists('accountPasswordNeedsRehash')
+            ? accountPasswordNeedsRehash((string)$row['password'])
+            : password_needs_rehash((string)$row['password'], PASSWORD_DEFAULT);
+        if ($rehashNeeded) {
+            $newHash = function_exists('hashAccountPassword') ? hashAccountPassword($password) : password_hash($password, PASSWORD_DEFAULT);
             $pdo->prepare('UPDATE `users` SET `password` = :pw WHERE `id` = :id')
-                ->execute([':pw' => password_hash($password, PASSWORD_DEFAULT), ':id' => (int)$row['id']]);
+                ->execute([':pw' => $newHash, ':id' => (int)$row['id']]);
         }
-        session_regenerate_id(true);
-        $_SESSION['admin_id']      = (int)$row['id'];
-        $_SESSION['admin_name']    = (string)$row['name'];
-        $_SESSION['admin_email']   = (string)$row['email'];
-        $_SESSION['admin_role']    = (string)$row['role'];
-        $_SESSION['last_activity'] = time();
+        $pdo->prepare('UPDATE `users` SET `last_login_at` = NOW() WHERE `id` = :id')
+            ->execute([':id' => (int)$row['id']]);
+        if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+        $_SESSION['admin_id']                   = (int)$row['id'];
+        $_SESSION['admin_name']                 = (string)$row['name'];
+        $_SESSION['admin_username']             = (string)($row['username'] ?: $row['email']);
+        $_SESSION['admin_email']                = (string)$row['email'];
+        $_SESSION['admin_role']                 = (string)$row['role'];
+        $_SESSION['admin_session_version']      = (int)($row['session_version'] ?? 1);
+        $_SESSION['admin_must_change_password'] = ((int)($row['must_change_password'] ?? 0) === 1);
+        $_SESSION['last_activity']              = time();
         resetAuthFailures($attemptsKey, 'admin_login');
         rotateCsrfToken();
         if (function_exists('logAdminActivity')) {
             logAdminActivity('admin_login_success', 'user', (int)$row['id'], 'Administrator signed in.', (int)$row['id'], (string)$row['name']);
         }
-        return ['success' => true];
+        return ['success' => true, 'must_change_password' => ((int)($row['must_change_password'] ?? 0) === 1)];
     }
 
     recordAuthFailure($attemptsKey, 'admin_login', 300);
@@ -347,8 +358,11 @@ function logoutAdmin(): void
     unset(
         $_SESSION['admin_id'],
         $_SESSION['admin_name'],
+        $_SESSION['admin_username'],
         $_SESSION['admin_email'],
         $_SESSION['admin_role'],
+        $_SESSION['admin_session_version'],
+        $_SESSION['admin_must_change_password'],
         $_SESSION['last_activity'],
         $_SESSION['inst_admin_contexts']
     );

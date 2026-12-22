@@ -26,6 +26,38 @@ if (!$currentAdmin || (int)$currentAdmin['is_active'] !== 1) {
     redirect(appUrl('login.php'));
 }
 
+// Enforce immediate server-side session invalidation when credentials are reset or username changed
+$__expectedVer = (int)($currentAdmin['session_version'] ?? 1);
+$__sessionVer  = (int)($_SESSION['admin_session_version'] ?? $__expectedVer);
+if (isset($_SESSION['admin_session_version']) && $__sessionVer !== $__expectedVer) {
+    logoutAdmin();
+    if (function_exists('isJsonRequest') && isJsonRequest()) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Your session has expired because your account credentials changed. Please sign in again.']);
+        exit;
+    }
+    $_SESSION = [];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['login_error'] = 'Your session was signed out because your account credentials were updated. Please sign in again.';
+    }
+    redirect(appUrl('login.php'));
+}
+$_SESSION['admin_session_version'] = $__expectedVer;
+$_SESSION['admin_username']        = (string)($currentAdmin['username'] ?? $currentAdmin['email'] ?? '');
+
+// Enforce mandatory temporary password change on the server before granting access to any protected page
+$__adminScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+if ((int)($currentAdmin['must_change_password'] ?? 0) === 1 && !in_array($__adminScript, ['change-password.php', 'logout.php'], true)) {
+    if (function_exists('isJsonRequest') && isJsonRequest()) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'You must change your temporary password before continuing.']);
+        exit;
+    }
+    redirect(adminUrl('change-password.php'));
+}
+
 if (empty($requiredPermission) || !userCanAccess((string)$requiredPermission)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=utf-8');

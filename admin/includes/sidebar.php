@@ -145,6 +145,12 @@ $__logoSrc  = $__logoUrl;
                     <?php if (userCanAccess('settings_manage')): ?>
                     <a href="<?= e(adminUrl('settings/index.php')) ?>" class="nav-sub-item" id="navSettings"><span class="sub-icon sub-icon-1"><i class="fas fa-cogs"></i></span><span class="sub-label">Runtime Settings</span></a>
                     <?php endif; ?>
+                    <?php if (userCanAccess('users_manage')): ?>
+                    <a href="<?= e(adminUrl('settings/account-management.php')) ?>" class="nav-sub-item" id="navAccountMgmt"><span class="sub-icon sub-icon-4"><i class="fas fa-user-shield"></i></span><span class="sub-label">Account Management</span></a>
+                    <?php endif; ?>
+                    <?php if (userCanAccess('settings_manage')): ?>
+                    <a href="<?= e(adminUrl('settings/delete-permissions.php')) ?>" class="nav-sub-item" id="navDeletePerms"><span class="sub-icon sub-icon-1"><i class="fas fa-shield-halved"></i></span><span class="sub-label">Delete Permissions</span></a>
+                    <?php endif; ?>
                     <?php if (userCanAccess('logs_view')): ?>
                     <a href="<?= e(adminUrl('settings/activity_logs.php')) ?>" class="nav-sub-item" id="navActivityLogs"><span class="sub-icon sub-icon-2"><i class="fas fa-history"></i></span><span class="sub-label">Activity Logs</span></a>
                     <?php endif; ?>

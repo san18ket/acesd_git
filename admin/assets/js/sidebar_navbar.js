@@ -135,6 +135,8 @@ function resolveActiveNav() {
 
   if (path.includes('/reports/'))                     return { group: null, navId: 'navReports' };
   if (path.includes('/notifications/'))               return { group: 'settings', navId: 'navNotifications' };
+  if (path.includes('/settings/account-management.php')) return { group: 'settings', navId: 'navAccountMgmt' };
+  if (path.includes('/settings/delete-permissions.php')) return { group: 'settings', navId: 'navDeletePerms' };
   if (path.includes('/settings/activity_logs.php'))   return { group: 'settings', navId: 'navActivityLogs' };
   if (path.includes('/settings/'))                    return { group: 'settings', navId: 'navSettings' };
 

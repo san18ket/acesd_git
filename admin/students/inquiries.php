@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 
 $adminId   = (int)($_SESSION['admin_id'] ?? 0);
 $csrf      = ensureCsrfToken();
+$canDeleteStudentInq = isMainAdminDeleteEnabled('student_inquiries') && userCanAccess('students_manage');
 
 // ── Handle POST actions ──────────────────────────────────────
 $ajaxError = '';
@@ -72,6 +73,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             header('Location: inquiries.php?' . ($result['success'] ? 'reopened=1' : 'error=' . urlencode($result['message'] ?? 'Error')));
+            exit;
+        }
+
+        if ($action === 'delete') {
+            $iid   = (int)($_POST['inquiry_id'] ?? 0);
+            $actor = currentAdminDeleteActor();
+            $auth  = canDeleteRecord('student_inquiries', $actor, $iid);
+            if (!$auth['allowed']) {
+                logDeniedDeletionAttempt('student_inquiries', $iid, $auth['reason'], $actor);
+                $result = ['success' => false, 'message' => $auth['reason']];
+            } else {
+                $result = deleteStudentInquiry($iid, $adminId, 0);
+            }
+            if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+                while (ob_get_level()) ob_end_clean();
+                http_response_code(!empty($result['success']) ? 200 : ($auth['allowed'] ? 400 : $auth['code']));
+                header('Content-Type: application/json');
+                echo json_encode($result);
+                exit;
+            }
+            header('Location: inquiries.php?' . (!empty($result['success']) ? 'deleted=1' : 'error=' . urlencode((string)($result['message'] ?? 'Error'))));
             exit;
         }
     }
@@ -219,6 +241,7 @@ $flashError   = '';
 if (!empty($_GET['accepted']))  $flashSuccess = 'Registration accepted. Student ID: ' . htmlspecialchars($_GET['sid'] ?? '');
 if (!empty($_GET['rejected']))  $flashSuccess = 'Registration rejected.';
 if (!empty($_GET['reopened']))  $flashSuccess = 'Inquiry reopened successfully.';
+if (!empty($_GET['deleted']))   $flashSuccess = 'Student inquiry deleted permanently.';
 if (!empty($_GET['error']))     $flashError   = htmlspecialchars($_GET['error']);
 if ($ajaxError)                 $flashError   = $ajaxError;
 
@@ -467,6 +490,9 @@ $canManage = userCanAccess('students_manage');
                                 } elseif ($rowStatus === 'Rejected' && $canManage) {
                                     $inqItems .= '<button type="button" class="action-dropdown-item warning btn-reopen" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-redo"></i> <span>Reopen Inquiry</span></button>';
                                 }
+                                if ($canDeleteStudentInq) {
+                                    $inqItems .= '<div class="action-dropdown-divider"></div><button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="student_inquiries" data-id="' . $iid . '" data-label="' . e((string)($row['full_name'] ?? 'Inquiry')) . '"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>';
+                                }
                                 echo renderListingActionMenuWrap($inqItems);
                                 ?>
                             </td>
@@ -559,6 +585,9 @@ $canManage = userCanAccess('students_manage');
                                 $inqMobItems .= '<a href="index.php?search=' . urlencode((string)($row['mobile'] ?? '')) . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>';
                             } elseif ($rowStatus === 'Rejected' && $canManage) {
                                 $inqMobItems .= '<button type="button" class="action-dropdown-item warning btn-reopen" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-redo"></i> <span>Reopen Inquiry</span></button>';
+                            }
+                            if ($canDeleteStudentInq) {
+                                $inqMobItems .= '<div class="action-dropdown-divider"></div><button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="student_inquiries" data-id="' . $iid . '" data-label="' . e((string)($row['full_name'] ?? 'Inquiry')) . '"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>';
                             }
                             echo renderListingActionMenuWrap($inqMobItems);
                             ?>

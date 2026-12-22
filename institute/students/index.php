@@ -3,14 +3,30 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 
+$canDeleteInstStudents = isInstituteDeleteEnabled(INSTITUTE_CENTRE_ID, 'students') && !instituteIsReadOnly();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     instituteAssertWritable(instituteUrl('students/index.php'));
     if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
         flashSet('inst_stu_err', 'Security token invalid or expired.');
     } else {
-        $act  = (string)($_POST['action'] ?? '');
-        $scId = (int)($_POST['student_course_id'] ?? 0);
-        if ($scId <= 0) {
+        $act   = (string)($_POST['action'] ?? '');
+        $scId  = (int)($_POST['student_course_id'] ?? 0);
+        $stuId = (int)($_POST['student_id'] ?? 0);
+        if ($act === 'delete_student') {
+            $actor = currentInstituteDeleteActor();
+            $auth  = canDeleteRecord('students', $actor, $stuId);
+            if (!$auth['allowed']) {
+                logDeniedDeletionAttempt('students', $stuId, $auth['reason'], $actor);
+                flashSet('inst_stu_err', $auth['reason']);
+            } else {
+                $res = deleteStudent($stuId);
+                if (!empty($res['success'])) {
+                    logAdminActivity('student_deleted', 'student', $stuId, "Institute (Centre #" . INSTITUTE_CENTRE_ID . ") deleted eligible student {$auth['identifier']} (ID #{$stuId}).", null);
+                }
+                flashSet(!empty($res['success']) ? 'inst_stu_ok' : 'inst_stu_err', (string)($res['message'] ?? 'Operation completed.'));
+            }
+        } elseif ($scId <= 0) {
             flashSet('inst_stu_err', 'Invalid enrollment selection.');
         } elseif ($act === 'mark_complete') {
             $res = markInstituteCourseCompleted(
@@ -306,6 +322,15 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                         <button type="submit" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></button>
                                     </form>
                                 <?php endif; ?>
+                                <?php if ($st === 'active' && $canDeleteInstStudents): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <form method="POST" class="m-0" onsubmit="return confirm('Delete this eligible uncertified student record? Certified, request-linked, and ACETECH records are protected.');">
+                                        <?= instituteCsrfField() ?>
+                                        <input type="hidden" name="action" value="delete_student" />
+                                        <input type="hidden" name="student_id" value="<?= (int)$r['student_db_id'] ?>" />
+                                        <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
+                                    </form>
+                                <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -372,6 +397,15 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
                                     <input type="hidden" name="action" value="request_certificate" />
                                     <input type="hidden" name="student_course_id" value="<?= (int)$r['student_course_id'] ?>" />
                                     <button type="submit" class="action-dropdown-item view"><i class="fas fa-paper-plane"></i> <span>Request Certificate</span></button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($st === 'active' && $canDeleteInstStudents): ?>
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST" class="m-0" onsubmit="return confirm('Delete this eligible uncertified student record?');">
+                                    <?= instituteCsrfField() ?>
+                                    <input type="hidden" name="action" value="delete_student" />
+                                    <input type="hidden" name="student_id" value="<?= (int)$r['student_db_id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
                                 </form>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>

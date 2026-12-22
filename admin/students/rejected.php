@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../functions/inquiries.php';
 $csrf      = ensureCsrfToken();
 $adminId   = (int)($_SESSION['admin_id'] ?? 0);
 $canManage = userCanAccess('students_manage');
+$canDeleteStudentInq = isMainAdminDeleteEnabled('student_inquiries') && $canManage;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
     if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
@@ -23,6 +24,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         } else {
             header('Location: rejected.php?error=' . urlencode((string)($result['message'] ?? 'Unable to reopen inquiry.')));
         }
+        exit;
+    }
+    if ($act === 'delete' && $iid > 0) {
+        $actor = currentAdminDeleteActor();
+        $auth  = canDeleteRecord('student_inquiries', $actor, $iid);
+        if (!$auth['allowed']) {
+            logDeniedDeletionAttempt('student_inquiries', $iid, $auth['reason'], $actor);
+            header('Location: rejected.php?error=' . urlencode($auth['reason']));
+            exit;
+        }
+        $result = deleteStudentInquiry($iid, $adminId, 0);
+        header('Location: rejected.php?' . (!empty($result['success']) ? 'deleted=1' : 'error=' . urlencode((string)($result['message'] ?? 'Unable to delete inquiry.'))));
         exit;
     }
 }
@@ -64,7 +77,9 @@ $stats      = getInquiryStats();
 $courses    = getAllActiveCourses();
 $centres    = getPdo()->query('SELECT `id`, `centre_name`, `centre_code` FROM `centres` ORDER BY `centre_name` ASC')->fetchAll();
 
-$flashOk  = !empty($_GET['reopened']) ? 'Student inquiry reopened and moved back to Pending Student Inquiries.' : '';
+$flashOk  = !empty($_GET['reopened'])
+    ? 'Student inquiry reopened and moved back to Pending Student Inquiries.'
+    : (!empty($_GET['deleted']) ? 'Rejected student inquiry deleted permanently.' : '');
 $flashErr = trim((string)($_GET['error'] ?? ''));
 
 $rejKpiCards = [
@@ -308,6 +323,10 @@ $rejQueryParams = [
                                         <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
                                         <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen Inquiry</span></button>
                                     </form>
+                                    <?php if ($canDeleteStudentInq): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="student_inquiries" data-id="<?= (int)$row['id'] ?>" data-label="<?= e((string)$row['full_name']) ?>"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
+                                    <?php endif; ?>
                                     <?= renderListingActionMenuWrap((string)ob_get_clean());
                                 else: ?>
                                     <span class="text-xs text-slate-400">&mdash;</span>
@@ -379,6 +398,10 @@ $rejQueryParams = [
                                 <input type="hidden" name="inquiry_id" value="<?= (int)$row['id'] ?>" />
                                 <button type="submit" class="action-dropdown-item warning"><i class="fas fa-undo"></i> <span>Reopen Inquiry</span></button>
                             </form>
+                            <?php if ($canDeleteStudentInq): ?>
+                            <div class="action-dropdown-divider"></div>
+                            <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="student_inquiries" data-id="<?= (int)$row['id'] ?>" data-label="<?= e((string)$row['full_name']) ?>"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
+                            <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                         <?php endif; ?>

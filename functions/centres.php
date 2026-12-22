@@ -403,6 +403,12 @@ function deleteOrDeactivateCentre(int $id, bool $permanent = false): array
     }
     $pdo = getPdo();
     if ($permanent) {
+        if (function_exists('checkRecordDeletionEligibility')) {
+            $elig = checkRecordDeletionEligibility('institutes', $id);
+            if (!$elig['eligible']) {
+                return ['success' => false, 'message' => $elig['reason']];
+            }
+        }
         $stmt = $pdo->prepare('DELETE FROM `centres` WHERE `id` = :id');
         $ok   = $stmt->execute([':id' => $id]);
         return ['success' => $ok, 'message' => $ok ? 'Location deleted.' : 'Delete failed.'];

@@ -56,7 +56,7 @@ $__csrfToken  = ensureCsrfToken();
                 <a href="<?= e(instituteUrl('profile/index.php')) ?>" class="mv-menu-item"><span class="mv-menu-item-label">Institute Profile</span></a>
                 <a href="<?= e(instituteUrl('profile/authorization-certificate.php')) ?>" class="mv-menu-item"><span class="mv-menu-item-label">Authorization Certificate</span></a>
                 <?php if (!INSTITUTE_IS_DELEGATED): ?>
-                <a href="<?= e(instituteUrl('change-password.php')) ?>" class="mv-menu-item"><span class="mv-menu-item-label">Change Password</span></a>
+                <a href="<?= e(instituteUrl('change-password.php')) ?>" class="mv-menu-item"><span class="mv-menu-item-label">My Account</span></a>
                 <a href="<?= e(instituteUrl('logout.php')) ?>" class="mv-menu-item mv-logout-link"><span class="mv-menu-item-label is-danger-label">Logout</span></a>
                 <?php endif; ?>
             </div>
@@ -102,7 +102,7 @@ $__csrfToken  = ensureCsrfToken();
                 <a href="<?= e(instituteUrl('profile/index.php')) ?>" class="pd-item" style="text-decoration:none;"><i class="fas fa-building"></i> Institute Profile</a>
                 <a href="<?= e(instituteUrl('profile/authorization-certificate.php')) ?>" class="pd-item" style="text-decoration:none;"><i class="fas fa-certificate"></i> Auth Certificate</a>
                 <?php if (!INSTITUTE_IS_DELEGATED): ?>
-                <a href="<?= e(instituteUrl('change-password.php')) ?>" class="pd-item" style="text-decoration:none;"><i class="fas fa-key"></i> Change Password</a>
+                <a href="<?= e(instituteUrl('change-password.php')) ?>" class="pd-item" style="text-decoration:none;"><i class="fas fa-user-cog"></i> My Account</a>
                 <hr class="gradient-hr m-0" />
                 <a href="<?= e(instituteUrl('logout.php')) ?>" class="pd-item" style="color: #e11d48; text-decoration:none;"><i class="fas fa-sign-out-alt"></i> Logout</a>
                 <?php endif; ?>

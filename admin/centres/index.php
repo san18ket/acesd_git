@@ -2,6 +2,8 @@
 $requiredPermission = 'centres_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
 
+$canDeleteInstitutes = isMainAdminDeleteEnabled('institutes') && userCanAccess('centres_manage');
+
 $page       = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw   = (int)($_GET['limit'] ?? 15);
 $limit      = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 15;
@@ -186,6 +188,28 @@ $resetUrl = $isAuthCentresView ? adminUrl('centres/index.php?type=authorised_cen
 $flashSuccess = flashGet('centres_success');
 $flashError   = flashGet('centres_error');
 $csrf         = ensureCsrfToken();
+
+// Build allowlisted hidden return fields so delete.php redirects back to the exact filtered listing
+$centreReturnHiddenHtml =
+    '<input type="hidden" name="return_type" value="' . e($type) . '" />'
+    . '<input type="hidden" name="return_status" value="' . e($status) . '" />'
+    . '<input type="hidden" name="return_auth_status" value="' . e($authStatus) . '" />'
+    . '<input type="hidden" name="return_state" value="' . e($state) . '" />'
+    . '<input type="hidden" name="return_search" value="' . e($search) . '" />'
+    . '<input type="hidden" name="return_page" value="' . (int)$page . '" />'
+    . '<input type="hidden" name="return_limit" value="' . (int)$limit . '" />';
+
+// Shared renderer for Dependency-Aware Delete Institute / Location action across desktop & mobile (both views)
+$renderCentreDeleteAction = static function (int $lid, array $loc, bool $isAuthLabel) use ($canDeleteInstitutes): string {
+    if (!$canDeleteInstitutes) {
+        return '';
+    }
+    $label = $isAuthLabel ? 'Delete Institute' : 'Delete Location';
+    $cName = trim((string)($loc['centre_name'] ?? 'Record #' . $lid));
+    return '<div class="action-dropdown-divider"></div>'
+        . '<button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="institutes" data-id="' . $lid . '" data-label="' . e($cName) . '" data-mode="cascade">'
+        . '<i class="fas fa-trash-alt"></i> <span>' . e($label) . '</span></button>';
+};
 ?>
 <!doctype html>
 <html lang="en">
@@ -459,6 +483,7 @@ $csrf         = ensureCsrfToken();
                                 <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
                                 <a href="details.php?id=<?= $lid ?>&amp;tab=account" class="action-dropdown-item view"><i class="fas fa-user-shield"></i> <span>Portal Account</span></a>
                                 <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Centre</span></a>
+                                <?= $renderCentreDeleteAction($lid, $loc, true) ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -531,7 +556,9 @@ $csrf         = ensureCsrfToken();
                                 <div class="action-dropdown-divider"></div>
                             <?php endif; ?>
                             <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
+                            <a href="details.php?id=<?= $lid ?>&amp;tab=account" class="action-dropdown-item view"><i class="fas fa-user-shield"></i> <span>Portal Account</span></a>
                             <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Centre</span></a>
+                            <?= $renderCentreDeleteAction($lid, $loc, true) ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
@@ -603,13 +630,7 @@ $csrf         = ensureCsrfToken();
                                     <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
                                 <?php endif; ?>
                                 <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Location</span></a>
-                                <div class="action-dropdown-divider"></div>
-                                <form method="POST" action="delete.php">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="id" value="<?= $lid ?>" />
-                                    <input type="hidden" name="mode" value="delete" />
-                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash-alt"></i> <span>Delete Location</span></button>
-                                </form>
+                                <?= $renderCentreDeleteAction($lid, $loc, false) ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -656,13 +677,7 @@ $csrf         = ensureCsrfToken();
                                 <a href="details.php?id=<?= $lid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Institute Details</span></a>
                             <?php endif; ?>
                             <a href="edit.php?id=<?= $lid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Location</span></a>
-                            <div class="action-dropdown-divider"></div>
-                            <form method="POST" action="delete.php">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="id" value="<?= $lid ?>" />
-                                <input type="hidden" name="mode" value="delete" />
-                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash-alt"></i> <span>Delete Location</span></button>
-                            </form>
+                            <?= $renderCentreDeleteAction($lid, $loc, false) ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
                     </div>
@@ -693,6 +708,27 @@ $csrf         = ensureCsrfToken();
             csrfToken: CSRF_TOKEN
         });
     }
+
+    document.addEventListener('submit', function (e) {
+        const form = e.target.closest('.js-centre-delete-form');
+        if (!form) return;
+        const msg = form.getAttribute('data-confirm-msg') || 'Permanently delete this record?';
+        if (!window.confirm(msg)) {
+            e.preventDefault();
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-protected-centre-info');
+        if (!btn) return;
+        e.preventDefault();
+        const reason = btn.getAttribute('data-reason') || 'This institute has linked historical records and cannot be permanently deleted.';
+        if (typeof adminShowToast === 'function') {
+            adminShowToast('error', reason, 4500);
+        } else {
+            window.alert(reason);
+        }
+    });
     </script>
 </body>
 </html>

@@ -2,6 +2,8 @@
 $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
 
+$canDeleteStudents = isMainAdminDeleteEnabled('students') && userCanAccess('students_manage');
+
 $page           = max(1, (int)($_GET['page'] ?? 1));
 $limitRaw       = (int)($_GET['limit'] ?? 25);
 $limit          = in_array($limitRaw, [10, 15, 20, 25, 50, 100], true) ? $limitRaw : 25;
@@ -700,7 +702,7 @@ foreach ($list['rows'] as $row) {
                                 'is_certified'   => (bool)$c['is_certified'],
                                 'certificate_id' => $c['certificate_id'] ?? '',
                             ], $certData),
-                            'canDelete'    => !$isCert && !$isPartial,
+                            'canDelete'    => $canDeleteStudents,
                             'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
                             'certList'     => array_map(fn($c) => [
                                 'course_id'      => (int)$c['course_id'],
@@ -781,9 +783,9 @@ foreach ($list['rows'] as $row) {
                                         <?php endforeach; ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
-                                <?php if (!$isCert && !$isPartial && userCanAccess('students_manage')): ?>
+                                <?php if ($canDeleteStudents): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <button type="button" class="action-dropdown-item danger" onclick="deleteStudent(<?= $sid ?>, '<?= $escapedStuName ?>')"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
+                                    <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="students" data-id="<?= $sid ?>" data-label="<?= e((string)($stu['full_name'] ?? 'Student')) ?>"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
                                 <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
@@ -828,7 +830,7 @@ foreach ($list['rows'] as $row) {
                             'is_certified'   => (bool)$c['is_certified'],
                             'certificate_id' => $c['certificate_id'] ?? '',
                         ], $certData),
-                        'canDelete'    => !$isCert && !$isPartial,
+                        'canDelete'    => $canDeleteStudents,
                         'showVCert'    => $isCert || $isPartial || !empty($certifiedList),
                         'certList'     => array_map(fn($c) => [
                             'course_id'      => (int)$c['course_id'],
@@ -987,9 +989,9 @@ foreach ($list['rows'] as $row) {
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             <?php endif; ?>
-                            <?php if (!$isCert && !$isPartial && userCanAccess('students_manage')): ?>
+                            <?php if ($canDeleteStudents): ?>
                                 <div class="action-dropdown-divider"></div>
-                                <button type="button" class="action-dropdown-item danger" onclick="deleteStudent(<?= $sid ?>, '<?= $escapedStuName ?>')"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
+                                <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="students" data-id="<?= $sid ?>" data-label="<?= e((string)($stu['full_name'] ?? 'Student')) ?>"><i class="fas fa-trash"></i> <span>Delete Student</span></button>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>
@@ -1093,16 +1095,22 @@ foreach ($list['rows'] as $row) {
             <div style="width:56px;height:56px;background:#fee2e2;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
                 <i class="fas fa-trash" style="font-size:1.4rem;color:#b91c1c;"></i>
             </div>
-            <h5 class="font-bold mb-1">Delete Student</h5>
-            <p class="text-slate-500 text-xs mb-0">Are you sure you want to delete <strong id="deleteName"></strong>? This cannot be undone.</p>
+            <h5 class="font-bold mb-1">Confirm Delete Student</h5>
+            <p class="text-slate-500 text-xs mb-1">Are you sure you want to delete <strong id="deleteName"></strong>?</p>
+            <p class="text-[11px] font-mono text-slate-600 mb-0" id="deleteStuIdentWrap" style="display:none;">Identifier: <strong id="deleteStuIdent"></strong></p>
+            <p class="text-rose-700 text-[11px] mt-1 mb-0">This permanently removes the eligible student record. Certified, payment-linked, and ACETECH records are blocked on the server.</p>
         </div>
         <form method="POST" action="delete.php">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
             <input type="hidden" name="student_id" id="deleteStudentId">
+            <div class="mb-3 text-left">
+                <label for="deleteReasonInput" class="block text-[11px] font-bold text-slate-700 mb-1">Reason for Deletion (logged)</label>
+                <input type="text" id="deleteReasonInput" name="delete_reason" maxlength="250" placeholder="e.g. Duplicate uncertified entry" style="width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;font-size:.82rem;" />
+            </div>
             <div class="flex gap-2 justify-center">
                 <button type="button" onclick="closeDeleteModal()" style="padding:10px 20px;border-radius:10px;background:#f3f4f6;border:none;font-weight:600;cursor:pointer;">Cancel</button>
-                <button type="submit" name="confirm_delete" value="1" style="padding:10px 20px;border-radius:10px;background:linear-gradient(135deg,#ef4444,#b91c1c);border:none;color:#fff;font-weight:700;cursor:pointer;">
-                    <i class="fas fa-trash mr-1"></i> Delete
+                <button type="submit" name="confirm_delete" value="1" style="padding:10px 20px;border-radius:10px;background:#b91c1c;border:none;color:#fff;font-weight:700;cursor:pointer;">
+                    <i class="fas fa-trash mr-1"></i> Delete Record
                 </button>
             </div>
         </form>
@@ -1259,12 +1267,14 @@ function openActionPortal(btn) {
         }
     }
 
+    <?php if ($canDeleteStudents): ?>
     if (a.canDelete) {
         html += `<div class="ap-divider"></div>
-        <button class="ap-item ap-del" onclick="deleteStudent(${a.sid},'${esc(a.name)}');closeAllPortals();">
+        <button class="ap-item ap-del" onclick="deleteStudent(${a.sid},'${esc(a.name)}','${esc(a.stuCode || '')}');closeAllPortals();">
             <span class="ap-icon ap-icon-del"><i class="fas fa-trash"></i></span> Delete Student
         </button>`;
     }
+    <?php endif; ?>
 
     document.getElementById('actionPortalItems').innerHTML = html;
     portal.classList.add('open');
@@ -1651,9 +1661,25 @@ if (certifyForm) {
 }
 
 // ── Delete Modal ──────────────────────────────────────────────
-function deleteStudent(id, name) {
+function deleteStudent(id, name, ident) {
+    if (window.AcesdDeleteModal) {
+        window.AcesdDeleteModal.open({ entity: 'students', id: Number(id || 0), label: name || ident || '' });
+        return;
+    }
     document.getElementById('deleteStudentId').value    = id;
     document.getElementById('deleteName').textContent   = name;
+    const identWrap = document.getElementById('deleteStuIdentWrap');
+    const identEl   = document.getElementById('deleteStuIdent');
+    if (identWrap && identEl) {
+        if (ident) {
+            identEl.textContent = ident;
+            identWrap.style.display = 'block';
+        } else {
+            identWrap.style.display = 'none';
+        }
+    }
+    const reasonEl = document.getElementById('deleteReasonInput');
+    if (reasonEl) reasonEl.value = '';
     document.getElementById('deleteModal').style.display = 'flex';
 }
 function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }

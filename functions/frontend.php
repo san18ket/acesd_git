@@ -105,7 +105,11 @@ function deleteGalleryImage(int $id): bool
     $ok  = $del->execute([':id' => $id]);
 
     if ($ok && $row && !empty($row['image'])) {
-        safeUnlinkUpload('gallery', (string)$row['image']);
+        $refStmt = $pdo->prepare('SELECT COUNT(*) FROM `gallery` WHERE `image` = :img AND `id` != :id');
+        $refStmt->execute([':img' => (string)$row['image'], ':id' => $id]);
+        if ((int)$refStmt->fetchColumn() === 0) {
+            safeUnlinkUpload('gallery', (string)$row['image']);
+        }
     }
     return $ok;
 }

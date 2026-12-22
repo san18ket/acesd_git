@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 
+$canDeleteInstStuInq = isInstituteDeleteEnabled(INSTITUTE_CENTRE_ID, 'student_inquiries') && !instituteIsReadOnly();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     instituteAssertWritable(instituteUrl('students/inquiries.php'));
     if (!verifyCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
@@ -36,6 +38,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flashSet(!empty($res['success']) ? 'inst_inq_ok' : 'inst_inq_err',
                 !empty($res['success']) ? 'Student inquiry rejected and moved to Rejected Students.' : (string)($res['message'] ?? 'Unable to reject inquiry.')
             );
+        } elseif ($act === 'delete' && $iid > 0) {
+            $actor = currentInstituteDeleteActor();
+            $auth  = canDeleteRecord('student_inquiries', $actor, $iid);
+            if (!$auth['allowed']) {
+                logDeniedDeletionAttempt('student_inquiries', $iid, $auth['reason'], $actor);
+                flashSet('inst_inq_err', $auth['reason']);
+            } else {
+                $res = deleteStudentInquiry($iid, 0, INSTITUTE_CENTRE_ID);
+                flashSet(!empty($res['success']) ? 'inst_inq_ok' : 'inst_inq_err', (string)($res['message'] ?? 'Operation completed.'));
+            }
         }
     }
     header('Location: ' . instituteUrl('students/inquiries.php'));
@@ -236,6 +248,15 @@ $flashErr = flashGet('inst_inq_err');
                                 <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
                                     <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>
                                 <?php endif; ?>
+                                <?php if ($st !== 'Accepted' && $canDeleteInstStuInq): ?>
+                                    <div class="action-dropdown-divider"></div>
+                                    <form method="POST" onsubmit="return confirm('Delete this unapproved student inquiry?');">
+                                        <?= instituteCsrfField() ?>
+                                        <input type="hidden" name="action" value="delete" />
+                                        <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                        <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
+                                    </form>
+                                <?php endif; ?>
                                 <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                             </td>
                         </tr>
@@ -290,6 +311,15 @@ $flashErr = flashGet('inst_inq_err');
                                 </form>
                             <?php elseif ($st === 'Accepted' && !empty($r['approved_student_id'])): ?>
                                 <a href="<?= e(instituteUrl('students/view.php?id=' . (int)$r['approved_student_id'])) ?>" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>
+                            <?php endif; ?>
+                            <?php if ($st !== 'Accepted' && $canDeleteInstStuInq): ?>
+                                <div class="action-dropdown-divider"></div>
+                                <form method="POST" onsubmit="return confirm('Delete this unapproved student inquiry?');">
+                                    <?= instituteCsrfField() ?>
+                                    <input type="hidden" name="action" value="delete" />
+                                    <input type="hidden" name="inquiry_id" value="<?= (int)$r['id'] ?>" />
+                                    <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Inquiry</span></button>
+                                </form>
                             <?php endif; ?>
                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                         </div>

@@ -625,3 +625,63 @@ function getInquiryStats(int $scopeCentreId = 0): array
     }
     return $stats;
 }
+
+/**
+ * Safely delete an eligible unapproved student inquiry (Pending or Rejected only).
+ * Accepted inquiries, linked students, and ACETECH records are strictly protected.
+ */
+function deleteStudentInquiry(int $inquiryId, int $adminId = 0, int $scopeCentreId = 0): array
+{
+    if ($inquiryId <= 0) {
+        return ['success' => false, 'message' => 'Invalid inquiry ID.'];
+    }
+    $pdo = getPdo();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT `id`, `application_no`, `centre_id`, `full_name`, `status`, `approved_student_id`, `registration_source`, `profile_photo` FROM `student_inquiries` WHERE `id` = :id LIMIT 1 FOR UPDATE');
+        $stmt->execute([':id' => $inquiryId]);
+        $inq = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$inq) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Student inquiry not found.'];
+        }
+        if ($scopeCentreId > 0 && (int)($inq['centre_id'] ?? 0) !== $scopeCentreId) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Access denied: inquiry does not belong to your institute.'];
+        }
+        if (($inq['status'] ?? '') === 'Accepted' || !empty($inq['approved_student_id'])) {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'Accepted inquiries are linked to enrolled student records and cannot be deleted.'];
+        }
+        if (strtolower((string)($inq['registration_source'] ?? '')) === 'acetech') {
+            $pdo->rollBack();
+            return ['success' => false, 'message' => 'ACETECH-linked inquiries are protected and cannot be deleted.'];
+        }
+
+        $pdo->prepare('DELETE FROM `student_inquiry_courses` WHERE `inquiry_id` = :id')->execute([':id' => $inquiryId]);
+        $pdo->prepare('DELETE FROM `student_inquiries` WHERE `id` = :id')->execute([':id' => $inquiryId]);
+        $pdo->commit();
+
+        if (!empty($inq['profile_photo']) && function_exists('safeUnlinkUpload')) {
+            safeUnlinkUpload('students', (string)$inq['profile_photo']);
+        }
+        if (function_exists('logAdminActivity')) {
+            $actorNote = $scopeCentreId > 0 ? "by institute #{$scopeCentreId}" : 'by main admin';
+            logAdminActivity(
+                'student_inquiry_deleted',
+                'student_inquiry',
+                $inquiryId,
+                "Deleted unapproved student inquiry {$inq['application_no']} ({$inq['full_name']}) {$actorNote}.",
+                $adminId > 0 ? $adminId : null
+            );
+        }
+        return ['success' => true, 'message' => 'Student inquiry deleted successfully.'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('deleteStudentInquiry failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to delete student inquiry.'];
+    }
+}

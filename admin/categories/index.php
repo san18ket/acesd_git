@@ -38,18 +38,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Unable to update category visibility.';
         } elseif ($action === 'delete_category') {
             $catId = (int)($_POST['category_id'] ?? 0);
-            $res   = deleteCourseCategory($catId);
-            if (!empty($res['success'])) {
-                flashSet('categories_success', (string)$res['message']);
-                redirect('index.php');
+            $actor = currentAdminDeleteActor();
+            $auth  = canDeleteRecord('course_categories', $actor, $catId);
+            if (!$auth['allowed']) {
+                logDeniedDeletionAttempt('course_categories', $catId, $auth['reason'], $actor);
+                $error = $auth['reason'];
+            } else {
+                $res = deleteCourseCategory($catId);
+                if (!empty($res['success'])) {
+                    flashSet('categories_success', (string)$res['message']);
+                    redirect('index.php');
+                }
+                $error = (string)($res['message'] ?? 'Unable to delete category.');
             }
-            $error = (string)($res['message'] ?? 'Unable to delete category.');
         }
     }
 }
 
-$categories   = getCourseCategories(false);
-$flashSuccess = flashGet('categories_success');
+$categories         = getCourseCategories(false);
+$canDeleteCategory  = isMainAdminDeleteEnabled('course_categories') && userCanAccess('courses_manage');
+$flashSuccess       = flashGet('categories_success');
 $formName     = $editCat ? (string)$editCat['name'] : '';
 $csrf         = ensureCsrfToken();
 
@@ -184,13 +192,10 @@ $catKpiCards = [
                                                     <span><?= $isActive ? 'Hide Category' : 'Activate Category' ?></span>
                                                 </button>
                                             </form>
+                                            <?php if ($canDeleteCategory): ?>
                                             <div class="action-dropdown-divider"></div>
-                                            <form method="POST">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="delete_category" />
-                                                <input type="hidden" name="category_id" value="<?= $catId ?>" />
-                                                <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
-                                            </form>
+                                            <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="course_categories" data-id="<?= $catId ?>" data-label="<?= e((string)$cat['name']) ?>" data-mode="detach"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
+                                            <?php endif; ?>
                                             <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                         </td>
                                     </tr>
@@ -226,13 +231,10 @@ $catKpiCards = [
                                 <div class="mv-card-actions justify-end">
                                     <?php ob_start(); ?>
                                     <a href="index.php?edit=<?= $catId ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Category</span></a>
+                                    <?php if ($canDeleteCategory): ?>
                                     <div class="action-dropdown-divider"></div>
-                                    <form method="POST">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="action" value="delete_category" />
-                                        <input type="hidden" name="category_id" value="<?= $catId ?>" />
-                                        <button type="submit" class="action-dropdown-item danger"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
-                                    </form>
+                                    <button type="button" class="action-dropdown-item danger" data-acesd-delete="1" data-entity="course_categories" data-id="<?= $catId ?>" data-label="<?= e((string)$cat['name']) ?>" data-mode="detach"><i class="fas fa-trash"></i> <span>Delete Category</span></button>
+                                    <?php endif; ?>
                                     <?= renderListingActionMenuWrap((string)ob_get_clean()) ?>
                                 </div>
                             </div>
