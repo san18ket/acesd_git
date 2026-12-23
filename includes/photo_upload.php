@@ -51,7 +51,7 @@ if (!function_exists('renderPhotoUploadComponent')) {
         ob_start();
         ?>
         <div class="acesd-photo-field" data-photo-widget="<?= e($idPrefix) ?>" data-max-bytes="2097152" data-idle-title="<?= e($dropIdleText) ?>">
-            <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 mb-2">
                 <label for="<?= e($inputId) ?>" class="block text-xs font-bold tracking-[0.06em] text-[#002d54] uppercase mb-0">
                     <?= e($label) ?><?= $required ? ' <span class="text-rose-600">*</span>' : ' <span class="text-[11px] font-medium normal-case text-slate-400">(Optional)</span>' ?>
                 </label>

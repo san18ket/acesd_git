@@ -54,917 +54,863 @@ $courseViewItems = buildCourseCardItems($activeCourses);
     <title><?= e($siteName) ?> — CSE Online Tuition &amp; Accredited Certification</title>
     <meta name="description" content="Online Computer Science tuition batches, practical labs, full syllabuses, and verifiable certification from ACESD (Reg. No. E-3864)." />
     <link rel="canonical" href="<?= e(appFullUrl('')) ?>" />
+    <meta name="theme-color" content="#0B1F3A" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <?= renderViteAssets(['assets/src/css/public.css', 'assets/src/js/public.js']) ?>
   </head>
-  <body class="min-h-screen bg-[#f8f7f3] text-[#171717]">
-<div class="n3-root relative isolate w-full overflow-x-clip bg-[#f8f7f3] antialiased text-[#171717]" style="--n3-float: 10; --n3-float-seconds: 6.5s;">
-  <div aria-hidden="true" class="n3-hero-glow pointer-events-none absolute inset-x-0 top-0 -z-20 h-[100dvh] min-h-[720px]"></div>
-  <!-- Floor Spotlight Grid (Whole Index Page) -->
-  <div id="hero-floor" aria-hidden="true" data-spot="off" class="n3-floor-wrap pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-    <svg class="n3-floor absolute inset-0" width="100%" height="100%">
-      <defs>
-        <pattern id="n3-floor-cell" width="84" height="48" patternUnits="userSpaceOnUse">
-          <path d="M0 24L42 0L84 24M0 24L42 48L84 24" fill="none" stroke="#D3CFC6" stroke-width="0.8" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#n3-floor-cell)" />
-    </svg>
-    <div id="hero-floor-spot" style="width: 340px; height: 340px;" class="n3-floor-spot">
-      <div id="hero-floor-lit" class="n3-floor-lit">
-        <svg class="block size-full" width="424" height="388">
-          <defs>
-            <pattern id="n3-floor-cell-lit" width="84" height="48" patternUnits="userSpaceOnUse">
-              <path d="M0 24L42 0L84 24M0 24L42 48L84 24" fill="none" stroke="#FF7A2F" stroke-width="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#n3-floor-cell-lit)" />
-        </svg>
-      </div>
-    </div>
-  </div>
-<?php require INCLUDES_PATH . '/public_header.php'; ?>
+  <body class="min-h-screen bg-[#f4f7fb] text-[#0f172a] antialiased">
+    <div class="n3-root acesd-home-shell relative isolate w-full overflow-x-clip">
+      <?php require INCLUDES_PATH . '/public_header.php'; ?>
 
-  <section id="top" aria-labelledby="n3-title" class="n3-hero relative isolate overflow-x-clip">
+      <!-- ══════════════════════════════════════════════════════════════
+           HERO — Modern Executive Authority + Embedded Digital Verifier
+           ══════════════════════════════════════════════════════════════ -->
+      <section id="top" aria-labelledby="n3-title" class="acesd-hero-modern relative overflow-x-clip border-b border-slate-200/80">
+        <div aria-hidden="true" class="acesd-hero-mesh pointer-events-none absolute inset-0 -z-10"></div>
 
-    <div class="n3-frame mx-auto grid max-w-360 items-center gap-5 pt-3 pb-8 lg:min-h-[inherit] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-10 lg:py-4 xl:gap-16 xl:py-5">
-      <!-- Hero Copy + Fast-Track Verification (Left) -->
-      <div class="flex flex-col justify-center">
-        <p class="n3-rise flex items-center gap-2.5 text-[11.5px] font-medium tracking-[0.18em] text-[#74716c] uppercase" style="animation-delay: 0.1s;">
-          <span aria-hidden="true" class="n3-dot size-2 rounded-full bg-[#1C5973]"></span>
-          <?= e($heroBadge !== '' ? $heroBadge : 'Reg. No. E-3864 · MCA Govt. of India') ?>
-        </p>
+        <div class="n3-frame mx-auto max-w-360 py-6 sm:py-10 lg:py-14 xl:py-16">
+          <div class="grid items-center gap-6 lg:grid-cols-12 lg:gap-10 xl:gap-14">
 
-        <?php if ($heroTitle !== ''):
-          $heroWords = preg_split('/\s+/', $heroTitle) ?: [];
-          $heroLast  = count($heroWords) > 1 ? array_pop($heroWords) : '';
-          $heroLead  = implode(' ', $heroWords);
-        ?>
-        <h1 id="n3-title" class="n3-rise n3-h1 mt-3.5 font-normal text-[#171717]" style="animation-delay: 0.18s;">
-          <?= e($heroLead) ?><?php if ($heroLast !== ''): ?> <span class="text-[#ff7a2f]"><?= e($heroLast) ?></span><?php endif; ?>
-        </h1>
-        <?php else: ?>
-        <h1 id="n3-title" class="n3-rise n3-h1 mt-3.5 font-normal text-[#171717]" style="animation-delay: 0.18s;">
-          <span class="block">Master CSE skills,</span>
-          <span class="block">crack exams &amp; earn</span>
-          <span class="block">accredited <span class="text-[#ff7a2f]">Certificates.</span></span>
-        </h1>
-        <?php endif; ?>
+            <!-- Left Column: Brand Authority, Headline, CTAs & Live Stats -->
+            <div class="min-w-0 lg:col-span-7">
+              <p class="inline-flex max-w-full items-center gap-2 rounded-full border border-[#0B1F3A]/12 bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-[0.08em] text-[#0B1F3A] uppercase shadow-2xs sm:px-3.5 sm:text-xs">
+                <span aria-hidden="true" class="size-2 shrink-0 rounded-full bg-[#16A34A] shadow-[0_0_0_3px_rgba(22,163,74,0.18)]"></span>
+                <span class="truncate"><?= e($heroBadge !== '' ? $heroBadge : 'Reg. No. E-3864 · MCA Govt. of India') ?></span>
+              </p>
 
-        <?php if ($heroDesc !== ''): ?>
-        <p class="n3-rise mt-3.5 max-w-[32rem] text-[15px] leading-[1.55] text-[#74716c] lg:text-[16.5px]" style="animation-delay: 0.3s;">
-          <?= e($heroDesc) ?>
-        </p>
-        <?php endif; ?>
+              <?php if ($heroTitle !== ''):
+                $heroWords = preg_split('/\s+/', $heroTitle) ?: [];
+                $heroLast  = count($heroWords) > 1 ? array_pop($heroWords) : '';
+                $heroLead  = implode(' ', $heroWords);
+              ?>
+                <h1 id="n3-title" class="acesd-hero-title mt-4 font-bold tracking-[-0.035em] text-[#0B1F3A]">
+                  <?= e($heroLead) ?><?php if ($heroLast !== ''): ?> <span class="text-[#ff7a2f]"><?= e($heroLast) ?></span><?php endif; ?>
+                </h1>
+              <?php else: ?>
+                <h1 id="n3-title" class="acesd-hero-title mt-4 font-bold tracking-[-0.035em] text-[#0B1F3A]">
+                  Master CSE skills, crack exams &amp; earn accredited <span class="text-[#ff7a2f]">Certificates.</span>
+                </h1>
+              <?php endif; ?>
 
-        <!-- Fast-Track Credential Verification -->
-        <aside aria-labelledby="hero-verify-heading" class="n3-rise mt-5 max-w-[33rem]" style="animation-delay: 0.48s;">
-          <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-3.5 shadow-[0_12px_28px_-18px_rgba(23,23,23,0.18)] backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="hero-verify-heading" class="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.07em] text-[#171717] uppercase">
-                <i data-lucide="shield-check" class="size-3.5 text-[#1C5973]"></i>
-                Fast-Track Credential Verification
-              </h2>
-              <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="text-[11px] font-semibold text-[#1C5973] transition-colors hover:text-[#ff7a2f]">
-                Full Verifier &rarr;
+              <p class="mt-3.5 max-w-2xl text-[15px] leading-[1.6] text-slate-600 sm:text-[17px]">
+                <?= e($heroDesc !== '' ? $heroDesc : 'Live interactive Computer Science tuition, hands-on coding labs, structured syllabuses, and QR-verifiable certificates issued under official ACESD records.') ?>
+              </p>
+
+              <!-- Primary & Secondary Actions -->
+              <div class="mt-5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-6 sm:gap-3">
+                <a
+                  href="<?= e(appUrl('courses.php')) ?>"
+                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1C5973] to-[#2B82A4] px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(28,89,115,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 min-[420px]:w-auto sm:text-[15px]"
+                >
+                  <span>Explore Courses</span>
+                  <i data-lucide="arrow-right" class="size-4"></i>
+                </a>
+                <a
+                  href="<?= e(appUrl('enroll.php')) ?>"
+                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0B1F3A] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#ff7a2f] hover:text-[#ff7a2f] min-[420px]:w-auto sm:text-[15px]"
+                >
+                  <i data-lucide="graduation-cap" class="size-4 text-[#ff7a2f]"></i>
+                  <span>Register Student</span>
+                </a>
+              </div>
+
+              <!-- Live Platform Stats (2-col mobile + spanned 3rd, 3-col on sm+) -->
+              <dl class="mt-6 grid grid-cols-2 gap-2.5 sm:mt-7 sm:grid-cols-3 sm:gap-3.5 lg:max-w-2xl">
+                <div class="acesd-stat-card flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-[0_4px_14px_-8px_rgba(11,31,58,0.12)] sm:gap-3 sm:p-3.5">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973] sm:size-10">
+                    <i data-lucide="book-open" class="size-4.5 sm:size-5"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <dd class="text-lg leading-none font-bold text-[#0B1F3A] tabular-nums sm:text-xl"><?= (int)$heroStats['published_courses'] ?></dd>
+                    <dt class="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">Live <?= (int)$heroStats['published_courses'] === 1 ? 'Course' : 'Courses' ?></dt>
+                  </div>
+                </div>
+
+                <div class="acesd-stat-card flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-[0_4px_14px_-8px_rgba(11,31,58,0.12)] sm:gap-3 sm:p-3.5">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#16A34A] sm:size-10">
+                    <i data-lucide="shield-check" class="size-4.5 sm:size-5"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <dd class="text-lg leading-none font-bold text-[#0B1F3A] tabular-nums sm:text-xl"><?= number_format((int)$heroStats['valid_certificates']) ?></dd>
+                    <dt class="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">Verified <?= (int)$heroStats['valid_certificates'] === 1 ? 'Cert' : 'Certs' ?></dt>
+                  </div>
+                </div>
+
+                <div class="acesd-stat-card col-span-2 flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-[0_4px_14px_-8px_rgba(11,31,58,0.12)] sm:col-span-1 sm:gap-3 sm:p-3.5">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/10 text-[#ff7a2f] sm:size-10">
+                    <i data-lucide="award" class="size-4.5 sm:size-5"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <dd class="text-base leading-none font-bold text-[#0B1F3A] sm:text-lg">E-3864</dd>
+                    <dt class="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">ACESD Certified</dt>
+                  </div>
+                </div>
+              </dl>
+            </div>
+
+            <!-- Right Column: Flagship Fast-Track Verification Card + 5-Step Pathway Switcher -->
+            <div class="min-w-0 lg:col-span-5">
+              <aside aria-labelledby="hero-verify-heading" class="acesd-verify-card overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_60px_-28px_rgba(11,31,58,0.22)]">
+                <!-- Slim Top Brand Accent Bar -->
+                <div aria-hidden="true" class="h-1 w-full bg-gradient-to-r from-[#1C5973] via-[#2B82A4] to-[#ff7a2f]"></div>
+
+                <!-- Light Theme-Matching Header Band -->
+                <div class="acesd-partner-header border-b border-slate-200/90 px-5 py-4 sm:px-6">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="acesd-verify-icon-badge grid size-10 shrink-0 place-items-center rounded-xl border border-[#1C5973]/20 bg-white text-[#1C5973] shadow-xs">
+                        <i data-lucide="shield-check" class="size-5"></i>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="acesd-verify-eyebrow text-[10.5px] font-bold tracking-[0.1em] text-[#1C5973] uppercase">Official Digital Registry</p>
+                        <h2 id="hero-verify-heading" class="truncate text-base font-bold text-[#0B1F3A] sm:text-[17px]">Verify a Certificate</h2>
+                      </div>
+                    </div>
+                    <a
+                      href="<?= e(appUrl('verify-certificate.php')) ?>"
+                      class="acesd-partner-pill-secondary shrink-0 rounded-full border border-slate-300/90 bg-white px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-[#0B1F3A] shadow-2xs transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+                    >
+                      Full Verifier &rarr;
+                    </a>
+                  </div>
+                </div>
+
+                <!-- Verification Form (Direct POST + CSRF to verify-certificate.php) -->
+                <div class="p-5 sm:p-6">
+                  <form id="hero-verify-form" method="POST" action="<?= e(appUrl('verify-certificate.php')) ?>" novalidate class="space-y-3">
+                    <input type="hidden" name="csrf_token" value="<?= e(ensureCsrfToken()) ?>" />
+                    <div>
+                      <label for="hero-verify-input" class="mb-1.5 block text-xs font-bold tracking-[0.04em] text-[#0B1F3A] uppercase">Enrollment Number</label>
+                      <div class="relative">
+                        <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"></i>
+                        <input
+                          id="hero-verify-input"
+                          name="enrollment_no"
+                          type="text"
+                          placeholder="Enter Enrollment Number"
+                          autocomplete="off"
+                          autocorrect="off"
+                          autocapitalize="characters"
+                          spellcheck="false"
+                          enterkeyhint="go"
+                          maxlength="100"
+                          required
+                          class="h-12 w-full rounded-xl border border-slate-300 bg-slate-50 pr-4 pl-10 font-mono text-base text-slate-900 placeholder:font-sans placeholder:text-slate-400 transition-colors focus:border-[#0B1F3A] focus:bg-white focus:outline-none sm:text-sm"
+                        />
+                      </div>
+                      <p class="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+                        <span>Example:</span>
+                        <code class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#0B1F3A]">ACE/2026/FULL/1</code>
+                      </p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      id="hero-verify-submit"
+                      class="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1C5973] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(28,89,115,0.6)] transition-all duration-200 hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-65"
+                    >
+                      <i data-lucide="badge-check" class="size-4"></i>
+                      <span id="hero-verify-submit-label">Verify Credential</span>
+                      <i data-lucide="arrow-right" class="size-4"></i>
+                    </button>
+                  </form>
+
+                  <!-- Inline Validation Feedback -->
+                  <div id="hero-verify-result" role="alert" aria-live="polite" class="mt-2.5 hidden"></div>
+
+                  <p class="mt-3 flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">
+                    <i data-lucide="check-circle-2" class="size-4 shrink-0 text-[#16A34A]"></i>
+                    <span>Secure token redirect — enrollment numbers never appear in verification URLs.</span>
+                  </p>
+
+                  <!-- Compact Interactive 5-Step CSE Pathway Switcher (All Screen Sizes) -->
+                  <div id="mobile-pathway-panel" class="mt-4 border-t border-slate-200/80 pt-4" aria-label="Explore ACESD 5-step CSE pathway">
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                      <p class="text-[10.5px] font-bold tracking-[0.1em] text-slate-500 uppercase">5-Step Certified Pathway</p>
+                      <span class="text-[10.5px] font-medium text-[#ff7a2f]">Tap step</span>
+                    </div>
+                    <div id="mobile-pathway-tabs" role="tablist" aria-label="CSE pathway steps" class="acesd-scroll-pills flex gap-1.5 overflow-x-auto pb-1">
+                      <button type="button" role="tab" aria-selected="true" data-mp-step="0" class="mobile-pathway-tab is-active inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-semibold text-slate-700">
+                        <span class="mp-num tabular-nums text-slate-400">01</span>
+                        <span>Core</span>
+                      </button>
+                      <button type="button" role="tab" aria-selected="false" data-mp-step="1" class="mobile-pathway-tab inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-semibold text-slate-700">
+                        <span class="mp-num tabular-nums text-slate-400">02</span>
+                        <span>Live</span>
+                      </button>
+                      <button type="button" role="tab" aria-selected="false" data-mp-step="2" class="mobile-pathway-tab inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-semibold text-slate-700">
+                        <span class="mp-num tabular-nums text-slate-400">03</span>
+                        <span>Lab</span>
+                      </button>
+                      <button type="button" role="tab" aria-selected="false" data-mp-step="3" class="mobile-pathway-tab inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-semibold text-slate-700">
+                        <span class="mp-num tabular-nums text-slate-400">04</span>
+                        <span>Exam</span>
+                      </button>
+                      <button type="button" role="tab" aria-selected="false" data-mp-step="4" class="mobile-pathway-tab inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-semibold text-slate-700">
+                        <span class="mp-num tabular-nums text-slate-400">05</span>
+                        <span>Cert</span>
+                      </button>
+                    </div>
+                    <div id="mobile-pathway-detail" role="tabpanel" aria-live="polite" class="mt-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex min-w-0 items-center gap-2">
+                          <span id="mp-detail-num" class="grid size-6 shrink-0 place-items-center rounded-lg bg-[#1C5973] text-[10.5px] font-bold text-white tabular-nums">01</span>
+                          <p id="mp-detail-title" class="truncate text-xs font-bold text-[#0B1F3A] sm:text-[13px]">CSE Core Foundation</p>
+                        </div>
+                        <span id="mp-detail-badge" class="hidden shrink-0 rounded-full bg-[#ff7a2f]/12 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#c25418] uppercase">Core Lab</span>
+                      </div>
+                      <p id="mp-detail-desc" class="mt-1 text-[11.5px] leading-snug text-slate-600">C / C++ · Data Structures · OOP &amp; DBMS</p>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Trust Highlights Strip -->
+      <section aria-label="Key program highlights" class="border-b border-slate-200/80 bg-white">
+        <div class="n3-frame mx-auto grid max-w-360 grid-cols-2 gap-3 py-4 sm:py-5 lg:grid-cols-4 lg:gap-6">
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#0B1F3A]/6 text-[#0B1F3A] sm:size-10">
+              <i data-lucide="laptop" class="size-4.5 sm:size-5"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-bold text-[#0B1F3A] sm:text-sm">Live Classes</p>
+              <p class="truncate text-[11px] text-slate-500 sm:text-xs">HD recordings &amp; notes</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973] sm:size-10">
+              <i data-lucide="code-2" class="size-4.5 sm:size-5"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-bold text-[#0B1F3A] sm:text-sm">Coding Labs</p>
+              <p class="truncate text-[11px] text-slate-500 sm:text-xs">Hands-on projects</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/10 text-[#ff7a2f] sm:size-10">
+              <i data-lucide="file-badge" class="size-4.5 sm:size-5"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-bold text-[#0B1F3A] sm:text-sm">Graded Exams</p>
+              <p class="truncate text-[11px] text-slate-500 sm:text-xs">A+ to C evaluation</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#16A34A] sm:size-10">
+              <i data-lucide="shield-check" class="size-4.5 sm:size-5"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-bold text-[#0B1F3A] sm:text-sm">QR Verified</p>
+              <p class="truncate text-[11px] text-slate-500 sm:text-xs">Instant authenticity</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main>
+        <!-- ══════════════════════════════════════════════════════════════
+             COURSES CATALOG (Mandatory 2-col Mobile, 3-col Tablet, 4-col Desktop)
+             ══════════════════════════════════════════════════════════════ -->
+        <section id="courses" class="py-10 sm:py-16 lg:py-20">
+          <div class="n3-frame mx-auto max-w-360">
+            <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+              <div class="max-w-2xl">
+                <p class="inline-flex items-center gap-1.5 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-3 py-1 text-[11px] font-bold tracking-[0.1em] text-[#1C5973] uppercase">
+                  <i data-lucide="book-open" class="size-3.5"></i>
+                  CSE Course Catalog
+                </p>
+                <h2 class="mt-2.5 text-[var(--fs-section)] leading-tight font-bold tracking-[-0.03em] text-[#0B1F3A]">
+                  Courses built for semesters, placements &amp; certified mastery
+                </h2>
+                <p class="mt-2 text-sm leading-relaxed text-slate-600 sm:text-[15.5px]">
+                  Structured practical batches with downloadable syllabuses, mentor guidance, and official ACESD diplomas/certificates.
+                </p>
+              </div>
+
+              <div class="relative w-full lg:w-76">
+                <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"></i>
+                <input
+                  id="course-search"
+                  type="search"
+                  placeholder="Search courses..."
+                  aria-label="Search CSE courses"
+                  class="h-11 w-full rounded-xl border border-slate-300 bg-white pr-4 pl-10 text-base text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#0B1F3A] focus:outline-none sm:h-10.5 sm:text-sm"
+                />
+              </div>
+            </div>
+
+            <div class="mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div id="course-categories" class="acesd-scroll-pills flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                <button
+                  type="button"
+                  data-category="All Courses"
+                  class="course-cat-btn inline-flex min-h-10 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-[#1C5973] bg-[#1C5973] px-4 py-1.5 text-xs font-semibold text-white transition-colors sm:text-sm"
+                >
+                  All Courses
+                </button>
+                <?php foreach ($activeCategories as $cat): ?>
+                  <button
+                    type="button"
+                    data-category="<?= e((string)$cat['slug']) ?>"
+                    class="course-cat-btn inline-flex min-h-10 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-[#d9d6d0] bg-white/80 px-4 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973]/50 hover:bg-white sm:text-sm"
+                  >
+                    <?= e((string)$cat['name']) ?>
+                  </button>
+                <?php endforeach; ?>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span id="course-count-label" class="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                  <?= $courseCount ?> <?= $courseCount === 1 ? 'course' : 'courses' ?>
+                </span>
+              </div>
+            </div>
+
+            <div id="courses-empty" class="mt-6 <?= $courseCount > 0 ? 'hidden' : '' ?> rounded-2xl border border-slate-200 bg-white p-8 text-center sm:mt-8">
+              <p id="courses-empty-msg" class="text-sm font-semibold text-[#0B1F3A]">
+                <?= $courseCount === 0 ? 'No published courses are currently available.' : 'No courses matched your search.' ?>
+              </p>
+              <button type="button" id="courses-reset" class="mt-3 <?= $courseCount === 0 ? 'hidden' : '' ?> min-h-10 cursor-pointer rounded-xl bg-[#1C5973] px-5 py-2 text-xs font-semibold text-white hover:bg-[#144257]">
+                Reset Filters
+              </button>
+            </div>
+
+            <!-- Mandatory 2-col mobile grid -->
+            <div id="courses-grid" class="mt-5 <?= $courseCount === 0 ? 'hidden' : 'grid grid-cols-2 gap-2.5 sm:mt-7 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5' ?>">
+              <?php foreach ($courseViewItems as $item): ?>
+                <?php renderCourseCard($item); ?>
+              <?php endforeach; ?>
+            </div>
+
+            <div id="courses-more-wrap" class="mt-8 hidden flex-col items-center justify-center gap-2">
+              <a
+                href="<?= e(appUrl('courses.php')) ?>"
+                id="courses-toggle-btn"
+                class="group inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-[#0B1F3A]/20 bg-white px-6 py-2.5 text-sm font-bold text-[#0B1F3A] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0B1F3A] hover:text-white"
+              >
+                <span id="courses-toggle-label">View All Courses</span>
+                <span id="courses-toggle-badge" class="inline-flex items-center rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-xs font-bold text-[#1C5973] transition-colors group-hover:bg-white/20 group-hover:text-white"></span>
+                <span id="courses-toggle-icon" class="inline-flex items-center transition-transform duration-200 group-hover:translate-x-0.5">
+                  <i data-lucide="arrow-right" class="size-4"></i>
+                </span>
+              </a>
+              <p id="courses-showing-meta" class="text-xs font-medium text-slate-500"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════
+             SIMPLE 4-STEP PATHWAY
+             ══════════════════════════════════════════════════════════════ -->
+        <section id="how-it-works" class="border-y border-slate-200/80 bg-white py-10 sm:py-16 lg:py-20">
+          <div class="n3-frame mx-auto max-w-360">
+            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div class="max-w-2xl">
+                <p class="text-[11px] font-bold tracking-[0.14em] text-[#ff7a2f] uppercase">Simple 4-Step Journey</p>
+                <h2 class="mt-1.5 text-[var(--fs-section)] leading-tight font-bold tracking-[-0.03em] text-[#0B1F3A]">
+                  From first line of code to certified graduate
+                </h2>
+              </div>
+              <a href="<?= e(appUrl('enroll.php')) ?>" class="inline-flex items-center gap-1.5 text-sm font-bold text-[#1C5973] hover:text-[#ff7a2f]">
+                <span>Start enrollment</span>
+                <i data-lucide="arrow-right" class="size-4"></i>
               </a>
             </div>
 
-            <form id="hero-verify-form" method="GET" action="<?= e(appUrl('verify-certificate.php')) ?>" novalidate class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label for="hero-verify-input" class="sr-only">Certificate ID, Student ID, Enrollment No., or Registration No.</label>
-              <div class="relative flex-1">
-                <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[#74716c]"></i>
-                <input
-                  id="hero-verify-input"
-                  name="query"
-                  type="text"
-                  placeholder="Certificate ID, Student ID or Enrollment No."
-                  autocomplete="off"
-                  required
-                  class="h-11 w-full rounded-full border border-[#d9d6d0] bg-[#f8f7f3]/80 pr-3.5 pl-9 text-base text-[#171717] placeholder:text-[#74716c]/80 transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none sm:h-10 sm:text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                id="hero-verify-submit"
-                class="n3-flip inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1C5973] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-60 sm:h-10 sm:text-xs"
-              >
-                <span class="n3-flip-box">
-                  <span class="n3-flip-face gap-1.5"><span id="hero-verify-submit-label">Verify Credential</span> <i data-lucide="arrow-right" class="size-3.5"></i></span>
-                  <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-1.5">Verify Credential <i data-lucide="arrow-right" class="size-3.5"></i></span>
-                </span>
-              </button>
-            </form>
-
-            <!-- Inline Verification Output -->
-            <div id="hero-verify-result" aria-live="polite" class="mt-2 hidden"></div>
-          </div>
-        </aside>
-
-        <dl class="n3-rise mt-5 grid grid-cols-3 sm:flex sm:items-stretch lg:mt-6" style="animation-delay: 0.58s;">
-          <div class="flex flex-col items-start gap-1.5 pr-3 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6">
-            <i data-lucide="users" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
-            <div>
-              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap"><?= (int)$heroStats['published_courses'] ?></dd>
-              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">Published <?= (int)$heroStats['published_courses'] === 1 ? 'Course' : 'Courses' ?></dt>
-            </div>
-          </div>
-          <div class="flex flex-col items-start gap-1.5 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6 sm:pl-6">
-            <i data-lucide="star" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
-            <div>
-              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap"><?= number_format((int)$heroStats['valid_certificates']) ?></dd>
-              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">Verified <?= (int)$heroStats['valid_certificates'] === 1 ? 'Certificate' : 'Certificates' ?></dt>
-            </div>
-          </div>
-          <div class="flex flex-col items-start gap-1.5 border-l border-[#d9d6d0] pr-3 pl-4 sm:flex-row sm:items-center sm:gap-2.5 sm:pr-6 sm:pl-6">
-            <i data-lucide="shield-check" class="size-6 shrink-0 text-[#1C5973] sm:size-7"></i>
-            <div>
-              <dd class="text-[13.5px] leading-4 font-semibold text-[#171717] sm:whitespace-nowrap">Reg. E-3864</dd>
-              <dt class="text-[12px] leading-4 text-[#74716c] sm:whitespace-nowrap">ACESD Certified</dt>
-            </div>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Interactive Isometric Core Visual (Right, Vertically Centered Only Model) -->
-      <div class="min-w-0 lg:flex lg:items-center lg:justify-center">
-        <div
-          id="core-visual"
-          data-open="false"
-          class="n3-enter @container relative mx-auto my-0 aspect-square w-full max-w-[440px] sm:max-w-[500px] lg:max-w-[min(560px,calc(100dvh-var(--n3-nav-space)-2.5rem))]"
-        >
-          <div class="absolute inset-0">
-            <div aria-hidden="true" class="n3-halo pointer-events-none absolute inset-[6%]"></div>
-
-            <!-- Orbits -->
-            <svg viewBox="0 0 1000 1000" aria-hidden="true" class="n3-core-svg pointer-events-none absolute inset-0 size-full overflow-visible">
-              <g fill="none" stroke="#CCC8BE" stroke-width="1.15">
-                <ellipse cx="500" cy="500" rx="400" ry="228" opacity="0.85" />
-                <ellipse cx="500" cy="500" rx="530" ry="302.1" opacity="0.7" />
-              </g>
-            </svg>
-
-            <!-- Core Shadow -->
-            <svg viewBox="0 0 1000 1000" aria-hidden="true" class="pointer-events-none absolute inset-0 size-full overflow-visible">
-              <defs>
-                <filter id="n3-blur-lg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16" /></filter>
-                <filter id="n3-blur-md" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5.5" /></filter>
-              </defs>
-              <path d="M546.76 694.00L541.23 696.85L535.19 699.33L528.69 701.40L521.84 703.04L514.72 704.23L507.40 704.94L500.00 705.18L492.60 704.94L485.28 704.23L478.16 703.04L471.31 701.40L464.81 699.33L458.77 696.85L453.24 694.00L231.54 566.00L226.60 562.81L222.31 559.31L218.72 555.57L215.88 551.61L213.83 547.50L212.59 543.28L212.17 539.00L212.59 534.72L213.83 530.50L215.88 526.39L218.72 522.43L222.31 518.69L226.60 515.19L231.54 512.00L453.24 384.00L458.77 381.15L464.81 378.67L471.31 376.60L478.16 374.96L485.28 373.77L492.60 373.06L500.00 372.82L507.40 373.06L514.72 373.77L521.84 374.96L528.69 376.60L535.19 378.67L541.23 381.15L546.76 384.00L768.46 512.00L773.40 515.19L777.69 518.69L781.28 522.43L784.12 526.39L786.17 530.50L787.41 534.72L787.83 539.00L787.41 543.28L786.17 547.50L784.12 551.61L781.28 555.57L777.69 559.31L773.40 562.81L768.46 566.00Z" fill="#8A8377" opacity="0.2" filter="url(#n3-blur-lg)" />
-              <path d="M529.44 684.00L525.96 685.80L522.15 687.36L518.07 688.66L513.75 689.69L509.27 690.44L504.66 690.89L500.00 691.04L495.34 690.89L490.73 690.44L486.25 689.69L481.93 688.66L477.85 687.36L474.04 685.80L470.56 684.00L248.86 556.00L245.75 553.99L243.05 551.79L240.79 549.43L239.00 546.94L237.71 544.35L236.93 541.69L236.66 539.00L236.93 536.31L237.71 533.65L239.00 531.06L240.79 528.57L243.05 526.21L245.75 524.01L248.86 522.00L470.56 394.00L474.04 392.20L477.85 390.64L481.93 389.34L486.25 388.31L490.73 387.56L495.34 387.11L500.00 386.96L504.66 387.11L509.27 387.56L513.75 388.31L518.07 389.34L522.15 390.64L525.96 392.20L529.44 394.00L751.14 522.00L754.25 524.01L756.95 526.21L759.21 528.57L761.00 531.06L762.29 533.65L763.07 536.31L763.34 539.00L763.07 541.69L762.29 544.35L761.00 546.94L759.21 549.43L756.95 551.79L754.25 553.99L751.14 556.00Z" fill="#5D574D" opacity="0.22" filter="url(#n3-blur-md)" />
-            </svg>
-
-            <div id="core-tilted" class="pointer-events-none absolute inset-0">
-              <div id="core-tilt-inner" class="absolute inset-0 transition-transform duration-300 ease-out">
-                <div class="n3-float absolute inset-0">
-                  <!-- Resting Core -->
-                  <svg id="core-rest-svg" viewBox="0 0 1000 1000" role="img" aria-label="ACESD interactive CSE learning stack" class="n3-core-svg absolute inset-0 size-full overflow-visible transition-opacity duration-300">
-                    <defs>
-                      <linearGradient id="n3-side" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0" stop-color="#EFECE4" /><stop offset="0.46" stop-color="#E3DFD6" /><stop offset="0.5" stop-color="#CCC6BA" /><stop offset="1" stop-color="#DCD7CD" />
-                      </linearGradient>
-                      <linearGradient id="n3-side-shade" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0.45" stop-color="#7C7566" stop-opacity="0" /><stop offset="1" stop-color="#7C7566" stop-opacity="0.22" />
-                      </linearGradient>
-                      <linearGradient id="n3-bevel" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#FFFFFF" /><stop offset="1" stop-color="#DDD8CE" />
-                      </linearGradient>
-                      <linearGradient id="n3-top" x1="0.1" y1="0" x2="0.9" y2="1">
-                        <stop offset="0" stop-color="#FFFFFF" /><stop offset="1" stop-color="#F0ECE4" />
-                      </linearGradient>
-                      <linearGradient id="n3-inlay" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#ECE7DF" /><stop offset="1" stop-color="#FFFFFF" />
-                      </linearGradient>
-                      <linearGradient id="n3-seam" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0" stop-color="#FFC59F" /><stop offset="0.5" stop-color="#FF7A2F" /><stop offset="1" stop-color="#FFA470" />
-                      </linearGradient>
-                      <linearGradient id="n3-slot" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="#544F47" /><stop offset="1" stop-color="#878177" />
-                      </linearGradient>
-                      <linearGradient id="n3-logo-top" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#FFB07C" /><stop offset="0.55" stop-color="#FF8442" /><stop offset="1" stop-color="#FF6E24" />
-                      </linearGradient>
-                      <clipPath id="n3-mark-clip"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#000" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#000" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#000" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#000" /></clipPath>
-                      <radialGradient id="n3-hole" cx="0.5" cy="0.4" r="0.7">
-                        <stop offset="0" stop-color="#CFCAC0" /><stop offset="1" stop-color="#F3F1EB" />
-                      </radialGradient>
-                      <filter id="n3-blur-sm" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
-                      <filter id="n3-blur-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4.5" /></filter>
-                      <filter id="n3-blur-spill" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" /></filter>
-                    </defs>
-
-                    <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="url(#n3-side)" />
-                    <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="url(#n3-side-shade)" />
-                    <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                    <path d="M534.64 623.00L530.54 625.11L526.06 626.95L521.26 628.48L516.18 629.70L510.90 630.58L505.48 631.11L500.00 631.28L494.52 631.11L489.10 630.58L483.82 629.70L478.74 628.48L473.94 626.95L469.46 625.11L465.36 623.00L243.66 495.00L240.00 492.63L236.82 490.05L234.17 487.27L232.06 484.34L230.54 481.29L229.62 478.17L229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.38 478.17L769.46 481.29L767.94 484.34L765.83 487.27L763.18 490.05L760.00 492.63L756.34 495.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                    <path d="M530.74 620.75L527.11 622.63L523.13 624.25L518.86 625.62L514.36 626.69L509.67 627.47L504.87 627.94L500.00 628.10L495.13 627.94L490.33 627.47L485.64 626.69L481.14 625.62L476.87 624.25L472.89 622.63L469.26 620.75L247.56 492.75L244.31 490.65L241.49 488.36L239.13 485.89L237.27 483.29L235.92 480.59L235.10 477.81L234.83 475.00L235.10 472.19L235.92 469.41L237.27 466.71L239.13 464.11L241.49 461.64L244.31 459.35L247.56 457.25L469.26 329.25L472.89 327.37L476.87 325.75L481.14 324.38L485.64 323.31L490.33 322.53L495.13 322.06L500.00 321.90L504.87 322.06L509.67 322.53L514.36 323.31L518.86 324.38L523.13 325.75L527.11 327.37L530.74 329.25L752.44 457.25L755.69 459.35L758.51 461.64L760.87 464.11L762.73 466.71L764.08 469.41L764.90 472.19L765.17 475.00L764.90 477.81L764.08 480.59L762.73 483.29L760.87 485.89L758.51 488.36L755.69 490.65L752.44 492.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    <path d="M525.98 618.00L522.91 619.59L519.55 620.96L515.94 622.11L512.13 623.02L508.18 623.68L504.11 624.08L500.00 624.21L495.89 624.08L491.82 623.68L487.87 623.02L484.06 622.11L480.45 620.96L477.09 619.59L474.02 618.00L252.32 490.00L249.58 488.23L247.19 486.29L245.20 484.20L243.62 482.01L242.48 479.72L241.79 477.38L241.56 475.00L241.79 472.62L242.48 470.28L243.62 467.99L245.20 465.80L247.19 463.71L249.58 461.77L252.32 460.00L474.02 332.00L477.09 330.41L480.45 329.04L484.06 327.89L487.87 326.98L491.82 326.32L495.89 325.92L500.00 325.79L504.11 325.92L508.18 326.32L512.13 326.98L515.94 327.89L519.55 329.04L522.91 330.41L525.98 332.00L747.68 460.00L750.42 461.77L752.81 463.71L754.80 465.80L756.38 467.99L757.52 470.28L758.21 472.62L758.44 475.00L758.21 477.38L757.52 479.72L756.38 482.01L754.80 484.20L752.81 486.29L750.42 488.23L747.68 490.00Z" fill="none" stroke="#C6C0B4" stroke-width="1.35" />
-
-                    <g class="n3-seam-pulse">
-                      <path d="M527.71 606.00L524.43 607.69L520.85 609.16L517.00 610.39L512.94 611.36L508.72 612.06L504.39 612.49L500.00 612.63L495.61 612.49L491.28 612.06L487.06 611.36L483.00 610.39L479.15 609.16L475.57 607.69L472.29 606.00L273.11 491.00L270.18 489.11L267.64 487.04L265.51 484.82L263.83 482.47L262.61 480.04L261.88 477.53L261.63 475.00L261.88 472.47L262.61 469.96L263.83 467.53L265.51 465.18L267.64 462.96L270.18 460.89L273.11 459.00L472.29 344.00L475.57 342.31L479.15 340.84L483.00 339.61L487.06 338.64L491.28 337.94L495.61 337.51L500.00 337.37L504.39 337.51L508.72 337.94L512.94 338.64L517.00 339.61L520.85 340.84L524.43 342.31L527.71 344.00L726.89 459.00L729.82 460.89L732.36 462.96L734.49 465.18L736.17 467.53L737.39 469.96L738.12 472.47L738.37 475.00L738.12 477.53L737.39 480.04L736.17 482.47L734.49 484.82L732.36 487.04L729.82 489.11L726.89 491.00Z" fill="#FF7A2F" opacity="0.14" filter="url(#n3-blur-spill)" />
-                      <path d="M259.18 465.00L259.44 462.31L260.22 459.65L261.52 457.06L263.30 454.57L265.56 452.21L268.26 450.01L271.38 448.00L470.56 333.00L474.04 331.20L477.85 329.64L481.93 328.34L486.25 327.31L490.73 326.56L495.34 326.11L500.00 325.96L504.66 326.11L509.27 326.56L513.75 327.31L518.07 328.34L522.15 329.64L525.96 331.20L529.44 333.00L728.62 448.00L731.74 450.01L734.44 452.21L736.70 454.57L738.48 457.06L739.78 459.65L740.56 462.31L740.82 465.00L740.82 475.00L740.56 477.69L739.78 480.35L738.48 482.94L736.70 485.43L734.44 487.79L731.74 489.99L728.62 492.00L529.44 607.00L525.96 608.80L522.15 610.36L518.07 611.66L513.75 612.69L509.27 613.44L504.66 613.89L500.00 614.04L495.34 613.89L490.73 613.44L486.25 612.69L481.93 611.66L477.85 610.36L474.04 608.80L470.56 607.00L271.38 492.00L268.26 489.99L265.56 487.79L263.30 485.43L261.52 482.94L260.22 480.35L259.44 477.69L259.18 475.00Z" fill="#FF7A2F" opacity="0.42" filter="url(#n3-blur-glow)" />
-                    </g>
-                    <path d="M259.18 465.00L259.44 462.31L260.22 459.65L261.52 457.06L263.30 454.57L265.56 452.21L268.26 450.01L271.38 448.00L470.56 333.00L474.04 331.20L477.85 329.64L481.93 328.34L486.25 327.31L490.73 326.56L495.34 326.11L500.00 325.96L504.66 326.11L509.27 326.56L513.75 327.31L518.07 328.34L522.15 329.64L525.96 331.20L529.44 333.00L728.62 448.00L731.74 450.01L734.44 452.21L736.70 454.57L738.48 457.06L739.78 459.65L740.56 462.31L740.82 465.00L740.82 475.00L740.56 477.69L739.78 480.35L738.48 482.94L736.70 485.43L734.44 487.79L731.74 489.99L728.62 492.00L529.44 607.00L525.96 608.80L522.15 610.36L518.07 611.66L513.75 612.69L509.27 613.44L504.66 613.89L500.00 614.04L495.34 613.89L490.73 613.44L486.25 612.69L481.93 611.66L477.85 610.36L474.04 608.80L470.56 607.00L271.38 492.00L268.26 489.99L265.56 487.79L263.30 485.43L261.52 482.94L260.22 480.35L259.44 477.69L259.18 475.00Z" fill="url(#n3-seam)" />
-
-                    <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="url(#n3-side)" />
-                    <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="url(#n3-side-shade)" />
-                    <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                    <path d="M531.18 571.00L527.49 572.90L523.46 574.55L519.13 575.93L514.56 577.03L509.81 577.82L504.94 578.30L500.00 578.46L495.06 578.30L490.19 577.82L485.44 577.03L480.87 575.93L476.54 574.55L472.51 572.90L468.82 571.00L269.64 456.00L266.35 453.87L263.49 451.54L261.10 449.04L259.20 446.41L257.84 443.66L257.01 440.85L256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L742.99 440.85L742.16 443.66L740.80 446.41L738.90 449.04L736.51 451.54L733.65 453.87L730.36 456.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                    <path d="M527.28 568.75L524.05 570.41L520.52 571.86L516.74 573.07L512.74 574.02L508.58 574.72L504.32 575.13L500.00 575.27L495.68 575.13L491.42 574.72L487.26 574.02L483.26 573.07L479.48 571.86L475.95 570.41L472.72 568.75L273.54 453.75L270.66 451.89L268.15 449.85L266.06 447.66L264.41 445.36L263.21 442.96L262.48 440.49L262.24 438.00L262.48 435.51L263.21 433.04L264.41 430.64L266.06 428.34L268.15 426.15L270.66 424.11L273.54 422.25L472.72 307.25L475.95 305.59L479.48 304.14L483.26 302.93L487.26 301.98L491.42 301.28L495.68 300.87L500.00 300.73L504.32 300.87L508.58 301.28L512.74 301.98L516.74 302.93L520.52 304.14L524.05 305.59L527.28 307.25L726.46 422.25L729.34 424.11L731.85 426.15L733.94 428.34L735.59 430.64L736.79 433.04L737.52 435.51L737.76 438.00L737.52 440.49L736.79 442.96L735.59 445.36L733.94 447.66L731.85 449.85L729.34 451.89L726.46 453.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    <path d="M521.65 565.50L519.09 566.82L516.29 567.97L513.28 568.93L510.11 569.69L506.81 570.23L503.43 570.57L500.00 570.68L496.57 570.57L493.19 570.23L489.89 569.69L486.72 568.93L483.71 567.97L480.91 566.82L478.35 565.50L279.17 450.50L276.88 449.02L274.90 447.41L273.23 445.67L271.92 443.84L270.97 441.93L270.39 439.98L270.20 438.00L270.39 436.02L270.97 434.07L271.92 432.16L273.23 430.33L274.90 428.59L276.88 426.98L279.17 425.50L478.35 310.50L480.91 309.18L483.71 308.03L486.72 307.07L489.89 306.31L493.19 305.77L496.57 305.43L500.00 305.32L503.43 305.43L506.81 305.77L510.11 306.31L513.28 307.07L516.29 308.03L519.09 309.18L521.65 310.50L720.83 425.50L723.12 426.98L725.10 428.59L726.77 430.33L728.08 432.16L729.03 434.07L729.61 436.02L729.80 438.00L729.61 439.98L729.03 441.93L728.08 443.84L726.77 445.67L725.10 447.41L723.12 449.02L720.83 450.50Z" fill="none" stroke="#C6C0B4" stroke-width="1.35" />
-
-                    <g transform="translate(400.62 543.38) matrix(0.866 0.5 0 1 0 0)"><rect x="-17" y="-3.75" width="34" height="7.5" rx="3.75" fill="url(#n3-slot)" /></g>                    <g transform="translate(327.39 501.10) matrix(0.866 0.5 0 1 0 0)"><rect x="-2.5" y="-2.5" width="5" height="5" rx="2.5" fill="url(#n3-slot)" /></g>                    <g transform="translate(348.31 513.18) matrix(0.866 0.5 0 1 0 0)"><rect x="-2.5" y="-2.5" width="5" height="5" rx="2.5" fill="url(#n3-slot)" /></g>                    <g transform="translate(615.07 534.32) matrix(0.866 -0.5 0 1 0 0)"><rect x="-2.5" y="-2.5" width="5" height="5" rx="2.5" fill="url(#n3-slot)" /></g>                    <g transform="translate(636.00 522.24) matrix(0.866 -0.5 0 1 0 0)"><rect x="-2.5" y="-2.5" width="5" height="5" rx="2.5" fill="url(#n3-slot)" /></g>                    <g transform="translate(677.84 498.08) matrix(0.866 -0.5 0 1 0 0)"><rect x="-11" y="-2.25" width="22" height="4.5" rx="2.25" fill="url(#n3-slot)" /></g>                    <g class="n3-seam-pulse"><g transform="translate(290.77 479.96) matrix(0.866 0.5 0 1 0 0)"><rect x="-5.5" y="-4.3" width="11" height="8.6" rx="2.6" fill="#FF7A2F" filter="url(#n3-blur-sm)" opacity="0.75" /><rect x="-3.5" y="-1.3" width="7" height="2.6" rx="1.3" fill="#FF7A2F" /></g></g>
-
-                    <g transform="translate(606.52 376.50) matrix(0.866 0.5 -0.866 0.5 0 0)"><circle r="6.5" fill="url(#n3-hole)" stroke="#C9C5BB" stroke-width="1" /></g>                    <g transform="translate(393.48 376.50) matrix(0.866 0.5 -0.866 0.5 0 0)"><circle r="6.5" fill="url(#n3-hole)" stroke="#C9C5BB" stroke-width="1" /></g>                    <g transform="translate(606.52 499.50) matrix(0.866 0.5 -0.866 0.5 0 0)"><circle r="6.5" fill="url(#n3-hole)" stroke="#C9C5BB" stroke-width="1" /></g>                    <g transform="translate(393.48 499.50) matrix(0.866 0.5 -0.866 0.5 0 0)"><circle r="6.5" fill="url(#n3-hole)" stroke="#C9C5BB" stroke-width="1" /></g>
-                    <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="url(#n3-side)" />
-                    <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="url(#n3-side-shade)" />
-                    <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                    <path d="M524.25 511.00L521.38 512.48L518.24 513.76L514.88 514.84L511.33 515.69L507.63 516.30L503.84 516.67L500.00 516.80L496.16 516.67L492.37 516.30L488.67 515.69L485.12 514.84L481.76 513.76L478.62 512.48L475.75 511.00L349.32 438.00L346.75 436.34L344.53 434.53L342.67 432.59L341.20 430.54L340.13 428.41L339.49 426.22L339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.51 426.22L659.87 428.41L658.80 430.54L657.33 432.59L655.47 434.53L653.25 436.34L650.68 438.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                    <path d="M520.35 508.75L517.94 509.99L515.31 511.07L512.49 511.97L509.51 512.68L506.40 513.20L503.22 513.51L500.00 513.62L496.78 513.51L493.60 513.20L490.49 512.68L487.51 511.97L484.69 511.07L482.06 509.99L479.65 508.75L353.21 435.75L351.06 434.36L349.19 432.84L347.63 431.21L346.40 429.49L345.50 427.70L344.96 425.86L344.78 424.00L344.96 422.14L345.50 420.30L346.40 418.51L347.63 416.79L349.19 415.16L351.06 413.64L353.21 412.25L479.65 339.25L482.06 338.01L484.69 336.93L487.51 336.03L490.49 335.32L493.60 334.80L496.78 334.49L500.00 334.38L503.22 334.49L506.40 334.80L509.51 335.32L512.49 336.03L515.31 336.93L517.94 338.01L520.35 339.25L646.79 412.25L648.94 413.64L650.81 415.16L652.37 416.79L653.60 418.51L654.50 420.30L655.04 422.14L655.22 424.00L655.04 425.86L654.50 427.70L653.60 429.49L652.37 431.21L650.81 432.84L648.94 434.36L646.79 435.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    <path d="M507.79 501.50L506.87 501.98L505.86 502.39L504.78 502.73L503.64 503.01L502.45 503.20L501.23 503.32L500.00 503.36L498.77 503.32L497.55 503.20L496.36 503.01L495.22 502.73L494.14 502.39L493.13 501.98L492.21 501.50L365.77 428.50L364.95 427.97L364.23 427.39L363.63 426.76L363.16 426.10L362.82 425.42L362.61 424.71L362.54 424.00L362.61 423.29L362.82 422.58L363.16 421.90L363.63 421.24L364.23 420.61L364.95 420.03L365.77 419.50L492.21 346.50L493.13 346.02L494.14 345.61L495.22 345.27L496.36 344.99L497.55 344.80L498.77 344.68L500.00 344.64L501.23 344.68L502.45 344.80L503.64 344.99L504.78 345.27L505.86 345.61L506.87 346.02L507.79 346.50L634.23 419.50L635.05 420.03L635.77 420.61L636.37 421.24L636.84 421.90L637.18 422.58L637.39 423.29L637.46 424.00L637.39 424.71L637.18 425.42L636.84 426.10L636.37 426.76L635.77 427.39L635.05 427.97L634.23 428.50Z" fill="url(#n3-inlay)" stroke="#C9C3B7" stroke-width="1.35" />
-                    <path d="M506.50 500.75L505.73 501.15L504.89 501.49L503.99 501.78L503.03 502.01L502.04 502.17L501.03 502.27L500.00 502.30L498.97 502.27L497.96 502.17L496.97 502.01L496.01 501.78L495.11 501.49L494.27 501.15L493.50 500.75L367.07 427.75L366.38 427.31L365.79 426.82L365.29 426.30L364.89 425.75L364.61 425.18L364.44 424.59L364.38 424.00L364.44 423.41L364.61 422.82L364.89 422.25L365.29 421.70L365.79 421.18L366.38 420.69L367.07 420.25L493.50 347.25L494.27 346.85L495.11 346.51L496.01 346.22L496.97 345.99L497.96 345.83L498.97 345.73L500.00 345.70L501.03 345.73L502.04 345.83L503.03 345.99L503.99 346.22L504.89 346.51L505.73 346.85L506.50 347.25L632.93 420.25L633.62 420.69L634.21 421.18L634.71 421.70L635.11 422.25L635.39 422.82L635.56 423.41L635.62 424.00L635.56 424.59L635.39 425.18L635.11 425.75L634.71 426.30L634.21 426.82L633.62 427.31L632.93 427.75Z" fill="none" stroke="#fff" stroke-width="1" opacity="0.9" />
-                    <g><g transform="translate(500 424) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42) translate(2.4 2.4)" opacity="0.22" filter="url(#n3-blur-sm)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#6E6556" /></g><g transform="translate(500 424) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#B24C19" /></g><g transform="translate(500 423) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#C3531C" /></g><g transform="translate(500 422) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#D15A1F" /></g><g transform="translate(500 421) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#DC6022" /></g><g transform="translate(500 420) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#E46525" /></g><g transform="translate(500 419) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#EA6A28" /></g><g transform="translate(500 418) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><rect x="-27" y="-27" width="54" height="54" fill="url(#n3-logo-top)" clip-path="url(#n3-mark-clip)" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /></g></g>                  </svg>
-
-                  <!-- Exploded 5-Plate Stack -->
-                  <svg id="core-exploded-svg" viewBox="0 0 1000 1000" aria-hidden="true" class="n3-core-svg pointer-events-none absolute inset-0 size-full overflow-visible opacity-0 transition-opacity duration-300">
-                    <g class="core-plate" data-dy="114" data-scale="0.63" style="transform-origin: center center; transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);">
-                      <path d="M229.32 492.00L229.62 488.83L230.54 485.71L232.06 482.66L234.17 479.73L236.82 476.95L240.00 474.37L243.66 472.00L465.36 344.00L469.46 341.89L473.94 340.05L478.74 338.52L483.82 337.30L489.10 336.42L494.52 335.89L500.00 335.72L505.48 335.89L510.90 336.42L516.18 337.30L521.26 338.52L526.06 340.05L530.54 341.89L534.64 344.00L756.34 472.00L760.00 474.37L763.18 476.95L765.83 479.73L767.94 482.66L769.46 485.71L770.38 488.83L770.68 492.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="url(#n3-side)" />
-                      <path d="M229.32 492.00L229.62 488.83L230.54 485.71L232.06 482.66L234.17 479.73L236.82 476.95L240.00 474.37L243.66 472.00L465.36 344.00L469.46 341.89L473.94 340.05L478.74 338.52L483.82 337.30L489.10 336.42L494.52 335.89L500.00 335.72L505.48 335.89L510.90 336.42L516.18 337.30L521.26 338.52L526.06 340.05L530.54 341.89L534.64 344.00L756.34 472.00L760.00 474.37L763.18 476.95L765.83 479.73L767.94 482.66L769.46 485.71L770.38 488.83L770.68 492.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="url(#n3-side-shade)" />
-                      <path d="M229.32 492.00L229.62 488.83L230.54 485.71L232.06 482.66L234.17 479.73L236.82 476.95L240.00 474.37L243.66 472.00L465.36 344.00L469.46 341.89L473.94 340.05L478.74 338.52L483.82 337.30L489.10 336.42L494.52 335.89L500.00 335.72L505.48 335.89L510.90 336.42L516.18 337.30L521.26 338.52L526.06 340.05L530.54 341.89L534.64 344.00L756.34 472.00L760.00 474.37L763.18 476.95L765.83 479.73L767.94 482.66L769.46 485.71L770.38 488.83L770.68 492.00L770.68 509.00L770.38 512.17L769.46 515.29L767.94 518.34L765.83 521.27L763.18 524.05L760.00 526.63L756.34 529.00L534.64 657.00L530.54 659.11L526.06 660.95L521.26 662.48L516.18 663.70L510.90 664.58L505.48 665.11L500.00 665.28L494.52 665.11L489.10 664.58L483.82 663.70L478.74 662.48L473.94 660.95L469.46 659.11L465.36 657.00L243.66 529.00L240.00 526.63L236.82 524.05L234.17 521.27L232.06 518.34L230.54 515.29L229.62 512.17L229.32 509.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                      <path d="M534.64 640.00L530.54 642.11L526.06 643.95L521.26 645.48L516.18 646.70L510.90 647.58L505.48 648.11L500.00 648.28L494.52 648.11L489.10 647.58L483.82 646.70L478.74 645.48L473.94 643.95L469.46 642.11L465.36 640.00L243.66 512.00L240.00 509.63L236.82 507.05L234.17 504.27L232.06 501.34L230.54 498.29L229.62 495.17L229.32 492.00L229.62 488.83L230.54 485.71L232.06 482.66L234.17 479.73L236.82 476.95L240.00 474.37L243.66 472.00L465.36 344.00L469.46 341.89L473.94 340.05L478.74 338.52L483.82 337.30L489.10 336.42L494.52 335.89L500.00 335.72L505.48 335.89L510.90 336.42L516.18 337.30L521.26 338.52L526.06 340.05L530.54 341.89L534.64 344.00L756.34 472.00L760.00 474.37L763.18 476.95L765.83 479.73L767.94 482.66L769.46 485.71L770.38 488.83L770.68 492.00L770.38 495.17L769.46 498.29L767.94 501.34L765.83 504.27L763.18 507.05L760.00 509.63L756.34 512.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                      <path d="M530.74 637.75L527.11 639.63L523.13 641.25L518.86 642.62L514.36 643.69L509.67 644.47L504.87 644.94L500.00 645.10L495.13 644.94L490.33 644.47L485.64 643.69L481.14 642.62L476.87 641.25L472.89 639.63L469.26 637.75L247.56 509.75L244.31 507.65L241.49 505.36L239.13 502.89L237.27 500.29L235.92 497.59L235.10 494.81L234.83 492.00L235.10 489.19L235.92 486.41L237.27 483.71L239.13 481.11L241.49 478.64L244.31 476.35L247.56 474.25L469.26 346.25L472.89 344.37L476.87 342.75L481.14 341.38L485.64 340.31L490.33 339.53L495.13 339.06L500.00 338.90L504.87 339.06L509.67 339.53L514.36 340.31L518.86 341.38L523.13 342.75L527.11 344.37L530.74 346.25L752.44 474.25L755.69 476.35L758.51 478.64L760.87 481.11L762.73 483.71L764.08 486.41L764.90 489.19L765.17 492.00L764.90 494.81L764.08 497.59L762.73 500.29L760.87 502.89L758.51 505.36L755.69 507.65L752.44 509.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    </g>
-                    <g class="core-plate" data-dy="37" data-scale="0.62" style="transform-origin: center center; transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);">
-                      <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 492.00L770.38 495.17L769.46 498.29L767.94 501.34L765.83 504.27L763.18 507.05L760.00 509.63L756.34 512.00L534.64 640.00L530.54 642.11L526.06 643.95L521.26 645.48L516.18 646.70L510.90 647.58L505.48 648.11L500.00 648.28L494.52 648.11L489.10 647.58L483.82 646.70L478.74 645.48L473.94 643.95L469.46 642.11L465.36 640.00L243.66 512.00L240.00 509.63L236.82 507.05L234.17 504.27L232.06 501.34L230.54 498.29L229.62 495.17L229.32 492.00Z" fill="url(#n3-side)" />
-                      <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 492.00L770.38 495.17L769.46 498.29L767.94 501.34L765.83 504.27L763.18 507.05L760.00 509.63L756.34 512.00L534.64 640.00L530.54 642.11L526.06 643.95L521.26 645.48L516.18 646.70L510.90 647.58L505.48 648.11L500.00 648.28L494.52 648.11L489.10 647.58L483.82 646.70L478.74 645.48L473.94 643.95L469.46 642.11L465.36 640.00L243.66 512.00L240.00 509.63L236.82 507.05L234.17 504.27L232.06 501.34L230.54 498.29L229.62 495.17L229.32 492.00Z" fill="url(#n3-side-shade)" />
-                      <path d="M229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.68 492.00L770.38 495.17L769.46 498.29L767.94 501.34L765.83 504.27L763.18 507.05L760.00 509.63L756.34 512.00L534.64 640.00L530.54 642.11L526.06 643.95L521.26 645.48L516.18 646.70L510.90 647.58L505.48 648.11L500.00 648.28L494.52 648.11L489.10 647.58L483.82 646.70L478.74 645.48L473.94 643.95L469.46 642.11L465.36 640.00L243.66 512.00L240.00 509.63L236.82 507.05L234.17 504.27L232.06 501.34L230.54 498.29L229.62 495.17L229.32 492.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                      <path d="M534.64 623.00L530.54 625.11L526.06 626.95L521.26 628.48L516.18 629.70L510.90 630.58L505.48 631.11L500.00 631.28L494.52 631.11L489.10 630.58L483.82 629.70L478.74 628.48L473.94 626.95L469.46 625.11L465.36 623.00L243.66 495.00L240.00 492.63L236.82 490.05L234.17 487.27L232.06 484.34L230.54 481.29L229.62 478.17L229.32 475.00L229.62 471.83L230.54 468.71L232.06 465.66L234.17 462.73L236.82 459.95L240.00 457.37L243.66 455.00L465.36 327.00L469.46 324.89L473.94 323.05L478.74 321.52L483.82 320.30L489.10 319.42L494.52 318.89L500.00 318.72L505.48 318.89L510.90 319.42L516.18 320.30L521.26 321.52L526.06 323.05L530.54 324.89L534.64 327.00L756.34 455.00L760.00 457.37L763.18 459.95L765.83 462.73L767.94 465.66L769.46 468.71L770.38 471.83L770.68 475.00L770.38 478.17L769.46 481.29L767.94 484.34L765.83 487.27L763.18 490.05L760.00 492.63L756.34 495.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                      <path d="M530.74 620.75L527.11 622.63L523.13 624.25L518.86 625.62L514.36 626.69L509.67 627.47L504.87 627.94L500.00 628.10L495.13 627.94L490.33 627.47L485.64 626.69L481.14 625.62L476.87 624.25L472.89 622.63L469.26 620.75L247.56 492.75L244.31 490.65L241.49 488.36L239.13 485.89L237.27 483.29L235.92 480.59L235.10 477.81L234.83 475.00L235.10 472.19L235.92 469.41L237.27 466.71L239.13 464.11L241.49 461.64L244.31 459.35L247.56 457.25L469.26 329.25L472.89 327.37L476.87 325.75L481.14 324.38L485.64 323.31L490.33 322.53L495.13 322.06L500.00 321.90L504.87 322.06L509.67 322.53L514.36 323.31L518.86 324.38L523.13 325.75L527.11 327.37L530.74 329.25L752.44 457.25L755.69 459.35L758.51 461.64L760.87 464.11L762.73 466.71L764.08 469.41L764.90 472.19L765.17 475.00L764.90 477.81L764.08 480.59L762.73 483.29L760.87 485.89L758.51 488.36L755.69 490.65L752.44 492.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    </g>
-                    <g class="core-plate" data-dy="-32" data-scale="0.7" style="transform-origin: center center; transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);">
-                      <path d="M259.18 465.00L259.44 462.31L260.22 459.65L261.52 457.06L263.30 454.57L265.56 452.21L268.26 450.01L271.38 448.00L470.56 333.00L474.04 331.20L477.85 329.64L481.93 328.34L486.25 327.31L490.73 326.56L495.34 326.11L500.00 325.96L504.66 326.11L509.27 326.56L513.75 327.31L518.07 328.34L522.15 329.64L525.96 331.20L529.44 333.00L728.62 448.00L731.74 450.01L734.44 452.21L736.70 454.57L738.48 457.06L739.78 459.65L740.56 462.31L740.82 465.00L740.82 475.00L740.56 477.69L739.78 480.35L738.48 482.94L736.70 485.43L734.44 487.79L731.74 489.99L728.62 492.00L529.44 607.00L525.96 608.80L522.15 610.36L518.07 611.66L513.75 612.69L509.27 613.44L504.66 613.89L500.00 614.04L495.34 613.89L490.73 613.44L486.25 612.69L481.93 611.66L477.85 610.36L474.04 608.80L470.56 607.00L271.38 492.00L268.26 489.99L265.56 487.79L263.30 485.43L261.52 482.94L260.22 480.35L259.44 477.69L259.18 475.00Z" fill="#FF7A2F" opacity="0.38" filter="url(#n3-blur-glow)" />
-                      <path d="M259.18 465.00L259.44 462.31L260.22 459.65L261.52 457.06L263.30 454.57L265.56 452.21L268.26 450.01L271.38 448.00L470.56 333.00L474.04 331.20L477.85 329.64L481.93 328.34L486.25 327.31L490.73 326.56L495.34 326.11L500.00 325.96L504.66 326.11L509.27 326.56L513.75 327.31L518.07 328.34L522.15 329.64L525.96 331.20L529.44 333.00L728.62 448.00L731.74 450.01L734.44 452.21L736.70 454.57L738.48 457.06L739.78 459.65L740.56 462.31L740.82 465.00L740.82 475.00L740.56 477.69L739.78 480.35L738.48 482.94L736.70 485.43L734.44 487.79L731.74 489.99L728.62 492.00L529.44 607.00L525.96 608.80L522.15 610.36L518.07 611.66L513.75 612.69L509.27 613.44L504.66 613.89L500.00 614.04L495.34 613.89L490.73 613.44L486.25 612.69L481.93 611.66L477.85 610.36L474.04 608.80L470.56 607.00L271.38 492.00L268.26 489.99L265.56 487.79L263.30 485.43L261.52 482.94L260.22 480.35L259.44 477.69L259.18 475.00Z" fill="url(#n3-seam)" />
-                      <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="url(#n3-side)" />
-                      <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="url(#n3-side-shade)" />
-                      <path d="M256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L743.27 466.00L742.99 468.85L742.16 471.66L740.80 474.41L738.90 477.04L736.51 479.54L733.65 481.87L730.36 484.00L531.18 599.00L527.49 600.90L523.46 602.55L519.13 603.93L514.56 605.03L509.81 605.82L504.94 606.30L500.00 606.46L495.06 606.30L490.19 605.82L485.44 605.03L480.87 603.93L476.54 602.55L472.51 600.90L468.82 599.00L269.64 484.00L266.35 481.87L263.49 479.54L261.10 477.04L259.20 474.41L257.84 471.66L257.01 468.85L256.73 466.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                      <path d="M531.18 571.00L527.49 572.90L523.46 574.55L519.13 575.93L514.56 577.03L509.81 577.82L504.94 578.30L500.00 578.46L495.06 578.30L490.19 577.82L485.44 577.03L480.87 575.93L476.54 574.55L472.51 572.90L468.82 571.00L269.64 456.00L266.35 453.87L263.49 451.54L261.10 449.04L259.20 446.41L257.84 443.66L257.01 440.85L256.73 438.00L257.01 435.15L257.84 432.34L259.20 429.59L261.10 426.96L263.49 424.46L266.35 422.13L269.64 420.00L468.82 305.00L472.51 303.10L476.54 301.45L480.87 300.07L485.44 298.97L490.19 298.18L495.06 297.70L500.00 297.54L504.94 297.70L509.81 298.18L514.56 298.97L519.13 300.07L523.46 301.45L527.49 303.10L531.18 305.00L730.36 420.00L733.65 422.13L736.51 424.46L738.90 426.96L740.80 429.59L742.16 432.34L742.99 435.15L743.27 438.00L742.99 440.85L742.16 443.66L740.80 446.41L738.90 449.04L736.51 451.54L733.65 453.87L730.36 456.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                      <path d="M527.28 568.75L524.05 570.41L520.52 571.86L516.74 573.07L512.74 574.02L508.58 574.72L504.32 575.13L500.00 575.27L495.68 575.13L491.42 574.72L487.26 574.02L483.26 573.07L479.48 571.86L475.95 570.41L472.72 568.75L273.54 453.75L270.66 451.89L268.15 449.85L266.06 447.66L264.41 445.36L263.21 442.96L262.48 440.49L262.24 438.00L262.48 435.51L263.21 433.04L264.41 430.64L266.06 428.34L268.15 426.15L270.66 424.11L273.54 422.25L472.72 307.25L475.95 305.59L479.48 304.14L483.26 302.93L487.26 301.98L491.42 301.28L495.68 300.87L500.00 300.73L504.32 300.87L508.58 301.28L512.74 301.98L516.74 302.93L520.52 304.14L524.05 305.59L527.28 307.25L726.46 422.25L729.34 424.11L731.85 426.15L733.94 428.34L735.59 430.64L736.79 433.04L737.52 435.51L737.76 438.00L737.52 440.49L736.79 442.96L735.59 445.36L733.94 447.66L731.85 449.85L729.34 451.89L726.46 453.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                    </g>
-                    <g class="core-plate" data-dy="-107" data-scale="1.07" style="transform-origin: center center; transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);">
-                      <path d="M339.27 431.00L339.49 428.78L340.13 426.59L341.20 424.46L342.67 422.41L344.53 420.47L346.75 418.66L349.32 417.00L475.75 344.00L478.62 342.52L481.76 341.24L485.12 340.16L488.67 339.31L492.37 338.70L496.16 338.33L500.00 338.20L503.84 338.33L507.63 338.70L511.33 339.31L514.88 340.16L518.24 341.24L521.38 342.52L524.25 344.00L650.68 417.00L653.25 418.66L655.47 420.47L657.33 422.41L658.80 424.46L659.87 426.59L660.51 428.78L660.73 431.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="url(#n3-side)" />
-                      <path d="M339.27 431.00L339.49 428.78L340.13 426.59L341.20 424.46L342.67 422.41L344.53 420.47L346.75 418.66L349.32 417.00L475.75 344.00L478.62 342.52L481.76 341.24L485.12 340.16L488.67 339.31L492.37 338.70L496.16 338.33L500.00 338.20L503.84 338.33L507.63 338.70L511.33 339.31L514.88 340.16L518.24 341.24L521.38 342.52L524.25 344.00L650.68 417.00L653.25 418.66L655.47 420.47L657.33 422.41L658.80 424.46L659.87 426.59L660.51 428.78L660.73 431.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="url(#n3-side-shade)" />
-                      <path d="M339.27 431.00L339.49 428.78L340.13 426.59L341.20 424.46L342.67 422.41L344.53 420.47L346.75 418.66L349.32 417.00L475.75 344.00L478.62 342.52L481.76 341.24L485.12 340.16L488.67 339.31L492.37 338.70L496.16 338.33L500.00 338.20L503.84 338.33L507.63 338.70L511.33 339.31L514.88 340.16L518.24 341.24L521.38 342.52L524.25 344.00L650.68 417.00L653.25 418.66L655.47 420.47L657.33 422.41L658.80 424.46L659.87 426.59L660.51 428.78L660.73 431.00L660.73 438.00L660.51 440.22L659.87 442.41L658.80 444.54L657.33 446.59L655.47 448.53L653.25 450.34L650.68 452.00L524.25 525.00L521.38 526.48L518.24 527.76L514.88 528.84L511.33 529.69L507.63 530.30L503.84 530.67L500.00 530.80L496.16 530.67L492.37 530.30L488.67 529.69L485.12 528.84L481.76 527.76L478.62 526.48L475.75 525.00L349.32 452.00L346.75 450.34L344.53 448.53L342.67 446.59L341.20 444.54L340.13 442.41L339.49 440.22L339.27 438.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                      <path d="M524.25 518.00L521.38 519.48L518.24 520.76L514.88 521.84L511.33 522.69L507.63 523.30L503.84 523.67L500.00 523.80L496.16 523.67L492.37 523.30L488.67 522.69L485.12 521.84L481.76 520.76L478.62 519.48L475.75 518.00L349.32 445.00L346.75 443.34L344.53 441.53L342.67 439.59L341.20 437.54L340.13 435.41L339.49 433.22L339.27 431.00L339.49 428.78L340.13 426.59L341.20 424.46L342.67 422.41L344.53 420.47L346.75 418.66L349.32 417.00L475.75 344.00L478.62 342.52L481.76 341.24L485.12 340.16L488.67 339.31L492.37 338.70L496.16 338.33L500.00 338.20L503.84 338.33L507.63 338.70L511.33 339.31L514.88 340.16L518.24 341.24L521.38 342.52L524.25 344.00L650.68 417.00L653.25 418.66L655.47 420.47L657.33 422.41L658.80 424.46L659.87 426.59L660.51 428.78L660.73 431.00L660.51 433.22L659.87 435.41L658.80 437.54L657.33 439.59L655.47 441.53L653.25 443.34L650.68 445.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                      <path d="M520.35 515.75L517.94 516.99L515.31 518.07L512.49 518.97L509.51 519.68L506.40 520.20L503.22 520.51L500.00 520.62L496.78 520.51L493.60 520.20L490.49 519.68L487.51 518.97L484.69 518.07L482.06 516.99L479.65 515.75L353.21 442.75L351.06 441.36L349.19 439.84L347.63 438.21L346.40 436.49L345.50 434.70L344.96 432.86L344.78 431.00L344.96 429.14L345.50 427.30L346.40 425.51L347.63 423.79L349.19 422.16L351.06 420.64L353.21 419.25L479.65 346.25L482.06 345.01L484.69 343.93L487.51 343.03L490.49 342.32L493.60 341.80L496.78 341.49L500.00 341.38L503.22 341.49L506.40 341.80L509.51 342.32L512.49 343.03L515.31 343.93L517.94 345.01L520.35 346.25L646.79 419.25L648.94 420.64L650.81 422.16L652.37 423.79L653.60 425.51L654.50 427.30L655.04 429.14L655.22 431.00L655.04 432.86L654.50 434.70L653.60 436.49L652.37 438.21L650.81 439.84L648.94 441.36L646.79 442.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                      <path d="M507.79 508.50L506.87 508.98L505.86 509.39L504.78 509.73L503.64 510.01L502.45 510.20L501.23 510.32L500.00 510.36L498.77 510.32L497.55 510.20L496.36 510.01L495.22 509.73L494.14 509.39L493.13 508.98L492.21 508.50L365.77 435.50L364.95 434.97L364.23 434.39L363.63 433.76L363.16 433.10L362.82 432.42L362.61 431.71L362.54 431.00L362.61 430.29L362.82 429.58L363.16 428.90L363.63 428.24L364.23 427.61L364.95 427.03L365.77 426.50L492.21 353.50L493.13 353.02L494.14 352.61L495.22 352.27L496.36 351.99L497.55 351.80L498.77 351.68L500.00 351.64L501.23 351.68L502.45 351.80L503.64 351.99L504.78 352.27L505.86 352.61L506.87 353.02L507.79 353.50L634.23 426.50L635.05 427.03L635.77 427.61L636.37 428.24L636.84 428.90L637.18 429.58L637.39 430.29L637.46 431.00L637.39 431.71L637.18 432.42L636.84 433.10L636.37 433.76L635.77 434.39L635.05 434.97L634.23 435.50Z" fill="url(#n3-inlay)" stroke="#C9C3B7" stroke-width="1.35" />
-                    </g>
-                    <g class="core-plate" data-dy="-194" data-scale="1.06" style="transform-origin: center center; transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);">
-                      <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 431.00L660.51 433.22L659.87 435.41L658.80 437.54L657.33 439.59L655.47 441.53L653.25 443.34L650.68 445.00L524.25 518.00L521.38 519.48L518.24 520.76L514.88 521.84L511.33 522.69L507.63 523.30L503.84 523.67L500.00 523.80L496.16 523.67L492.37 523.30L488.67 522.69L485.12 521.84L481.76 520.76L478.62 519.48L475.75 518.00L349.32 445.00L346.75 443.34L344.53 441.53L342.67 439.59L341.20 437.54L340.13 435.41L339.49 433.22L339.27 431.00Z" fill="url(#n3-side)" />
-                      <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 431.00L660.51 433.22L659.87 435.41L658.80 437.54L657.33 439.59L655.47 441.53L653.25 443.34L650.68 445.00L524.25 518.00L521.38 519.48L518.24 520.76L514.88 521.84L511.33 522.69L507.63 523.30L503.84 523.67L500.00 523.80L496.16 523.67L492.37 523.30L488.67 522.69L485.12 521.84L481.76 520.76L478.62 519.48L475.75 518.00L349.32 445.00L346.75 443.34L344.53 441.53L342.67 439.59L341.20 437.54L340.13 435.41L339.49 433.22L339.27 431.00Z" fill="url(#n3-side-shade)" />
-                      <path d="M339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.73 431.00L660.51 433.22L659.87 435.41L658.80 437.54L657.33 439.59L655.47 441.53L653.25 443.34L650.68 445.00L524.25 518.00L521.38 519.48L518.24 520.76L514.88 521.84L511.33 522.69L507.63 523.30L503.84 523.67L500.00 523.80L496.16 523.67L492.37 523.30L488.67 522.69L485.12 521.84L481.76 520.76L478.62 519.48L475.75 518.00L349.32 445.00L346.75 443.34L344.53 441.53L342.67 439.59L341.20 437.54L340.13 435.41L339.49 433.22L339.27 431.00Z" fill="none" stroke="#B9B3A5" stroke-width="1.25" opacity="0.95" />
-                      <path d="M524.25 511.00L521.38 512.48L518.24 513.76L514.88 514.84L511.33 515.69L507.63 516.30L503.84 516.67L500.00 516.80L496.16 516.67L492.37 516.30L488.67 515.69L485.12 514.84L481.76 513.76L478.62 512.48L475.75 511.00L349.32 438.00L346.75 436.34L344.53 434.53L342.67 432.59L341.20 430.54L340.13 428.41L339.49 426.22L339.27 424.00L339.49 421.78L340.13 419.59L341.20 417.46L342.67 415.41L344.53 413.47L346.75 411.66L349.32 410.00L475.75 337.00L478.62 335.52L481.76 334.24L485.12 333.16L488.67 332.31L492.37 331.70L496.16 331.33L500.00 331.20L503.84 331.33L507.63 331.70L511.33 332.31L514.88 333.16L518.24 334.24L521.38 335.52L524.25 337.00L650.68 410.00L653.25 411.66L655.47 413.47L657.33 415.41L658.80 417.46L659.87 419.59L660.51 421.78L660.73 424.00L660.51 426.22L659.87 428.41L658.80 430.54L657.33 432.59L655.47 434.53L653.25 436.34L650.68 438.00Z" fill="url(#n3-bevel)" stroke="#C9C3B6" stroke-width="1.2" />
-                      <path d="M520.35 508.75L517.94 509.99L515.31 511.07L512.49 511.97L509.51 512.68L506.40 513.20L503.22 513.51L500.00 513.62L496.78 513.51L493.60 513.20L490.49 512.68L487.51 511.97L484.69 511.07L482.06 509.99L479.65 508.75L353.21 435.75L351.06 434.36L349.19 432.84L347.63 431.21L346.40 429.49L345.50 427.70L344.96 425.86L344.78 424.00L344.96 422.14L345.50 420.30L346.40 418.51L347.63 416.79L349.19 415.16L351.06 413.64L353.21 412.25L479.65 339.25L482.06 338.01L484.69 336.93L487.51 336.03L490.49 335.32L493.60 334.80L496.78 334.49L500.00 334.38L503.22 334.49L506.40 334.80L509.51 335.32L512.49 336.03L515.31 336.93L517.94 338.01L520.35 339.25L646.79 412.25L648.94 413.64L650.81 415.16L652.37 416.79L653.60 418.51L654.50 420.30L655.04 422.14L655.22 424.00L655.04 425.86L654.50 427.70L653.60 429.49L652.37 431.21L650.81 432.84L648.94 434.36L646.79 435.75Z" fill="url(#n3-top)" stroke="#fff" stroke-width="1.35" />
-                      <path d="M507.79 501.50L506.87 501.98L505.86 502.39L504.78 502.73L503.64 503.01L502.45 503.20L501.23 503.32L500.00 503.36L498.77 503.32L497.55 503.20L496.36 503.01L495.22 502.73L494.14 502.39L493.13 501.98L492.21 501.50L365.77 428.50L364.95 427.97L364.23 427.39L363.63 426.76L363.16 426.10L362.82 425.42L362.61 424.71L362.54 424.00L362.61 423.29L362.82 422.58L363.16 421.90L363.63 421.24L364.23 420.61L364.95 420.03L365.77 419.50L492.21 346.50L493.13 346.02L494.14 345.61L495.22 345.27L496.36 344.99L497.55 344.80L498.77 344.68L500.00 344.64L501.23 344.68L502.45 344.80L503.64 344.99L504.78 345.27L505.86 345.61L506.87 346.02L507.79 346.50L634.23 419.50L635.05 420.03L635.77 420.61L636.37 421.24L636.84 421.90L637.18 422.58L637.39 423.29L637.46 424.00L637.39 424.71L637.18 425.42L636.84 426.10L636.37 426.76L635.77 427.39L635.05 427.97L634.23 428.50Z" fill="url(#n3-inlay)" stroke="#C9C3B7" stroke-width="1.35" />
-                      <g><g transform="translate(500 424) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42) translate(2.4 2.4)" opacity="0.22" filter="url(#n3-blur-sm)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#6E6556" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#6E6556" /></g><g transform="translate(500 424) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#B24C19" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#B24C19" /></g><g transform="translate(500 423) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#C3531C" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#C3531C" /></g><g transform="translate(500 422) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#D15A1F" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#D15A1F" /></g><g transform="translate(500 421) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#DC6022" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#DC6022" /></g><g transform="translate(500 420) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#E46525" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#E46525" /></g><g transform="translate(500 419) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="#EA6A28" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="#EA6A28" /></g><g transform="translate(500 418) matrix(0.866 0.5 -0.866 0.5 0 0) scale(1.42)"><rect x="-27" y="-27" width="54" height="54" fill="url(#n3-logo-top)" clip-path="url(#n3-mark-clip)" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(0) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(90) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(180) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /><path d="M11 0H19A3 3 0 0 1 22 3V11A11 11 0 0 1 11 22H3A3 3 0 0 1 0 19V11A11 11 0 0 1 11 0Z" transform="rotate(270) translate(-25 -25)" fill="none" stroke="#FFE4CE" stroke-width="1" /></g></g>
-                    </g>
-                  </svg>
+            <div class="mt-6 grid gap-3.5 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+              <article class="acesd-step-card group flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973]/40 hover:bg-white hover:shadow-[0_14px_30px_-18px_rgba(28,89,115,0.22)]">
+                <div class="flex items-center justify-between">
+                  <span class="acesd-step-icon grid size-11 place-items-center rounded-xl border border-[#1C5973]/20 bg-[#e8f4f8] text-[#1C5973] transition-colors group-hover:bg-[#1C5973] group-hover:text-white">
+                    <i data-lucide="laptop" class="size-5"></i>
+                  </span>
+                  <span class="font-mono text-sm font-bold text-slate-400 tabular-nums">01</span>
                 </div>
-              </div>
-            </div>
+                <h3 class="mt-4 text-base font-bold text-[#0B1F3A]">Choose Course &amp; Batch</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Select from DSA, Full-Stack MERN, Core CSE, Python ML, or programming batches with flexible schedules.</p>
+              </article>
 
-            <!-- Floating Stage Cards (Desktop + Mobile Orbit, Revealed On Hover/Tap) -->
-            <ul id="stage-cards" aria-label="How ACESD CSE tuition works" class="pointer-events-none absolute inset-0 m-0 block list-none p-0 text-[clamp(11px,3.2cqw,12.5px)] opacity-0 transition-opacity duration-400 sm:text-[clamp(10px,1.7cqw,14px)]">
-              <li class="absolute top-[79%] right-0 w-[47%] -translate-y-1/2 sm:top-[61.45%] sm:right-auto sm:left-[71%] sm:w-[29%]">
-                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="0">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">01</span>
-                    <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">CSE Core Foundation</p>
+              <article class="acesd-step-card group flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973]/40 hover:bg-white hover:shadow-[0_14px_30px_-18px_rgba(28,89,115,0.22)]">
+                <div class="flex items-center justify-between">
+                  <span class="acesd-step-icon grid size-11 place-items-center rounded-xl border border-[#1C5973]/20 bg-[#e8f4f8] text-[#1C5973] transition-colors group-hover:bg-[#1C5973] group-hover:text-white">
+                    <i data-lucide="code-2" class="size-5"></i>
+                  </span>
+                  <span class="font-mono text-sm font-bold text-slate-400 tabular-nums">02</span>
+                </div>
+                <h3 class="mt-4 text-base font-bold text-[#0B1F3A]">Attend Live Classes &amp; Labs</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Master fundamentals with live coding, downloadable notes, recorded backups, and mentor doubt clearing.</p>
+              </article>
+
+              <article class="acesd-step-card group flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973]/40 hover:bg-white hover:shadow-[0_14px_30px_-18px_rgba(28,89,115,0.22)]">
+                <div class="flex items-center justify-between">
+                  <span class="acesd-step-icon grid size-11 place-items-center rounded-xl border border-[#1C5973]/20 bg-[#e8f4f8] text-[#1C5973] transition-colors group-hover:bg-[#1C5973] group-hover:text-white">
+                    <i data-lucide="shield-check" class="size-5"></i>
+                  </span>
+                  <span class="font-mono text-sm font-bold text-slate-400 tabular-nums">03</span>
+                </div>
+                <h3 class="mt-4 text-base font-bold text-[#0B1F3A]">Projects &amp; Assessment</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Submit practical assignments, complete your capstone project, and take the ACESD evaluation exam.</p>
+              </article>
+
+              <article class="acesd-step-card group flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#ff7a2f]/50 hover:bg-white hover:shadow-[0_14px_30px_-18px_rgba(255,122,47,0.18)]">
+                <div class="flex items-center justify-between">
+                  <span class="acesd-step-icon--accent grid size-11 place-items-center rounded-xl border border-[#ff7a2f]/25 bg-[#fff3ec] text-[#ff7a2f] transition-colors group-hover:bg-[#ff7a2f] group-hover:text-white">
+                    <i data-lucide="award" class="size-5"></i>
+                  </span>
+                  <span class="font-mono text-sm font-bold text-[#ff7a2f] tabular-nums">04</span>
+                </div>
+                <h3 class="mt-4 text-base font-bold text-[#0B1F3A]">Earn Verified Certificate</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Receive your graded (A+/A/B+) credential under Reg. No. E-3864 with secure QR digital verification.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════
+             OFFICIAL CERTIFICATE SHOWCASE
+             ══════════════════════════════════════════════════════════════ -->
+        <section id="certificate" class="py-10 sm:py-16 lg:py-20">
+          <div class="n3-frame mx-auto max-w-360">
+            <div class="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-[0_18px_46px_-26px_rgba(11,31,58,0.2)] sm:p-8 lg:p-10">
+              <div class="grid items-center gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12">
+                <!-- Left: Specimen / Try Your Name -->
+                <div class="mx-auto w-full max-w-[340px] lg:justify-self-center">
+                  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5">
+                      <button
+                        type="button"
+                        data-cert-tab="specimen"
+                        class="cert-tab-btn inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full bg-[#1C5973] px-3 py-1 text-[11.5px] font-semibold text-white transition-colors"
+                      >
+                        <i data-lucide="file-badge" class="size-3.5"></i>
+                        Specimen
+                      </button>
+                      <button
+                        type="button"
+                        data-cert-tab="interactive"
+                        class="cert-tab-btn inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-semibold text-[#171717] transition-colors hover:bg-white"
+                      >
+                        <i data-lucide="sparkles" class="size-3.5"></i>
+                        Try Your Name
+                      </button>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-500">Reg. E-3864</span>
                   </div>
-                  <p class="mt-1 text-[0.86em] text-[#74716c]">C / C++ · Data Structures · OOP &amp; DBMS</p>
-                </div>
-              </li>
-              <li class="absolute top-[62%] left-0 w-[47%] -translate-y-1/2 sm:top-[52.05%] sm:left-[-2%] sm:w-[31%]">
-                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="1">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">02</span>
-                    <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Live &amp; Recorded Tuition</p>
+
+                  <div id="cert-panel-specimen" class="mx-auto w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 shadow-sm">
+                    <div class="acesd-keep-light aspect-[723/1024] w-full overflow-hidden rounded-xl border border-[#c7d4d8] bg-white">
+                      <img
+                        src="<?= e($certAssetUrl) ?>"
+                        alt="Official ACESD Accreditation Diploma and Certificate Specimen"
+                        loading="lazy"
+                        class="block size-full object-cover object-center"
+                      />
+                    </div>
+                    <div class="mt-2.5 flex items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
+                      <span class="inline-flex items-center gap-1 font-semibold text-[#1C5973]">
+                        <i data-lucide="badge-check" class="size-3.5"></i>
+                        Official Format
+                      </span>
+                      <button
+                        type="button"
+                        data-cert-tab="interactive"
+                        class="inline-flex cursor-pointer items-center gap-1 font-bold text-[#ff7a2f] hover:underline"
+                      >
+                        <i data-lucide="eye" class="size-3"></i>
+                        Preview yours
+                      </button>
+                    </div>
                   </div>
-                  <p class="mt-1 text-[0.86em] text-[#74716c]">Daily Doubt Labs · Notes · University Prep</p>
-                </div>
-              </li>
-              <li class="absolute top-[45%] right-0 w-[47%] -translate-y-1/2 sm:top-[42%] sm:right-auto sm:left-[71%] sm:w-[29%]">
-                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="2">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">03</span>
-                    <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Practical Coding Lab</p>
-                    <span class="text-[0.7em] font-semibold tracking-[0.12em] text-[#ff7a2f] uppercase">Core Lab</span>
+
+                  <div id="cert-panel-interactive" class="hidden w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        id="cert-name-input"
+                        type="text"
+                        value="Aarav Sharma"
+                        placeholder="Your name"
+                        aria-label="Student Name"
+                        class="h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-base text-slate-900 focus:border-[#0B1F3A] focus:outline-none sm:col-span-2 sm:h-9 sm:text-xs"
+                      />
+                      <select
+                        id="cert-course-select"
+                        aria-label="CSE Course"
+                        class="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-base text-slate-900 focus:border-[#0B1F3A] focus:outline-none sm:h-9 sm:text-xs"
+                      >
+                        <?php if (!empty($courseViewItems)): ?>
+                          <?php foreach ($courseViewItems as $ci): ?>
+                            <option value="<?= e($ci['title']) ?>"><?= e($ci['title']) ?></option>
+                          <?php endforeach; ?>
+                        <?php else: ?>
+                          <option value="ACESD Certified Course">ACESD Certified Course</option>
+                        <?php endif; ?>
+                      </select>
+                      <select
+                        id="cert-grade-select"
+                        aria-label="Grade"
+                        class="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-base text-slate-900 focus:border-[#0B1F3A] focus:outline-none sm:h-9 sm:text-xs"
+                      >
+                        <option value="A+">A+ Grade</option>
+                        <option value="A">A Grade</option>
+                        <option value="B+">B+ Grade</option>
+                      </select>
+                    </div>
+
+                    <div class="acesd-keep-light relative overflow-hidden rounded-xl border-4 border-double border-[#1c5973] bg-white p-4 text-center shadow-inner">
+                      <div aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]">
+                        <img src="<?= e($logoAssetUrl) ?>" alt="" class="w-40 object-contain" />
+                      </div>
+                      <div class="relative">
+                        <img src="<?= e($logoAssetUrl) ?>" alt="ACESD Logo" class="mx-auto size-10 object-contain mix-blend-multiply" />
+                        <div class="mt-1.5 bg-[#1c5973] px-2.5 py-1 text-[11px] font-semibold text-white">
+                          Association for Computer Education and Skill Development
+                        </div>
+                        <p class="mt-1 text-[10px] font-semibold text-[#171717]">संगणक शिक्षा एवं कौशल विकास समिति</p>
+                        <p class="mt-0.5 text-[9px] leading-tight text-[#4a4845]">
+                          Registered under Indian Trust Act 1950 Art. 29 · MCA Govt. of India
+                        </p>
+                        <div class="mt-2.5 flex justify-between border-y border-[#e5e2dc] py-1.5 text-left text-[10px] font-medium text-[#171717]">
+                          <span>Reg: E-3864 · Sample Preview</span>
+                          <span>Nagpur, MH</span>
+                        </div>
+                        <p class="mt-2.5 text-sm font-bold tracking-[0.14em] text-[#171717] uppercase">Accreditation</p>
+                        <p class="mt-1 text-[11px] text-[#3f3e3b]">The Training Institute ACESD has Examined</p>
+                        <p id="cert-preview-name" class="mt-1 text-lg font-bold tracking-wide text-[#1C5973] uppercase">AARAV SHARMA</p>
+                        <p class="mt-1 text-[11px] leading-snug text-[#3f3e3b]">
+                          completed <span id="cert-preview-course" class="font-semibold text-[#171717]"><?= e(!empty($courseViewItems) ? $courseViewItems[0]['title'] : 'ACESD Certified Course') ?></span> with
+                          <span id="cert-preview-grade" class="font-semibold text-[#1C5973]">A+ Grade</span>.
+                        </p>
+                        <div class="mt-3 flex items-center justify-between border-t border-[#e5e2dc] pt-2 text-[10px]">
+                          <span class="text-[#74716c]">Verified Seal</span>
+                          <span class="font-semibold text-[#171717]">Director of ACESD</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <p class="mt-1 text-[0.86em] text-[#74716c]">DSA Sheets · Full-Stack Apps · AI Workflows</p>
                 </div>
-              </li>
-              <li class="absolute top-[29%] left-0 w-[47%] -translate-y-1/2 sm:top-[32.75%] sm:left-[-2%] sm:w-[31%]">
-                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="3">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">04</span>
-                    <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">Exams &amp; Evaluation</p>
+
+                <!-- Right: Trust Pillars + Verify CTA -->
+                <div class="flex flex-col justify-center">
+                  <p class="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#D4A843]/40 bg-[#FFFBEB] px-3 py-1 text-[11px] font-bold tracking-[0.1em] text-[#92400E] uppercase">
+                    <i data-lucide="award" class="size-3.5"></i>
+                    Accredited Diploma &amp; Certificate
+                  </p>
+                  <h2 class="mt-3 text-[var(--fs-section)] leading-tight font-bold tracking-[-0.03em] text-[#0B1F3A]">
+                    Recognized CSE certification backed by official records
+                  </h2>
+                  <p class="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-[15.5px]">
+                    Clear your practical assessment to earn an official graded ACESD Diploma/Certificate with a permanent secure QR verification link.
+                  </p>
+
+                  <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                    <div class="flex items-start gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3.5">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                        <i data-lucide="shield-check" class="size-4.5"></i>
+                      </span>
+                      <div>
+                        <h3 class="text-xs font-bold text-[#0B1F3A] sm:text-[13px]">Govt. Registered Trust</h3>
+                        <p class="mt-0.5 text-[11.5px] leading-snug text-slate-600">Indian Trust Act 1950 Art. 29 &amp; MCA Govt. of India.</p>
+                      </div>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3.5">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
+                        <i data-lucide="badge-check" class="size-4.5"></i>
+                      </span>
+                      <div>
+                        <h3 class="text-xs font-bold text-[#0B1F3A] sm:text-[13px]">Performance Grading</h3>
+                        <p class="mt-0.5 text-[11.5px] leading-snug text-slate-600">Evaluated on A+, A, B+, B, C+, C scale via exams &amp; viva.</p>
+                      </div>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3.5">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/10 text-[#ff7a2f]">
+                        <i data-lucide="map-pin" class="size-4.5"></i>
+                      </span>
+                      <div>
+                        <h3 class="text-xs font-bold text-[#0B1F3A] sm:text-[13px]">Nagpur Headquartered</h3>
+                        <p class="mt-0.5 text-[11.5px] leading-snug text-slate-600">Official examination &amp; issuance from Nagpur, Maharashtra.</p>
+                      </div>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3.5">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#16A34A]">
+                        <i data-lucide="check-circle-2" class="size-4.5"></i>
+                      </span>
+                      <div>
+                        <h3 class="text-xs font-bold text-[#0B1F3A] sm:text-[13px]">Career &amp; Resume Ready</h3>
+                        <p class="mt-0.5 text-[11.5px] leading-snug text-slate-600">Instant mobile QR check for employers &amp; universities.</p>
+                      </div>
+                    </div>
                   </div>
-                  <p class="mt-1 text-[0.86em] text-[#74716c]">Proctored Tests · Capstone Viva · A+/A Grades</p>
-                </div>
-              </li>
-              <li class="absolute top-[13%] right-0 w-[47%] -translate-y-1/2 sm:top-[23.35%] sm:right-auto sm:left-[71%] sm:w-[29%]">
-                <div class="n3-stage-card pointer-events-auto cursor-pointer px-[0.85em] py-[0.7em] leading-tight sm:px-[0.9em] sm:py-[0.8em]" data-stage="4">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-[0.8em] font-medium text-[#74716c] tabular-nums">05</span>
-                    <p class="flex-1 text-[1.02em] font-semibold text-[#171717]">ACESD Certificate</p>
-                  </div>
-                  <p class="mt-1 text-[0.86em] text-[#74716c]">Reg. E-3864 · Director Signed · Verified ID</p>
-                </div>
-              </li>
-            </ul>
-          </div>
 
-          <p id="core-hint" aria-hidden="true" class="pointer-events-none absolute top-[91%] left-1/2 m-0 flex max-w-[92%] -translate-x-1/2 items-center justify-center gap-1.5 text-center text-[12px] leading-snug text-[#74716c] transition-opacity duration-300 sm:top-[84%] sm:text-[12.5px] sm:whitespace-nowrap">
-            <i data-lucide="mouse-pointer-2" class="size-3.5 shrink-0 text-[#ff7a2f]"></i>
-            <span id="core-hint-text">Hover or tap stack to explore ACESD 5-step CSE pathway</span>
-          </p>
-
-          <button
-            type="button"
-            id="core-trigger"
-            aria-expanded="false"
-            aria-label="Explore ACESD 5-step CSE learning pathway"
-            class="absolute top-[24%] left-[16%] h-[54%] w-[68%] cursor-pointer rounded-[3rem] focus-visible:outline-2 focus-visible:outline-offset-4 lg:top-[30%] lg:left-[22%] lg:h-[44%] lg:w-[56%]"
-          ></button>
-        </div>
-      </div>
-    </div>
-  </section>
-<main>
-<section id="courses" class="border-t border-[#d9d6d0] py-14 sm:py-20">
-  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-    <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-      <div class="max-w-2xl">
-        <p class="inline-flex items-center gap-2 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-3.5 py-1 text-xs font-semibold tracking-[0.12em] text-[#1C5973] uppercase">
-          <i data-lucide="book-open" class="size-3.5"></i>
-          CSE Online Tuition Batches
-        </p>
-        <h2 class="mt-3 text-3xl font-medium tracking-[-0.03em] text-[#171717] sm:text-4xl">
-          Courses built for CSE semesters, placements &amp; certified mastery
-        </h2>
-        <p class="mt-2.5 text-sm leading-relaxed text-[#74716c] sm:text-base">
-          Every batch includes live interactive classes, lifetime HD recordings, practical coding assignments, and the official ACESD Diploma/Certificate upon assessment.
-        </p>
-      </div>
-
-      <div class="relative w-full lg:w-76">
-        <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#74716c]"></i>
-        <input
-          id="course-search"
-          type="search"
-          placeholder="Search courses..."
-          aria-label="Search CSE courses"
-          class="h-10 w-full rounded-full border border-[#d9d6d0] bg-white pr-4 pl-10 text-sm text-[#171717] placeholder:text-[#74716c] focus:border-[#1C5973] focus:outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-      <div id="course-categories" class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          data-category="All Courses"
-          class="course-cat-btn inline-flex min-h-[38px] cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm border-[#1C5973] bg-[#1C5973] text-white"
-        >
-          All Courses
-        </button>
-        <?php foreach ($activeCategories as $cat): ?>
-          <button
-            type="button"
-            data-category="<?= e((string)$cat['slug']) ?>"
-            class="course-cat-btn inline-flex min-h-[38px] cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm border-[#d9d6d0] bg-white/80 text-[#171717] hover:border-[#1C5973]/50 hover:bg-white"
-          >
-            <?= e((string)$cat['name']) ?>
-          </button>
-        <?php endforeach; ?>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <span id="course-count-label" class="rounded-full border border-[#d9d6d0] bg-white/80 px-3 py-1 text-xs font-medium text-[#74716c]">
-          <?= $courseCount ?> <?= $courseCount === 1 ? 'course' : 'courses' ?>
-        </span>
-      </div>
-    </div>
-
-    <div id="courses-empty" class="mt-8 <?= $courseCount > 0 ? 'hidden' : '' ?> rounded-2xl border border-[#d9d6d0] bg-white p-8 text-center">
-      <p id="courses-empty-msg" class="text-sm font-medium text-[#171717]">
-        <?= $courseCount === 0 ? 'No published courses are currently available.' : 'No courses matched your search.' ?>
-      </p>
-      <button type="button" id="courses-reset" class="mt-3 <?= $courseCount === 0 ? 'hidden' : '' ?> cursor-pointer rounded-full bg-[#1C5973] px-4 py-2 text-xs font-medium text-white">
-        Reset Filters
-      </button>
-    </div>
-
-    <!-- Responsive Centered Grid with Progressive Row Loading -->
-    <div id="courses-grid" class="mt-8 <?= $courseCount === 0 ? 'hidden' : 'flex flex-wrap justify-center gap-3 sm:gap-6' ?>">
-      <?php foreach ($courseViewItems as $item): ?>
-        <?php renderCourseCard($item); ?>
-      <?php endforeach; ?>
-    </div>
-
-    <div id="courses-more-wrap" class="mt-9 hidden flex-col items-center justify-center gap-2.5">
-      <a
-        href="<?= e(appUrl('courses.php')) ?>"
-        id="courses-toggle-btn"
-        class="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full border border-[#1C5973]/30 bg-white px-6 py-2.5 text-sm font-semibold text-[#1C5973] shadow-[0_6px_18px_-10px_rgba(28,89,115,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973] hover:bg-[#1C5973] hover:text-white hover:shadow-[0_12px_24px_-12px_rgba(28,89,115,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C5973]"
-      >
-        <span id="courses-toggle-label">Show More Courses</span>
-        <span id="courses-toggle-badge" class="inline-flex items-center rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-xs font-semibold text-[#1C5973] transition-colors group-hover:bg-white/20 group-hover:text-white"></span>
-        <span id="courses-toggle-icon" class="inline-flex items-center transition-transform duration-200 group-hover:translate-x-0.5">
-          <i data-lucide="arrow-right" class="size-4"></i>
-        </span>
-      </a>
-      <p id="courses-showing-meta" class="text-xs font-medium text-[#74716c]"></p>
-    </div>
-  </div>
-</section>
-<section id="how-it-works" class="border-t border-[#d9d6d0] py-16 sm:py-20">
-  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-    <div class="max-w-2xl">
-      <p class="text-xs font-semibold tracking-[0.14em] text-[#ff7a2f] uppercase">Simple 4-Step Pathway</p>
-      <h2 class="mt-2 text-3xl font-medium tracking-[-0.03em] text-[#171717] sm:text-4xl">
-        From first line of code to certified CSE graduate
-      </h2>
-    </div>
-
-    <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="flex flex-col justify-between rounded-3xl border border-[#d9d6d0] bg-white/90 p-6 shadow-xs backdrop-blur-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff7a2f]/50 hover:shadow-[0_14px_28px_-14px_rgba(255,122,47,0.18)]">
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="grid size-11 place-items-center rounded-2xl bg-[#1C5973]/10 text-[#1C5973]">
-              <i data-lucide="laptop" class="size-5"></i>
-            </span>
-            <span class="text-sm font-semibold text-[#74716c] tabular-nums">01</span>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-[#171717]">Choose Your CSE Course &amp; Batch</h3>
-          <p class="mt-2 text-sm leading-relaxed text-[#74716c]">Pick from DSA, Full-Stack MERN, Core CSE (OS/DBMS/CN), Python ML, or C/Java tuition with morning or evening live timings.</p>
-        </div>
-      </div>
-      <div class="flex flex-col justify-between rounded-3xl border border-[#d9d6d0] bg-white/90 p-6 shadow-xs backdrop-blur-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff7a2f]/50 hover:shadow-[0_14px_28px_-14px_rgba(255,122,47,0.18)]">
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="grid size-11 place-items-center rounded-2xl bg-[#1C5973]/10 text-[#1C5973]">
-              <i data-lucide="code-2" class="size-5"></i>
-            </span>
-            <span class="text-sm font-semibold text-[#74716c] tabular-nums">02</span>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-[#171717]">Attend Live Classes &amp; Doubt Labs</h3>
-          <p class="mt-2 text-sm leading-relaxed text-[#74716c]">Learn concepts from first principles with live coding, downloadable notes, recorded backups, and 1-on-1 doubt resolution.</p>
-        </div>
-      </div>
-      <div class="flex flex-col justify-between rounded-3xl border border-[#d9d6d0] bg-white/90 p-6 shadow-xs backdrop-blur-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff7a2f]/50 hover:shadow-[0_14px_28px_-14px_rgba(255,122,47,0.18)]">
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="grid size-11 place-items-center rounded-2xl bg-[#1C5973]/10 text-[#1C5973]">
-              <i data-lucide="shield-check" class="size-5"></i>
-            </span>
-            <span class="text-sm font-semibold text-[#74716c] tabular-nums">03</span>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-[#171717]">Complete Projects &amp; Exam Assessment</h3>
-          <p class="mt-2 text-sm leading-relaxed text-[#74716c]">Submit practical assignments, build your capstone project, and take the proctored ACESD evaluation test.</p>
-        </div>
-      </div>
-      <div class="flex flex-col justify-between rounded-3xl border border-[#d9d6d0] bg-white/90 p-6 shadow-xs backdrop-blur-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff7a2f]/50 hover:shadow-[0_14px_28px_-14px_rgba(255,122,47,0.18)]">
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="grid size-11 place-items-center rounded-2xl bg-[#1C5973]/10 text-[#1C5973]">
-              <i data-lucide="award" class="size-5"></i>
-            </span>
-            <span class="text-sm font-semibold text-[#74716c] tabular-nums">04</span>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-[#171717]">Earn Your ACESD Diploma/Certificate</h3>
-          <p class="mt-2 text-sm leading-relaxed text-[#74716c]">Receive your graded (A+/A/B+) certificate issued under Reg. No. E-3864 with a verifiable enrollment number.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-<section id="certificate" class="border-t border-[#d9d6d0] bg-white/55 py-10 sm:py-14">
-  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-    <div class="grid items-center gap-7 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-      <!-- Left: Compact Specimen + Live Name Preview -->
-      <div class="mx-auto w-full max-w-[350px] lg:justify-self-center">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex rounded-full border border-[#d9d6d0] bg-[#f8f7f3] p-0.5">
-            <button
-              type="button"
-              data-cert-tab="specimen"
-              class="cert-tab-btn inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1C5973] px-3 py-1 text-[11px] font-semibold text-white transition-colors"
-            >
-              <i data-lucide="file-badge" class="size-3.5"></i>
-              Specimen
-            </button>
-            <button
-              type="button"
-              data-cert-tab="interactive"
-              class="cert-tab-btn inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-[#171717] transition-colors hover:bg-white"
-            >
-              <i data-lucide="sparkles" class="size-3.5"></i>
-              Try Your Name
-            </button>
-          </div>
-          <span class="text-[11px] font-medium text-[#74716c]">Reg. No.: E-3864</span>
-        </div>
-
-        <div id="cert-panel-specimen" class="mx-auto w-full overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-2.5 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.3)]">
-          <div class="acesd-keep-light overflow-hidden rounded-xl border border-[#c7d4d8] bg-white aspect-[723/1024] w-full">
-            <img
-              src="<?= e($certAssetUrl) ?>"
-              alt="Official ACESD Accreditation Diploma and Certificate Specimen"
-              class="block size-full object-cover object-center"
-            />
-          </div>
-          <div class="mt-2 flex items-center justify-between gap-2 px-1 text-[11px] text-[#74716c]">
-            <span class="inline-flex items-center gap-1 font-medium text-[#1C5973]">
-              <i data-lucide="badge-check" class="size-3.5"></i>
-              Official ACESD Format
-            </span>
-            <button
-              type="button"
-              data-cert-tab="interactive"
-              class="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#ff7a2f] hover:underline"
-            >
-              <i data-lucide="eye" class="size-3"></i>
-              Preview yours
-            </button>
-          </div>
-        </div>
-
-        <div id="cert-panel-interactive" class="hidden w-full rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-3 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.28)]">
-          <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input
-              id="cert-name-input"
-              type="text"
-              value="Aarav Sharma"
-              placeholder="Your name"
-              aria-label="Student Name"
-              class="h-8.5 w-full rounded-lg border border-[#d9d6d0] bg-white px-2.5 text-xs text-[#171717] focus:border-[#1C5973] focus:outline-none sm:col-span-2"
-            />
-            <select
-              id="cert-course-select"
-              aria-label="CSE Course"
-              class="h-8 w-full rounded-lg border border-[#d9d6d0] bg-white px-2 text-xs text-[#171717] focus:border-[#1C5973] focus:outline-none"
-            >
-              <?php if (!empty($courseViewItems)): ?>
-                <?php foreach ($courseViewItems as $ci): ?>
-                  <option value="<?= e($ci['title']) ?>"><?= e($ci['title']) ?></option>
-                <?php endforeach; ?>
-              <?php else: ?>
-                <option value="ACESD Certified Course">ACESD Certified Course</option>
-              <?php endif; ?>
-            </select>
-            <select
-              id="cert-grade-select"
-              aria-label="Grade"
-              class="h-8 w-full rounded-lg border border-[#d9d6d0] bg-white px-2 text-xs text-[#171717] focus:border-[#1C5973] focus:outline-none"
-            >
-              <option value="A+">A+ Grade</option>
-              <option value="A">A Grade</option>
-              <option value="B+">B+ Grade</option>
-            </select>
-          </div>
-
-          <div class="acesd-keep-light relative overflow-hidden rounded-xl border-4 border-double border-[#1c5973] bg-white p-4 text-center shadow-inner">
-            <div aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]">
-              <img src="<?= e($logoAssetUrl) ?>" alt="" class="w-40 object-contain" />
-            </div>
-            <div class="relative">
-              <img src="<?= e($logoAssetUrl) ?>" alt="ACESD Logo" class="mx-auto size-10 object-contain mix-blend-multiply" />
-              <div class="mt-1.5 bg-[#1c5973] px-2.5 py-1 text-[11px] font-semibold text-white">
-                Association for Computer Education and Skill Development
-              </div>
-              <p class="mt-1 text-[10px] font-semibold text-[#171717]">संगणक शिक्षा एवं कौशल विकास समिति</p>
-              <p class="mt-0.5 text-[9px] leading-tight text-[#4a4845]">
-                Registered under Indian Trust Act 1950 Art. 29 · MCA Govt. of India
-              </p>
-              <div class="mt-2.5 flex justify-between border-y border-[#e5e2dc] py-1.5 text-left text-[10px] font-medium text-[#171717]">
-                <span>Reg: E-3864 · Sample Preview</span>
-                <span>Nagpur, MH</span>
-              </div>
-              <p class="mt-2.5 text-sm font-bold tracking-[0.14em] text-[#171717] uppercase">Accreditation</p>
-              <p class="mt-1 text-[11px] text-[#3f3e3b]">The Training Institute ACESD has Examined</p>
-              <p id="cert-preview-name" class="mt-1 text-lg font-bold tracking-wide text-[#1C5973] uppercase">AARAV SHARMA</p>
-              <p class="mt-1 text-[11px] leading-snug text-[#3f3e3b]">
-                completed <span id="cert-preview-course" class="font-semibold text-[#171717]"><?= e(!empty($courseViewItems) ? $courseViewItems[0]['title'] : 'ACESD Certified Course') ?></span> with
-                <span id="cert-preview-grade" class="font-semibold text-[#1C5973]">A+ Grade</span>.
-              </p>
-              <div class="mt-3 flex items-center justify-between border-t border-[#e5e2dc] pt-2 text-[10px]">
-                <span class="text-[#74716c]">Verified Seal</span>
-                <span class="font-semibold text-[#171717]">Director of ACESD</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right: Compact Credentials & PHP Record Lookup -->
-      <div class="flex flex-col justify-center">
-        <p class="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-3 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-[#1C5973] uppercase">
-          <i data-lucide="award" class="size-3.5"></i>
-          Accredited Diploma &amp; Certificate
-        </p>
-        <h2 class="mt-3 text-2xl font-medium tracking-[-0.03em] text-[#171717] sm:text-3xl">
-          Recognized CSE certification backed by ACESD
-        </h2>
-        <p class="mt-2 text-sm leading-relaxed text-[#74716c]">
-          Complete your CSE online tuition batch and clear the practical assessment to earn an official graded ACESD Diploma/Certificate with a unique enrollment number.
-        </p>
-
-        <div class="mt-4 grid gap-2.5 sm:grid-cols-2">
-          <div class="flex items-start gap-2.5 rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/85 p-3 backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45 hover:bg-white">
-            <i data-lucide="shield-check" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-            <div>
-              <h3 class="text-xs font-semibold text-[#171717]">Govt. Registered Trust</h3>
-              <p class="mt-0.5 text-[11px] leading-snug text-[#74716c]">Registered under Indian Trust Act 1950 Art. 29 &amp; MCA Govt. of India.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-2.5 rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/85 p-3 backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45 hover:bg-white">
-            <i data-lucide="badge-check" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-            <div>
-              <h3 class="text-xs font-semibold text-[#171717]">Performance Grading</h3>
-              <p class="mt-0.5 text-[11px] leading-snug text-[#74716c]">Evaluated on A+, A, B+, B, C+, C scale via exams &amp; viva.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-2.5 rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/85 p-3 backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45 hover:bg-white">
-            <i data-lucide="map-pin" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-            <div>
-              <h3 class="text-xs font-semibold text-[#171717]">Nagpur Headquartered</h3>
-              <p class="mt-0.5 text-[11px] leading-snug text-[#74716c]">Official examination &amp; issuance from Nagpur, Maharashtra.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-2.5 rounded-xl border border-[#d9d6d0] bg-[#f8f7f3]/85 p-3 backdrop-blur-xs transition-all duration-300 hover:border-[#ff7a2f]/45 hover:bg-white">
-            <i data-lucide="check-circle-2" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-            <div>
-              <h3 class="text-xs font-semibold text-[#171717]">Placement Ready</h3>
-              <p class="mt-0.5 text-[11px] leading-snug text-[#74716c]">Valid for B.Tech/BCA internship credits &amp; technical resumes.</p>
-            </div>
-          </div>
-        </div>
-
-        <div id="verify" class="mt-4 flex flex-col gap-3 rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 class="text-sm font-semibold text-[#171717]">Verify an Issued ACESD Certificate</h3>
-            <p class="mt-0.5 text-xs text-[#74716c]">
-              Authenticate official certificates by Certificate ID, Student ID, Enrollment No., or Registration No.
-            </p>
-          </div>
-          <a
-            href="<?= e(appUrl('verify-certificate.php')) ?>"
-            class="n3-flip inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#1C5973] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#144257]"
-          >
-            <span class="n3-flip-box">
-              <span class="n3-flip-face gap-2">Verify Certificate <i data-lucide="arrow-right" class="size-3.5"></i></span>
-              <span aria-hidden="true" class="n3-flip-face n3-flip-back gap-2">Verify Certificate <i data-lucide="arrow-right" class="size-3.5"></i></span>
-            </span>
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="contact" aria-labelledby="contact-title" class="border-t border-[#d9d6d0] py-8 sm:py-12">
-  <div class="mx-auto max-w-360 px-5 sm:px-8 lg:px-14">
-
-    <!-- Section Masthead: Title + Office Location Summary -->
-    <div class="flex flex-col gap-3 border-b border-[#d9d6d0] pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-      <div class="max-w-2xl">
-        <p class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[#c25418] uppercase">
-          <span aria-hidden="true" class="h-px w-7 bg-[#ff7a2f]"></span>
-          <i data-lucide="map-pin" class="size-3.5"></i>
-          Head Office &amp; Location
-        </p>
-        <h2 id="contact-title" class="mt-2 text-2xl leading-tight font-medium tracking-[-0.02em] text-[#171717] sm:text-3xl">
-          Visit our headquarters &amp; connect with us
-        </h2>
-      </div>
-      <p class="max-w-xl text-[13px] leading-relaxed text-[#74716c] sm:text-sm lg:border-l lg:border-[#d9d6d0] lg:pl-6">
-        Find official <?= e($siteName) ?> office details, counselling hours, authorised centres, and live directions on the map.
-      </p>
-    </div>
-
-    <div class="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
-      <!-- Left: Official Contact Details & Centres -->
-      <div class="flex flex-col gap-4">
-        <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs transition-colors duration-300 hover:border-[#ff7a2f]/45 sm:p-5">
-          <div class="flex items-center gap-3 border-b border-[#efede7] pb-3.5">
-            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973] sm:size-10">
-              <i data-lucide="building-2" class="size-4.5"></i>
-            </span>
-            <div class="min-w-0 flex-1">
-              <h3 class="text-base font-semibold text-[#171717]"><?= e($siteName) ?> Head Office</h3>
-              <p class="text-[11px] text-[#74716c]">Official Academic &amp; Examination Desk</p>
-            </div>
-            <span class="hidden shrink-0 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">
-              Reg. E-3864
-            </span>
-          </div>
-
-          <dl class="mt-3 grid gap-2.5 text-[13px] sm:grid-cols-2">
-            <div class="flex items-start gap-2.5 sm:col-span-2">
-              <i data-lucide="map-pin" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
-              <div class="min-w-0">
-                <dt class="text-[11px] font-medium text-[#74716c]">Address</dt>
-                <dd class="mt-px leading-snug text-[#171717]">
-                  <?= e($contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra · Registered under Indian Trust Act 1950 Art. 29 & MCA Govt. of India') ?>
-                </dd>
-              </div>
-            </div>
-
-            <?php if ($contactMobile !== ''): ?>
-            <div class="flex items-start gap-2.5">
-              <i data-lucide="phone" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-              <div class="min-w-0">
-                <dt class="text-[11px] font-medium text-[#74716c]">Phone / Helpline</dt>
-                <dd class="mt-px">
-                  <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $contactMobile)) ?>" class="font-medium text-[#171717] transition-colors hover:text-[#1C5973]">
-                    <?= e($contactMobile) ?>
-                  </a>
-                </dd>
-              </div>
-            </div>
-            <?php endif; ?>
-
-            <?php if ($contactEmail !== ''): ?>
-            <div class="flex items-start gap-2.5">
-              <i data-lucide="mail" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-              <div class="min-w-0">
-                <dt class="text-[11px] font-medium text-[#74716c]">Official Email</dt>
-                <dd class="mt-px">
-                  <a href="mailto:<?= e($contactEmail) ?>" class="font-medium break-all text-[#171717] transition-colors hover:text-[#1C5973]">
-                    <?= e($contactEmail) ?>
-                  </a>
-                </dd>
-              </div>
-            </div>
-            <?php endif; ?>
-
-            <?php if (!empty($contactSites)): ?>
-            <div class="flex items-start gap-2.5">
-              <i data-lucide="globe" class="mt-px size-4 shrink-0 text-[#1C5973]"></i>
-              <div class="min-w-0">
-                <dt class="text-[11px] font-medium text-[#74716c]">Official Portal</dt>
-                <dd class="mt-px flex flex-wrap gap-x-3 gap-y-1">
-                  <?php foreach ($contactSites as $siteUrl): ?>
-                    <a href="<?= e($siteUrl) ?>" target="_blank" rel="noopener noreferrer" class="font-medium text-[#1C5973] underline-offset-2 hover:underline">
-                      <?= e(preg_replace('#^https?://#i', '', $siteUrl)) ?>
+                  <div id="verify" class="acesd-verify-callout mt-5 flex flex-col gap-3 rounded-2xl border border-[#1C5973]/20 border-l-4 border-l-[#1C5973] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <div>
+                      <h3 class="text-sm font-bold text-[#0B1F3A] sm:text-[15px]">Already have an ACESD Certificate?</h3>
+                      <p class="mt-0.5 text-xs text-slate-600">Verify authenticity instantly using your enrollment number or QR code.</p>
+                    </div>
+                    <a
+                      href="<?= e(appUrl('verify-certificate.php')) ?>"
+                      class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1C5973] px-5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#144257] sm:text-sm"
+                    >
+                      <span>Verify Certificate</span>
+                      <i data-lucide="arrow-right" class="size-4"></i>
                     </a>
-                  <?php endforeach; ?>
-                </dd>
+                  </div>
+                </div>
               </div>
             </div>
-            <?php endif; ?>
-
-            <div class="flex items-start gap-2.5">
-              <i data-lucide="clock" class="mt-px size-4 shrink-0 text-[#ff7a2f]"></i>
-              <div class="min-w-0">
-                <dt class="text-[11px] font-medium text-[#74716c]">Counselling Hours</dt>
-                <dd class="mt-px leading-snug text-[#171717]">Mon – Sat · 10:00 AM – 7:00 PM IST</dd>
-              </div>
-            </div>
-          </dl>
-        </div>
-
-        <?php if (!empty($activeCentres)): ?>
-        <div class="rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs">
-          <div class="mb-2.5 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-[#171717]">Official Offices &amp; Authorised Centres</h3>
-            <span class="shrink-0 rounded-full bg-[#f8f7f3] px-2 py-px text-[10px] font-semibold whitespace-nowrap text-[#74716c]"><?= count($activeCentres) ?> active</span>
           </div>
-          <div class="grid gap-2 sm:grid-cols-2">
-            <?php foreach ($activeCentres as $ce):
-              $isOffice = ($ce['centre_type'] ?? '') === 'enrollment_office';
-            ?>
-            <div class="rounded-xl border border-[#e5e2dc] bg-[#f8f7f3]/80 p-3 transition-colors hover:border-[#1C5973]/40 hover:bg-white">
-              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <p class="text-xs font-semibold text-[#171717]"><?= e((string)$ce['centre_name']) ?></p>
-                <span class="rounded-full px-1.5 py-px text-[10px] font-semibold whitespace-nowrap <?= $isOffice ? 'bg-[#1C5973]/10 text-[#1C5973]' : 'bg-[#ff7a2f]/12 text-[#c25418]' ?>">
-                  <?= $isOffice ? 'Enrollment Office' : 'Authorised Centre' ?>
-                </span>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════
+             BECOME A PARTNER BANNER
+             ══════════════════════════════════════════════════════════════ -->
+        <section aria-label="Authorized Training Partner Program" class="pb-10 sm:pb-16">
+          <div class="n3-frame mx-auto max-w-360">
+            <div class="acesd-partner-banner relative overflow-hidden rounded-3xl border border-slate-200 shadow-[0_20px_50px_-28px_rgba(28,89,115,0.22)]">
+              <div aria-hidden="true" class="h-1 w-full bg-gradient-to-r from-[#1C5973] via-[#2B82A4] to-[#ff7a2f]"></div>
+              <div class="relative z-10 flex flex-col justify-between gap-6 p-6 sm:p-10 lg:flex-row lg:items-center">
+                <div class="max-w-2xl">
+                  <p class="acesd-partner-eyebrow inline-flex items-center gap-1.5 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-3 py-1 text-[11px] font-semibold tracking-[0.1em] text-[#1C5973] uppercase">
+                    <i data-lucide="building-2" class="size-3.5"></i>
+                    Authorized Partner Network
+                  </p>
+                  <h2 class="mt-3 text-2xl leading-tight font-bold tracking-[-0.02em] text-[#0B1F3A] sm:text-3xl">
+                    Run a computer training institute? Partner with <?= e($siteName) ?>
+                  </h2>
+                  <p class="mt-2 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+                    Get an official Centre Code, dedicated Institute Admin Portal, authorized course catalog, and centralized QR-verifiable student certification.
+                  </p>
+                </div>
+                <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+                  <a
+                    href="<?= e(appUrl('become-a-partner.php')) ?>"
+                    class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1C5973] to-[#2B82A4] px-6 text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(28,89,115,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95"
+                  >
+                    <span>Become a Partner</span>
+                    <i data-lucide="arrow-right" class="size-4"></i>
+                  </a>
+                  <a
+                    href="<?= e(appUrl('verify-institute.php')) ?>"
+                    class="acesd-partner-pill-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-300/90 bg-white px-5 text-sm font-semibold text-[#0B1F3A] shadow-2xs transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
+                  >
+                    <i data-lucide="shield-check" class="size-4 text-[#16A34A]"></i>
+                    <span>Verify Institute</span>
+                  </a>
+                </div>
               </div>
-              <p class="mt-1 text-[11px] leading-snug text-[#74716c]">
-                <?= e((string)$ce['address_line']) ?>, <?= e((string)$ce['city']) ?>, <?= e((string)$ce['state']) ?> – <?= e((string)$ce['pincode']) ?>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════
+             HEAD OFFICE, AUTHORISED CENTRES & INTERACTIVE MAP
+             ══════════════════════════════════════════════════════════════ -->
+        <section id="contact" aria-labelledby="contact-title" class="border-t border-slate-200/80 bg-white py-10 sm:py-16">
+          <div class="n3-frame mx-auto max-w-360">
+            <div class="flex flex-col gap-3 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+              <div class="max-w-2xl">
+                <p class="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-[#c25418] uppercase">
+                  <i data-lucide="map-pin" class="size-3.5"></i>
+                  Head Office &amp; Location
+                </p>
+                <h2 id="contact-title" class="mt-1.5 text-[var(--fs-section)] leading-tight font-bold tracking-[-0.025em] text-[#0B1F3A]">
+                  Visit our headquarters &amp; connect with us
+                </h2>
+              </div>
+              <p class="max-w-xl text-sm leading-relaxed text-slate-600 lg:border-l lg:border-slate-200 lg:pl-6">
+                Official <?= e($siteName) ?> office details, counselling hours, authorised centres, and live directions on the map.
               </p>
-              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                <?php if (!empty($ce['phone'])): ?>
-                  <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string)$ce['phone'])) ?>" class="inline-flex items-center gap-1 font-medium text-[#1C5973] hover:underline">
-                    <i data-lucide="phone" class="size-3"></i>
-                    <?= e((string)$ce['phone']) ?>
-                  </a>
+            </div>
+
+            <div class="mt-5 grid items-stretch gap-5 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
+              <div class="flex flex-col gap-4">
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div class="flex items-center gap-3 border-b border-slate-200/80 pb-3.5">
+                    <span class="acesd-step-icon grid size-10 shrink-0 place-items-center rounded-xl border border-[#1C5973]/20 bg-[#e8f4f8] text-[#1C5973]">
+                      <i data-lucide="building-2" class="size-5"></i>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <h3 class="text-base font-bold text-[#0B1F3A]"><?= e($siteName) ?> Head Office</h3>
+                      <p class="text-xs text-slate-500">Official Academic &amp; Examination Desk</p>
+                    </div>
+                    <span class="hidden shrink-0 rounded-full border border-[#1C5973]/25 bg-[#1C5973]/8 px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-[#1C5973] min-[480px]:inline-flex">
+                      Reg. E-3864
+                    </span>
+                  </div>
+
+                  <dl class="mt-3.5 grid gap-3 text-sm sm:grid-cols-2">
+                    <div class="flex items-start gap-2.5 sm:col-span-2">
+                      <i data-lucide="map-pin" class="mt-0.5 size-4 shrink-0 text-[#ff7a2f]"></i>
+                      <div class="min-w-0">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase">Address</dt>
+                        <dd class="mt-0.5 leading-snug text-slate-800">
+                          <?= e($contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra · Registered under Indian Trust Act 1950 Art. 29 & MCA Govt. of India') ?>
+                        </dd>
+                      </div>
+                    </div>
+
+                    <?php if ($contactMobile !== ''): ?>
+                    <div class="flex items-start gap-2.5">
+                      <i data-lucide="phone" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
+                      <div class="min-w-0">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase">Phone</dt>
+                        <dd class="mt-0.5">
+                          <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $contactMobile)) ?>" class="inline-block py-0.5 font-semibold text-[#0B1F3A] transition-colors hover:text-[#1C5973]">
+                            <?= e($contactMobile) ?>
+                          </a>
+                        </dd>
+                      </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if ($contactEmail !== ''): ?>
+                    <div class="flex items-start gap-2.5">
+                      <i data-lucide="mail" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
+                      <div class="min-w-0">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase">Email</dt>
+                        <dd class="mt-0.5">
+                          <a href="mailto:<?= e($contactEmail) ?>" class="inline-block py-0.5 font-semibold break-all text-[#0B1F3A] transition-colors hover:text-[#1C5973]">
+                            <?= e($contactEmail) ?>
+                          </a>
+                        </dd>
+                      </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($contactSites)): ?>
+                    <div class="flex items-start gap-2.5">
+                      <i data-lucide="globe" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
+                      <div class="min-w-0">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase">Portal</dt>
+                        <dd class="mt-0.5 flex flex-wrap gap-x-3 gap-y-1">
+                          <?php foreach ($contactSites as $siteUrl): ?>
+                            <a href="<?= e($siteUrl) ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1C5973] underline-offset-2 hover:underline">
+                              <?= e(preg_replace('#^https?://#i', '', $siteUrl)) ?>
+                            </a>
+                          <?php endforeach; ?>
+                        </dd>
+                      </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <div class="flex items-start gap-2.5">
+                      <i data-lucide="clock" class="mt-0.5 size-4 shrink-0 text-[#ff7a2f]"></i>
+                      <div class="min-w-0">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase">Hours</dt>
+                        <dd class="mt-0.5 leading-snug text-slate-800">Mon – Sat · 10 AM – 7 PM IST</dd>
+                      </div>
+                    </div>
+                  </dl>
+                </div>
+
+                <?php if (!empty($activeCentres)): ?>
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div class="mb-3 flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#0B1F3A]">Authorised Centres</h3>
+                    <span class="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600 border border-slate-200"><?= count($activeCentres) ?> active</span>
+                  </div>
+                  <div class="grid gap-2.5 sm:grid-cols-2">
+                    <?php foreach ($activeCentres as $ce):
+                      $isOffice = ($ce['centre_type'] ?? '') === 'enrollment_office';
+                    ?>
+                    <div class="rounded-xl border border-slate-200/80 bg-white p-3 transition-colors hover:border-[#1C5973]/40">
+                      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <p class="text-xs font-bold text-[#0B1F3A]"><?= e((string)$ce['centre_name']) ?></p>
+                        <span class="rounded-full px-1.5 py-px text-[10px] font-semibold whitespace-nowrap <?= $isOffice ? 'bg-[#1C5973]/10 text-[#1C5973]' : 'bg-[#ff7a2f]/12 text-[#c25418]' ?>">
+                          <?= $isOffice ? 'Office' : 'Authorised' ?>
+                        </span>
+                      </div>
+                      <p class="mt-1 text-[11px] leading-snug text-slate-500">
+                        <?= e((string)$ce['address_line']) ?>, <?= e((string)$ce['city']) ?>, <?= e((string)$ce['state']) ?> – <?= e((string)$ce['pincode']) ?>
+                      </p>
+                      <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                        <?php if (!empty($ce['phone'])): ?>
+                          <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string)$ce['phone'])) ?>" class="inline-flex items-center gap-1 font-semibold text-[#1C5973] hover:underline">
+                            <i data-lucide="phone" class="size-3"></i>
+                            <?= e((string)$ce['phone']) ?>
+                          </a>
+                        <?php endif; ?>
+                        <?php if (!empty($ce['google_map_url'])): ?>
+                          <a href="<?= e((string)$ce['google_map_url']) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#ff7a2f] hover:underline">
+                            <i data-lucide="map-pin" class="size-3"></i>
+                            Map
+                          </a>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
                 <?php endif; ?>
-                <?php if (!empty($ce['google_map_url'])): ?>
-                  <a href="<?= e((string)$ce['google_map_url']) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-[#ff7a2f] hover:underline">
-                    <i data-lucide="map-pin" class="size-3"></i>
-                    View Map
+              </div>
+
+              <?php
+                $mapQuery    = $contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra, India';
+                $mapEmbedUrl = 'https://www.google.com/maps?q=' . rawurlencode($mapQuery) . '&output=embed';
+                $mapExtUrl   = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery);
+                $mapDirUrl   = 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($mapQuery);
+              ?>
+              <div class="acesd-map-card flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-1 pb-3">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
+                      <i data-lucide="map-pin" class="size-4.5"></i>
+                    </span>
+                    <div class="min-w-0">
+                      <h3 class="truncate text-sm font-bold text-[#0B1F3A] sm:text-base"><?= e($siteName) ?> Location Map</h3>
+                      <p class="truncate text-[11px] text-slate-500"><?= e($mapQuery) ?></p>
+                    </div>
+                  </div>
+                  <a
+                    href="<?= e($mapDirUrl) ?>"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#1C5973] px-4 text-xs font-bold text-white transition-colors hover:bg-[#144257]"
+                  >
+                    <span>Directions</span>
+                    <i data-lucide="arrow-right" class="size-3.5"></i>
                   </a>
-                <?php endif; ?>
+                </div>
+
+                <div class="relative mt-3 min-h-[250px] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:min-h-[340px]">
+                  <iframe
+                    title="<?= e($siteName) ?> Head Office Map — <?= e($mapQuery) ?>"
+                    src="<?= e($mapEmbedUrl) ?>"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    allowfullscreen
+                    class="acesd-map-iframe absolute inset-0 block size-full border-0"
+                  ></iframe>
+                  <div class="acesd-map-overlay pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/92 px-3.5 py-2.5 shadow-md backdrop-blur-md">
+                    <div class="flex min-w-0 items-center gap-2">
+                      <span class="size-2 shrink-0 rounded-full bg-[#ff7a2f]"></span>
+                      <div class="min-w-0">
+                        <p class="truncate text-xs font-bold text-[#0B1F3A]"><?= e($siteName) ?> Head Office</p>
+                        <p class="truncate text-[10.5px] text-slate-500"><?= e($mapQuery) ?></p>
+                      </div>
+                    </div>
+                    <a
+                      href="<?= e($mapExtUrl) ?>"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="pointer-events-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#0B1F3A] hover:border-[#1C5973] hover:text-[#1C5973]"
+                    >
+                      <i data-lucide="globe" class="size-3 text-[#1C5973]"></i>
+                      Open Maps
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
-            <?php endforeach; ?>
           </div>
-        </div>
-        <?php else: ?>
-        <div class="flex flex-col justify-between gap-3 rounded-2xl border border-[#d9d6d0] bg-white/90 p-4 shadow-xs backdrop-blur-xs sm:flex-row sm:items-center">
-          <div class="flex items-start gap-3">
-            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff7a2f]/12 text-[#ff7a2f]">
-              <i data-lucide="laptop" class="size-4.5"></i>
-            </span>
-            <div>
-              <h3 class="text-sm font-semibold text-[#171717]">Live Online CSE Batches Across India</h3>
-              <p class="mt-0.5 text-xs leading-snug text-[#74716c]">Attend live coding tuition &amp; proctored assessments from anywhere.</p>
-            </div>
-          </div>
-          <a
-            href="<?= e(appUrl('enroll.php')) ?>"
-            class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973] sm:self-center"
-          >
-            Direct Enroll <i data-lucide="arrow-right" class="size-3.5"></i>
-          </a>
-        </div>
-        <?php endif; ?>
-      </div>
-
-      <!-- Right: Professional Interactive Location Map -->
-      <?php
-        $mapQuery      = $contactAddress !== '' ? $contactAddress : 'Nagpur, Maharashtra, India';
-        $mapEmbedUrl   = 'https://www.google.com/maps?q=' . rawurlencode($mapQuery) . '&output=embed';
-        $mapExtUrl     = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($mapQuery);
-        $mapDirUrl     = 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($mapQuery);
-      ?>
-      <div class="acesd-map-card flex h-full flex-col overflow-hidden rounded-2xl border border-[#d9d6d0] bg-white/92 p-3 shadow-[0_2px_10px_-4px_rgba(23,23,23,0.06),0_18px_36px_-18px_rgba(28,89,115,0.18)] backdrop-blur-xs transition-colors duration-300 hover:border-[#1C5973]/40 sm:p-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#efede7] px-1 pb-3.5">
-          <div class="flex min-w-0 items-center gap-3">
-            <span class="relative grid size-10 shrink-0 place-items-center rounded-xl bg-[#1C5973]/10 text-[#1C5973]">
-              <i data-lucide="map-pin" class="size-4.5"></i>
-              <span aria-hidden="true" class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-white bg-[#ff7a2f]"></span>
-            </span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h3 class="truncate text-sm leading-tight font-semibold text-[#171717] sm:text-base"><?= e($siteName) ?> Location Map</h3>
-                <span class="hidden shrink-0 rounded-full bg-[#1C5973]/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#1C5973] uppercase sm:inline-flex">HQ</span>
-              </div>
-              <p class="mt-0.5 truncate text-[11px] leading-tight text-[#74716c]"><?= e($mapQuery) ?></p>
-            </div>
-          </div>
-
-          <a
-            href="<?= e($mapDirUrl) ?>"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#1C5973] px-3.5 text-[11.5px] font-semibold whitespace-nowrap text-white shadow-xs transition-all duration-200 hover:bg-[#144257]"
-          >
-            <span>Get Directions</span>
-            <i data-lucide="arrow-right" class="size-3.5"></i>
-          </a>
-        </div>
-
-        <div class="relative mt-3 flex-1 overflow-hidden rounded-xl border border-[#d9d6d0] bg-[#efede7] min-h-[290px] sm:min-h-[340px] lg:min-h-[360px]">
-          <iframe
-            title="<?= e($siteName) ?> Head Office Map — <?= e($mapQuery) ?>"
-            src="<?= e($mapEmbedUrl) ?>"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            allowfullscreen
-            class="acesd-map-iframe absolute inset-0 block size-full border-0"
-          ></iframe>
-
-          <div class="acesd-map-overlay pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d9d6d0]/90 bg-white/88 px-3.5 py-2.5 shadow-[0_10px_28px_-12px_rgba(23,23,23,0.32)] backdrop-blur-md">
-            <div class="flex min-w-0 items-center gap-2">
-              <span class="size-2 shrink-0 rounded-full bg-[#ff7a2f] shadow-[0_0_0_4px_rgba(255,122,47,0.2)]"></span>
-              <div class="min-w-0">
-                <p class="truncate text-xs font-semibold text-[#171717]"><?= e($siteName) ?> Head Office</p>
-                <p class="truncate text-[10.5px] text-[#74716c]"><?= e($mapQuery) ?></p>
-              </div>
-            </div>
-            <a
-              href="<?= e($mapExtUrl) ?>"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="pointer-events-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]"
-            >
-              <i data-lucide="globe" class="size-3 text-[#1C5973]"></i>
-              Open Maps
-            </a>
-          </div>
-        </div>
-      </div>
+        </section>
+      </main>
+      <?php require INCLUDES_PATH . '/public_footer.php'; ?>
     </div>
-  </div>
-</section>
-
-</main>
-</div>
-<?php require INCLUDES_PATH . '/public_footer.php'; ?>
   </body>
 </html>

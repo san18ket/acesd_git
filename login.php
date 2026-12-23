@@ -21,7 +21,8 @@ if (!hasAnyAdminAccount()) {
 }
 
 $company  = getCompanyDetails();
-$logoFile = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : appUrl('assets/images/acesd-logo.jpg');
+$compLogo = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
+$logoFile = $compLogo !== '' ? $compLogo : appUrl('assets/images/acesd-logo.jpg');
 $siteName = !empty($company['name']) ? e($company['name']) : 'ACESD';
 $logoSrc  = $logoFile;
 $csrf     = ensureCsrfToken();

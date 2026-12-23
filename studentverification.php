@@ -85,8 +85,8 @@ $localQrSvg = function_exists('renderLocalCertificateQrSvg')
         <span class="font-display text-base font-extrabold text-brand-navy truncate"><?= e($orgName) ?></span>
       </a>
       <nav aria-label="Verification navigation" class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
-        <a href="<?= e(appUrl('verify_certificate.php')) ?>" class="rounded-lg border border-brand-border bg-brand-ivory px-3 py-1.5 text-brand-navy hover:bg-brand-ice transition">
-          Certificate Verification
+        <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="shrink-0 whitespace-nowrap rounded-lg border border-brand-border bg-brand-ivory px-3 py-2 text-xs font-semibold text-brand-navy hover:bg-brand-ice transition sm:text-sm">
+          Verify Cert
         </a>
       </nav>
     </div>
@@ -117,7 +117,7 @@ $localQrSvg = function_exists('renderLocalCertificateQrSvg')
                 value="<?= e($query) ?>"
                 placeholder="e.g. STU-2026-0001, E-3864, or ACESD-CERT-2026-0001"
                 required
-                class="h-12 flex-1 rounded-[10px] border border-brand-border bg-brand-ivory px-4 text-sm font-medium text-brand-ink focus:border-brand-blue focus:bg-white focus:outline-none"
+                class="h-12 flex-1 rounded-[10px] border border-brand-border bg-brand-ivory px-4 text-base font-medium text-brand-ink focus:border-brand-blue focus:bg-white focus:outline-none sm:text-sm"
               />
               <button type="submit" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[10px] bg-brand-navy px-6 text-sm font-semibold text-white hover:bg-brand-deep transition cursor-pointer">
                 <span>Verify Profile</span>
@@ -127,8 +127,8 @@ $localQrSvg = function_exists('renderLocalCertificateQrSvg')
 
           <div class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-brand-border text-xs text-brand-muted">
             <span>Masking is applied automatically to protect student contact privacy.</span>
-            <a href="<?= e(appUrl('verify_certificate.php')) ?>" class="font-semibold text-brand-blue hover:underline">
-              Verify by Certificate Number &rarr;
+            <a href="<?= e(appUrl('verify-certificate.php')) ?>" class="font-semibold text-brand-blue hover:underline">
+              Verify by Enrollment Number &rarr;
             </a>
           </div>
         </div>

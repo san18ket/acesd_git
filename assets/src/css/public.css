@@ -6,7 +6,6 @@
 @source "../../../enroll.php";
 @source "../../../unsubscribe.php";
 @source "../../../student-login.php";
-@source "../../../verify-certificate.php";
 @source "../../../become-a-partner.php";
 @source "../../../verify-institute.php";
 @source "../../../includes/**/*.php";
@@ -74,25 +73,44 @@ body {
 }
 
 .n3-root {
-  --n3-gutter: 20px;
-  --n3-nav-space: 76px;
+  --n3-gutter: 12px;
+  --n3-nav-space: 64px;
+}
+
+@media (min-width: 380px) {
+  .n3-root {
+    --n3-gutter: 16px;
+  }
 }
 
 @media (min-width: 640px) {
   .n3-root {
     --n3-gutter: 32px;
+    --n3-nav-space: 72px;
   }
 }
 
 @media (min-width: 1024px) {
   .n3-root {
+    --n3-gutter: 28px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .n3-root {
     --n3-gutter: 56px;
   }
 }
 
+@media (min-width: 1280px) {
+  .n3-root {
+    --n3-nav-space: 88px;
+  }
+}
+
 .n3-frame {
-  padding-left: var(--n3-gutter);
-  padding-right: var(--n3-gutter);
+  padding-left: var(--n3-gutter, 16px);
+  padding-right: var(--n3-gutter, 16px);
 }
 
 .n3-hero {
@@ -216,11 +234,11 @@ body {
 }
 
 .n3-rise {
-  animation: n3-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: n3-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .n3-drop {
-  animation: n3-drop 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: n3-drop 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .n3-enter {
@@ -305,10 +323,10 @@ body {
   pointer-events: none;
 }
 
-/* Enlarge the isometric model on phones so it carries the same presence as desktop */
+/* Keep the isometric model balanced on narrow mobile viewports */
 @media (max-width: 639px) {
   #core-tilt-inner {
-    scale: 1.1;
+    scale: 1;
   }
 }
 
@@ -587,41 +605,165 @@ html[data-theme='dark'] #mobile-menu-toggle {
   background: rgba(28, 89, 115, 0.62);
 }
 
-/* Courses Responsive Centered Grid & Progressive Reveal */
+/* Courses Responsive CSS Grid (2 cols < 640px, 3 cols 640-1023px, 4 cols >= 1024px) */
 .course-grid-card {
   width: 100%;
-  max-width: 420px;
+  min-width: 0;
+  height: 100%;
   box-shadow:
-    0 1px 2px rgba(23, 23, 23, 0.05),
-    0 6px 16px -4px rgba(23, 23, 23, 0.07),
-    0 18px 36px -14px rgba(28, 89, 115, 0.16);
+    0 1px 2px rgba(11, 31, 58, 0.04),
+    0 8px 20px -10px rgba(11, 31, 58, 0.12);
 }
 
 .course-grid-card:hover {
   box-shadow:
-    0 2px 4px rgba(23, 23, 23, 0.06),
-    0 14px 28px -8px rgba(23, 23, 23, 0.12),
-    0 30px 52px -18px rgba(28, 89, 115, 0.28);
+    0 2px 6px rgba(11, 31, 58, 0.06),
+    0 20px 38px -16px rgba(11, 31, 58, 0.22);
 }
 
-@media (min-width: 640px) {
-  .course-grid-card {
-    width: calc((100% - 1.5rem - 1px) / 2);
-    max-width: 380px;
+/* Curated Architectural Course Card Covers (No-Thumbnail Fallback) */
+.course-cover {
+  background: linear-gradient(135deg, #0b1f3a 0%, #1c5973 100%);
+}
+.course-cover--navy {
+  background: linear-gradient(135deg, #0b1f3a 0%, #153e63 58%, #1c5973 100%);
+}
+.course-cover--teal {
+  background: linear-gradient(135deg, #0f3647 0%, #1c5973 55%, #237996 100%);
+}
+.course-cover--slate {
+  background: linear-gradient(135deg, #162436 0%, #243b55 58%, #1c5973 100%);
+}
+.course-cover--indigo {
+  background: linear-gradient(135deg, #12213f 0%, #1f3d68 58%, #256384 100%);
+}
+.course-cover-pattern {
+  background-image:
+    radial-gradient(circle at 82% 18%, rgba(255, 122, 47, 0.26) 0%, transparent 48%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px,
+      transparent 16px
+    );
+}
+
+/* Matching Card Action Buttons (Light & Dark Modes) */
+.course-btn-enroll {
+  background: linear-gradient(135deg, #0b1f3a 0%, #1c5973 100%);
+  border: 1px solid #0b1f3a;
+  color: #ffffff;
+  box-shadow: 0 6px 14px -8px rgba(11, 31, 58, 0.52);
+}
+.course-btn-enroll:hover {
+  background: linear-gradient(135deg, #122d54 0%, #226b89 100%);
+  border-color: #1c5973;
+  box-shadow: 0 10px 20px -8px rgba(28, 89, 115, 0.55);
+  transform: translateY(-1px);
+}
+.course-btn-enroll:active {
+  transform: translateY(0);
+}
+
+.course-btn-syllabus {
+  background-color: rgba(28, 89, 115, 0.055);
+  border: 1px solid rgba(28, 89, 115, 0.24);
+  color: #0b1f3a;
+}
+.course-btn-syllabus:hover {
+  background-color: rgba(28, 89, 115, 0.12);
+  border-color: rgba(28, 89, 115, 0.5);
+  color: #0b1f3a;
+  transform: translateY(-1px);
+}
+.course-btn-syllabus:active {
+  transform: translateY(0);
+}
+
+/* Dark-mode polish for redesigned course cards */
+html[data-theme='dark'] .course-card-pro .text-\[\#0B1F3A\] {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .course-card-pro .text-slate-600 {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .course-card-pro .course-meta-chip {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .course-card-pro .course-meta-chip--cert {
+  background-color: rgba(56, 168, 199, 0.16);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .course-card-pro .course-card-actions {
+  border-top-color: rgba(226, 232, 240, 0.1);
+}
+html[data-theme='dark'] .course-card-pro .course-btn-enroll {
+  background: linear-gradient(135deg, #1c5973 0%, #0e7490 100%);
+  border-color: rgba(56, 168, 199, 0.45);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -8px rgba(14, 116, 144, 0.65);
+}
+html[data-theme='dark'] .course-card-pro .course-btn-enroll:hover {
+  background: linear-gradient(135deg, #216c8c 0%, #0891b2 100%);
+  border-color: rgba(125, 211, 236, 0.7);
+}
+html[data-theme='dark'] .course-card-pro .course-btn-syllabus {
+  background-color: rgba(56, 168, 199, 0.09);
+  border-color: rgba(125, 211, 236, 0.25);
+  color: #bae6fd;
+}
+html[data-theme='dark'] .course-card-pro .course-btn-syllabus:hover {
+  background-color: rgba(56, 168, 199, 0.18);
+  border-color: rgba(125, 211, 236, 0.55);
+  color: #f0f9ff;
+}
+
+/* Mobile horizontal category pill strip */
+.acesd-scroll-pills {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.acesd-scroll-pills::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile interactive CSE pathway step selector */
+.mobile-pathway-tab {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.mobile-pathway-tab.is-active {
+  background-color: #1C5973;
+  border-color: #1C5973;
+  color: #ffffff;
+}
+.mobile-pathway-tab.is-active .mp-num {
+  color: #ffd5bd;
+}
+
+/* Collapsible Footer Nav Groups (Accordion < 768px, always open >= 768px) */
+.footer-acc > summary {
+  list-style: none;
+}
+.footer-acc > summary::-webkit-details-marker {
+  display: none;
+}
+.footer-acc-chevron {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.footer-acc[open] .footer-acc-chevron {
+  transform: rotate(180deg);
+}
+@media (min-width: 768px) {
+  .footer-acc > summary {
+    pointer-events: none;
+    cursor: default;
+    padding-block: 0;
+    border-bottom: 0;
   }
-}
-
-@media (min-width: 1024px) {
-  .course-grid-card {
-    width: calc((100% - 3rem - 1px) / 3);
-    max-width: 360px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .course-grid-card {
-    width: calc((100% - 4.5rem - 1px) / 4);
-    max-width: 340px;
+  .footer-acc-chevron {
+    display: none;
   }
 }
 
@@ -822,6 +964,7 @@ html[data-theme='dark'] :is(
   .bg-white\/90,
   .bg-white\/85,
   .bg-white\/80,
+  .bg-white\/75,
   .bg-white\/70
 ):not(.acesd-keep-light, .acesd-keep-light *, .acesd-logo-badge, .acesd-logo-badge *) {
   background-color: #111922;
@@ -1002,26 +1145,18 @@ html[data-theme='dark'] .course-grid-card h3 {
   color: #f1f5f9;
 }
 
+html[data-theme='dark'] .course-cat-pill {
+  background-color: rgba(11, 31, 58, 0.9);
+  color: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.24);
+}
+
 html[data-theme='dark'] .course-grid-card:hover h3 {
   color: #67cbe8;
 }
 
 html[data-theme='dark'] .course-grid-card .border-t {
   border-top-color: rgba(226, 232, 240, 0.1);
-}
-
-html[data-theme='dark'] .course-grid-card a[href*='syllabus.php'] {
-  background-color: rgba(255, 255, 255, 0.055);
-  border-color: rgba(226, 232, 240, 0.16);
-  color: #e2e8f0;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-
-html[data-theme='dark'] .course-grid-card a[href*='syllabus.php']:hover {
-  background-color: rgba(56, 168, 199, 0.16);
-  border-color: rgba(77, 184, 216, 0.5);
-  color: #7dd3ec;
 }
 
 html[data-theme='dark'] #courses-toggle-btn {
@@ -1080,6 +1215,93 @@ html[data-theme='dark'] :is(input, textarea, select):focus:not(.acesd-keep-light
   background-color: #0f1720;
   border-color: #38a8c7;
   box-shadow: 0 0 0 3px rgba(56, 168, 199, 0.18);
+}
+
+/* Modern Light Theme-Matching Footer Surface + Mobile Card Accordions */
+.acesd-footer {
+  --n3-gutter: 16px;
+  background-color: #f4f8fc;
+  background-image:
+    radial-gradient(ellipse 52% 45% at 92% 10%, rgba(28, 89, 115, 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 42% at 6% 85%, rgba(255, 122, 47, 0.05) 0%, transparent 65%),
+    linear-gradient(180deg, #f8fbfe 0%, #f1f6fa 100%);
+}
+@media (min-width: 640px) {
+  .acesd-footer { --n3-gutter: 24px; }
+}
+@media (min-width: 768px) {
+  .acesd-footer { --n3-gutter: 32px; }
+}
+@media (min-width: 1024px) {
+  .acesd-footer { --n3-gutter: 28px; }
+}
+@media (min-width: 1400px) {
+  .acesd-footer { --n3-gutter: 56px; }
+}
+.acesd-footer .df-mark {
+  color: #f1f6fa;
+}
+html[data-theme='dark'] .acesd-footer {
+  background-color: #08101c;
+  background-image:
+    radial-gradient(ellipse 52% 45% at 92% 10%, rgba(56, 168, 199, 0.1) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 42% at 6% 85%, rgba(255, 122, 47, 0.06) 0%, transparent 65%),
+    linear-gradient(180deg, #091220 0%, #070d17 100%);
+  border-top-color: rgba(226, 232, 240, 0.1);
+  color: #e2e8f0;
+  --df-accent: #2aa3c7 !important;
+}
+html[data-theme='dark'] .acesd-footer .df-mark {
+  color: #070d17;
+}
+html[data-theme='dark'] .acesd-footer a.text-\[\#0B1F3A\],
+html[data-theme='dark'] .acesd-footer label.text-\[\#0B1F3A\],
+html[data-theme='dark'] .acesd-footer summary.text-\[\#0B1F3A\] {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .acesd-footer-badge {
+  border-color: rgba(125, 211, 236, 0.28);
+  background-color: rgba(56, 168, 199, 0.14);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-footer-chip,
+html[data-theme='dark'] .acesd-footer-icon-btn,
+html[data-theme='dark'] .acesd-footer-top-btn {
+  background-color: #101a2b;
+  border-color: rgba(226, 232, 240, 0.14);
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .acesd-footer-chip:hover,
+html[data-theme='dark'] .acesd-footer-icon-btn:hover,
+html[data-theme='dark'] .acesd-footer-top-btn:hover {
+  border-color: rgba(56, 168, 199, 0.55);
+  color: #7dd3ec;
+}
+@media (max-width: 767px) {
+  html[data-theme='dark'] .acesd-footer-acc-card {
+    background-color: #101a2b;
+    border-color: rgba(226, 232, 240, 0.14);
+  }
+  html[data-theme='dark'] .acesd-footer-acc-card ul {
+    border-top-color: rgba(226, 232, 240, 0.1);
+  }
+}
+@media (min-width: 768px) {
+  html[data-theme='dark'] .acesd-footer .acesd-footer-acc-card {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+}
+html[data-theme='dark'] .acesd-footer-bottom {
+  background-color: rgba(8, 15, 27, 0.85);
+  border-top-color: rgba(226, 232, 240, 0.1);
+}
+html[data-theme='dark'] .acesd-footer .text-slate-600 {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .acesd-footer .text-slate-500 {
+  color: #94a3b8;
 }
 
 /* Blueprint Flowchart Canvas & Footer Dithered Accent */
@@ -1515,6 +1737,936 @@ html[data-theme='dark'] .acesd-dz-badge--saved {
 html[data-theme='dark'] .acesd-dz-badge--ready {
   background: rgba(16, 185, 129, 0.2);
   color: #6ee7b7;
+}
+
+/* Dark theme overrides for shared public registration forms (enroll.php & become-a-partner.php) */
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .bg-white {
+  background-color: #111922;
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .bg-slate-50\/70 {
+  background-color: #0d141b;
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .border-slate-200\/80,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .border-slate-200,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .border-slate-100,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .border-slate-300 {
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-\[\#002d54\] {
+  color: #67cbe8;
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-slate-900,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-slate-800,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-slate-700 {
+  color: #e2e8f0;
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-slate-500,
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .text-slate-400 {
+  color: #94a3b8;
+}
+html[data-theme='dark'] :is(#shared-student-reg-form, #shared-institute-reg-form) .bg-sky-50\/70 {
+  background-color: rgba(56, 168, 199, 0.14);
+  border-color: rgba(56, 168, 199, 0.32);
+}
+
+/* Dark theme overrides for status pills & alerts (verify-institute.php & become-a-partner.php) */
+html[data-theme='dark'] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+html[data-theme='dark'] .text-emerald-700,
+html[data-theme='dark'] .text-emerald-800 {
+  color: #6ee7b7;
+}
+html[data-theme='dark'] .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.3);
+}
+html[data-theme='dark'] .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html[data-theme='dark'] .text-amber-800,
+html[data-theme='dark'] .text-amber-900 {
+  color: #fcd34d;
+}
+html[data-theme='dark'] .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.3);
+}
+html[data-theme='dark'] .bg-red-50,
+html[data-theme='dark'] .bg-rose-50\/60 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+html[data-theme='dark'] .text-red-600,
+html[data-theme='dark'] .text-red-700,
+html[data-theme='dark'] .text-red-900,
+html[data-theme='dark'] .text-rose-600 {
+  color: #fca5a5;
+}
+html[data-theme='dark'] .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+/* Dark theme overrides for mobile pathway selector & footer accordion */
+html[data-theme='dark'] .mobile-pathway-tab:not(.is-active) {
+  background-color: #111922;
+  border-color: rgba(226, 232, 240, 0.14);
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .mobile-pathway-tab.is-active {
+  background-color: #1b6b8a;
+  border-color: #38a8c7;
+  color: #ffffff;
+}
+html[data-theme='dark'] .footer-acc > summary {
+  border-color: rgba(226, 232, 240, 0.1);
+}
+
+/* Dark theme overrides for mobile hero core hint & secondary CTA buttons */
+html[data-theme='dark'] #core-visual .n3-stage-card p:first-child,
+html[data-theme='dark'] #core-visual .n3-stage-card .text-\[\#171717\] {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .hover\:border-\[\#171717\]:hover:not(.acesd-keep-light, .acesd-keep-light *) {
+  border-color: rgba(226, 232, 240, 0.45);
+}
+html[data-theme='dark'] .acesd-keep-light,
+html[data-theme='dark'] .acesd-keep-light .text-\[\#171717\] {
+  color: #171717;
+}
+html[data-theme='dark'] .acesd-keep-light .text-\[\#3f3e3b\],
+html[data-theme='dark'] .acesd-keep-light .text-\[\#4a4845\] {
+  color: #3f3e3b;
+}
+html[data-theme='dark'] .acesd-keep-light .text-\[\#74716c\] {
+  color: #74716c;
+}
+html[data-theme='dark'] .acesd-keep-light .text-\[\#1C5973\] {
+  color: #1C5973;
+}
+html[data-theme='dark'] .acesd-keep-light .bg-\[\#1c5973\] {
+  background-color: #1c5973;
+  color: #ffffff;
+}
+html[data-theme='dark'] #student-login-section .acesd-logo-badge img,
+html[data-theme='dark'] #student-dashboard-section .acesd-logo-badge img {
+  mix-blend-mode: multiply;
+}
+html[data-theme='dark'] .border-\[\#d9d6d0\]\/90 {
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] .bg-white\/88 {
+  background-color: rgba(17, 25, 34, 0.9);
+}
+
+/* ──────────────────────────────────────────────────────────────
+ * Modern Homepage Shell (#0B1F3A / #F4F7FB / #1C5973 / #D4A843)
+ * ────────────────────────────────────────────────────────────── */
+.acesd-home-shell {
+  background-color: #f4f7fb;
+  color: #0f172a;
+}
+
+.acesd-hero-modern {
+  isolation: isolate;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+}
+
+/* Crisp Architectural Diagonal Check Lines + Soft Ambient Glow */
+.acesd-hero-mesh {
+  background-image:
+    radial-gradient(ellipse 58% 62% at 86% 18%, rgba(28, 89, 115, 0.12) 0%, transparent 66%),
+    radial-gradient(ellipse 42% 48% at 8% 82%, rgba(255, 122, 47, 0.085) 0%, transparent 66%),
+    radial-gradient(ellipse 36% 36% at 50% 45%, rgba(255, 255, 255, 0.7) 0%, transparent 72%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(11, 31, 58, 0.045) 0px,
+      rgba(11, 31, 58, 0.045) 1px,
+      transparent 1px,
+      transparent 38px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(11, 31, 58, 0.045) 0px,
+      rgba(11, 31, 58, 0.045) 1px,
+      transparent 1px,
+      transparent 38px
+    );
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+}
+
+/* Subtle diagonal check continuation on main body bands */
+.acesd-home-shell main {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(11, 31, 58, 0.022) 0px,
+      rgba(11, 31, 58, 0.022) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(11, 31, 58, 0.022) 0px,
+      rgba(11, 31, 58, 0.022) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+}
+
+.acesd-hero-title {
+  font-size: clamp(2rem, 1.25rem + 2.6vw, 3.45rem);
+  line-height: 1.07;
+}
+
+/* ──────────────────────────────────────────────────────────────
+ * Modern Frosted Navbar + Pill Capsule + Kinetic Hover Effects
+ * ────────────────────────────────────────────────────────────── */
+.acesd-nav-bar {
+  background-color: rgba(255, 255, 255, 0.86);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+.acesd-nav-bar.n3-nav-bar-scrolled {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(28, 89, 115, 0.14);
+  box-shadow: 0 12px 30px -20px rgba(11, 31, 58, 0.28);
+}
+
+/* Desktop Floating Nav Links with Animated Pill + Bottom Glow Bar */
+.acesd-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: color 220ms ease, background-color 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+@media (min-width: 1536px) {
+  .acesd-nav-link {
+    padding: 0 16px;
+    font-size: 14px;
+  }
+}
+.acesd-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #1c5973, #2b82a4);
+  transform: translateX(-50%);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  opacity: 0;
+}
+.acesd-nav-link:hover {
+  color: #1c5973;
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px -6px rgba(11, 31, 58, 0.16);
+  transform: translateY(-1px);
+}
+.acesd-nav-link:hover::after {
+  width: 22px;
+  opacity: 1;
+}
+.acesd-nav-link:focus-visible {
+  outline: 2px solid #1c5973;
+  outline-offset: 2px;
+}
+.acesd-nav-link.is-active {
+  color: #1c5973;
+  font-weight: 600;
+  background-color: #ffffff;
+  box-shadow: 0 4px 12px -6px rgba(11, 31, 58, 0.2), inset 0 0 0 1px rgba(28, 89, 115, 0.18);
+}
+.acesd-nav-link.is-active::after {
+  width: 18px;
+  opacity: 1;
+}
+
+/* Primary CTA Shimmer Sweep Hover */
+.acesd-nav-cta-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, filter 240ms ease;
+}
+.acesd-nav-cta-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.32) 50%, transparent 78%);
+  transform: translateX(-125%);
+  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.acesd-nav-cta-primary:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 12px 26px -10px rgba(28, 89, 115, 0.65);
+  filter: brightness(1.04);
+}
+.acesd-nav-cta-primary:hover::before {
+  transform: translateX(125%);
+}
+.acesd-nav-cta-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Mobile Drawer Links */
+.acesd-drawer-link {
+  color: #0f172a;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.acesd-drawer-link:hover {
+  background-color: #f4f9fc;
+  border-color: rgba(28, 89, 115, 0.16);
+  color: #1c5973;
+}
+.acesd-drawer-link.is-active {
+  background-color: #eef6f9;
+  border-color: rgba(28, 89, 115, 0.25);
+  color: #1c5973;
+  font-weight: 600;
+}
+
+/* Dark Mode Navbar & Drawer Harmony */
+html[data-theme='dark'] .acesd-nav-bar,
+html[data-theme='dark'] .acesd-nav-bar.n3-nav-bar-scrolled {
+  background-color: rgba(8, 15, 26, 0.88);
+  border-bottom-color: rgba(226, 232, 240, 0.1);
+}
+html[data-theme='dark'] .acesd-nav-bar.n3-nav-bar-scrolled {
+  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.72);
+}
+html[data-theme='dark'] .acesd-brand-title {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .acesd-brand-link:hover .acesd-brand-title {
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-brand-sub {
+  color: #94a3b8;
+}
+html[data-theme='dark'] .acesd-nav-capsule {
+  background-color: rgba(15, 27, 45, 0.85);
+  border-color: rgba(226, 232, 240, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+html[data-theme='dark'] .acesd-nav-link {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .acesd-nav-link::after {
+  background: linear-gradient(90deg, #38a8c7, #7dd3ec);
+}
+html[data-theme='dark'] .acesd-nav-link:hover {
+  color: #f8fafc;
+  background-color: rgba(56, 168, 199, 0.16);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+html[data-theme='dark'] .acesd-nav-link.is-active {
+  color: #7dd3ec;
+  background-color: rgba(28, 89, 115, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 236, 0.28);
+}
+html[data-theme='dark'] .acesd-nav-icon-btn,
+html[data-theme='dark'] .acesd-mobile-menu-btn {
+  background-color: #101a2b;
+  border-color: rgba(226, 232, 240, 0.16);
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .acesd-nav-icon-btn:hover,
+html[data-theme='dark'] .acesd-mobile-menu-btn:hover {
+  background-color: #14253a;
+  border-color: rgba(125, 211, 236, 0.45);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-nav-cta-secondary {
+  background-color: rgba(28, 89, 115, 0.22);
+  border-color: rgba(125, 211, 236, 0.3);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-nav-cta-secondary:hover {
+  background-color: #1c5973;
+  border-color: #38a8c7;
+  color: #ffffff;
+}
+html[data-theme='dark'] .acesd-nav-cta-primary {
+  background: linear-gradient(135deg, #1c5973 0%, #0e7490 100%);
+  box-shadow: 0 8px 22px -8px rgba(14, 116, 144, 0.65);
+}
+html[data-theme='dark'] .acesd-drawer-link {
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .acesd-drawer-link:hover {
+  background-color: rgba(28, 89, 115, 0.2);
+  border-color: rgba(125, 211, 236, 0.25);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-drawer-link.is-active {
+  background-color: rgba(28, 89, 115, 0.3);
+  border-color: rgba(125, 211, 236, 0.32);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-drawer-theme {
+  background-color: #101a2b;
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] .acesd-drawer-theme > span {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .acesd-drawer-theme .theme-toggle-btn {
+  background-color: #0b1322;
+  border-color: rgba(226, 232, 240, 0.16);
+  color: #e2e8f0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .acesd-nav-link,
+  .acesd-nav-link::after,
+  .acesd-nav-cta-primary,
+  .acesd-nav-cta-primary::before {
+    transition: none !important;
+  }
+}
+
+.acesd-home-shell .n3-nav-bar {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-bottom-color: rgba(15, 23, 42, 0.07);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.acesd-home-shell .n3-nav-bar-scrolled {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 24px -18px rgba(11, 31, 58, 0.25);
+}
+
+/* Dark Mode for Modern Homepage */
+html[data-theme='dark'] .acesd-home-shell {
+  background-color: #070d17;
+  color: #f1f5f9;
+}
+
+html[data-theme='dark'] .acesd-home-shell .n3-nav-bar,
+html[data-theme='dark'] .acesd-home-shell .n3-nav-bar-scrolled {
+  background-color: rgba(7, 13, 23, 0.88);
+  border-bottom-color: rgba(226, 232, 240, 0.1);
+}
+
+html[data-theme='dark'] .acesd-hero-modern {
+  background: linear-gradient(180deg, #0b1526 0%, #070d17 100%);
+  border-bottom-color: rgba(226, 232, 240, 0.1);
+}
+
+html[data-theme='dark'] .acesd-hero-mesh {
+  background-image:
+    radial-gradient(ellipse 58% 62% at 85% 18%, rgba(56, 168, 199, 0.18) 0%, transparent 68%),
+    radial-gradient(ellipse 42% 48% at 10% 82%, rgba(255, 122, 47, 0.1) 0%, transparent 66%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(148, 197, 232, 0.055) 0px,
+      rgba(148, 197, 232, 0.055) 1px,
+      transparent 1px,
+      transparent 38px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(148, 197, 232, 0.055) 0px,
+      rgba(148, 197, 232, 0.055) 1px,
+      transparent 1px,
+      transparent 38px
+    );
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+}
+
+html[data-theme='dark'] .acesd-home-shell main {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(148, 197, 232, 0.028) 0px,
+      rgba(148, 197, 232, 0.028) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(148, 197, 232, 0.028) 0px,
+      rgba(148, 197, 232, 0.028) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+}
+
+html[data-theme='dark'] .acesd-home-shell :is(
+  .text-\[\#0B1F3A\],
+  .text-\[\#0f172a\],
+  .text-slate-800,
+  .text-slate-900
+):not(.acesd-keep-light, .acesd-keep-light *) {
+  color: #f1f5f9;
+}
+
+html[data-theme='dark'] .acesd-home-shell :is(
+  .text-slate-600,
+  .text-slate-700
+):not(.acesd-keep-light, .acesd-keep-light *) {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .acesd-home-shell .text-slate-500:not(.acesd-keep-light, .acesd-keep-light *) {
+  color: #94a3b8;
+}
+
+html[data-theme='dark'] .acesd-home-shell :is(
+  .border-slate-200,
+  .border-slate-200\/90,
+  .border-slate-200\/80,
+  .border-slate-300,
+  .border-\[\#0B1F3A\]\/12,
+  .border-\[\#0B1F3A\]\/20
+):not(.acesd-keep-light, .acesd-keep-light *) {
+  border-color: rgba(226, 232, 240, 0.14);
+}
+
+html[data-theme='dark'] .acesd-home-shell :is(
+  .bg-slate-50,
+  .bg-slate-50\/70,
+  .bg-slate-50\/75,
+  .bg-slate-50\/90,
+  .bg-slate-100
+):not(.acesd-keep-light, .acesd-keep-light *) {
+  background-color: #0e1828;
+}
+
+html[data-theme='dark'] .acesd-home-shell :is(
+  .bg-white\/95,
+  .bg-white\/92
+):not(.acesd-keep-light, .acesd-keep-light *, .course-cat-pill) {
+  background-color: #111d30;
+}
+
+html[data-theme='dark'] .acesd-home-shell .acesd-verify-card {
+  background-color: #101a2b;
+  border-color: rgba(226, 232, 240, 0.14);
+  box-shadow: 0 28px 64px -24px rgba(0, 0, 0, 0.75);
+}
+
+/* Light Theme-Matching Surfaces (Verify Callout, Partner Banner, Step Icons) */
+.acesd-verify-callout,
+.acesd-partner-banner {
+  background-color: #f4f9fc;
+  background-image:
+    radial-gradient(ellipse 52% 95% at 96% 12%, rgba(28, 89, 115, 0.11) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 80% at 4% 100%, rgba(255, 122, 47, 0.07) 0%, transparent 65%),
+    linear-gradient(135deg, #f8fbfe 0%, #eef5f9 58%, #e6f2f7 100%);
+}
+html[data-theme='dark'] .acesd-verify-callout,
+html[data-theme='dark'] .acesd-partner-banner {
+  background-color: #0e1a2c;
+  background-image:
+    radial-gradient(ellipse 52% 95% at 96% 12%, rgba(56, 168, 199, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 80% at 4% 100%, rgba(255, 122, 47, 0.08) 0%, transparent 65%),
+    linear-gradient(135deg, #0f1d31 0%, #12253c 58%, #132d45 100%);
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] .acesd-verify-callout {
+  border-left-color: #38a8c7;
+}
+html[data-theme='dark'] .acesd-verify-icon-badge {
+  background-color: rgba(15, 29, 49, 0.9);
+  border-color: rgba(125, 211, 236, 0.28);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-verify-eyebrow {
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-step-icon {
+  background-color: rgba(56, 168, 199, 0.14);
+  border-color: rgba(125, 211, 236, 0.26);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-step-icon--accent {
+  background-color: rgba(255, 122, 47, 0.16);
+  border-color: rgba(255, 122, 47, 0.35);
+  color: #ff9c63;
+}
+html[data-theme='dark'] .acesd-home-shell .acesd-partner-banner h2 {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .acesd-home-shell .acesd-partner-banner p:not(.acesd-partner-eyebrow) {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .acesd-home-shell .bg-\[\#FFFBEB\] {
+  background-color: rgba(217, 119, 6, 0.15);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+html[data-theme='dark'] .acesd-home-shell .text-\[\#92400E\] {
+  color: #fde68a;
+}
+
+html[data-theme='dark'] .acesd-home-shell .bg-\[\#0B1F3A\]\/6,
+html[data-theme='dark'] .acesd-home-shell .bg-\[\#0B1F3A\]\/8 {
+  background-color: rgba(56, 168, 199, 0.14);
+}
+
+html[data-theme='dark'] .acesd-home-shell a.bg-\[\#0B1F3A\]:not(.mobile-nav-link) {
+  background-color: #1c5973;
+  color: #ffffff;
+}
+html[data-theme='dark'] .acesd-home-shell a.bg-\[\#0B1F3A\]:not(.mobile-nav-link):hover {
+  background-color: #247292;
+}
+
+html[data-theme='dark'] .acesd-home-shell .acesd-verify-card a.bg-white,
+html[data-theme='dark'] .acesd-home-shell #verify a.bg-white {
+  background-color: #f8fafc;
+  color: #0b1f3a;
+}
+
+html[data-theme='dark'] .acesd-home-shell #mobile-pathway-detail {
+  background-color: #0c1625;
+  border-color: rgba(226, 232, 240, 0.12);
+}
+
+html[data-theme='dark'] .acesd-home-shell .acesd-step-card:hover {
+  background-color: #142238;
+  border-color: rgba(56, 168, 199, 0.42);
+}
+
+html[data-theme='dark'] .acesd-home-shell #hero-verify-result .bg-red-50 {
+  background-color: rgba(220, 38, 38, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+
+html[data-theme='dark'] .acesd-home-shell code {
+  background-color: #0b1322;
+  border-color: rgba(226, 232, 240, 0.16);
+  color: #7dd3ec;
+}
+
+html[data-theme='dark'] .acesd-home-shell #courses-toggle-btn {
+  background-color: #111d30;
+  border-color: rgba(56, 168, 199, 0.35);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-home-shell #courses-toggle-btn:hover {
+  background-color: #1c5973;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .acesd-home-shell .course-grid-card {
+  background: #101a2b;
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] .acesd-home-shell .course-grid-card:hover {
+  background: #142238;
+  border-color: rgba(56, 168, 199, 0.48);
+}
+
+html[data-theme='dark'] .acesd-home-shell .bg-slate-200 {
+  background-color: #162336;
+}
+
+/* Partner Form Page — Clean Diagonal Background & Dark Mode */
+.acesd-partner-shell main {
+  isolation: isolate;
+  background-color: #f4f7fb;
+}
+.acesd-partner-mesh {
+  background-image:
+    radial-gradient(ellipse 55% 48% at 88% 8%, rgba(28, 89, 115, 0.1) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 42% at 10% 92%, rgba(255, 122, 47, 0.07) 0%, transparent 65%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(11, 31, 58, 0.036) 0px,
+      rgba(11, 31, 58, 0.036) 1px,
+      transparent 1px,
+      transparent 38px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(11, 31, 58, 0.036) 0px,
+      rgba(11, 31, 58, 0.036) 1px,
+      transparent 1px,
+      transparent 38px
+    );
+}
+html[data-theme='dark'] .acesd-partner-shell main {
+  background-color: #070d17;
+}
+html[data-theme='dark'] .acesd-partner-mesh {
+  background-image:
+    radial-gradient(ellipse 55% 48% at 88% 8%, rgba(56, 168, 199, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 42% at 10% 92%, rgba(255, 122, 47, 0.09) 0%, transparent 65%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(148, 197, 232, 0.042) 0px,
+      rgba(148, 197, 232, 0.042) 1px,
+      transparent 1px,
+      transparent 38px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(148, 197, 232, 0.042) 0px,
+      rgba(148, 197, 232, 0.042) 1px,
+      transparent 1px,
+      transparent 38px
+    );
+}
+html[data-theme='dark'] .acesd-partner-card {
+  background-color: #101a2b;
+  border-color: rgba(226, 232, 240, 0.14);
+}
+html[data-theme='dark'] .acesd-partner-shell #shared-institute-reg-form .course-btn-enroll {
+  background: linear-gradient(135deg, #1c5973 0%, #0e7490 100%);
+  border-color: rgba(56, 168, 199, 0.45);
+}
+html[data-theme='dark'] .acesd-partner-shell .bg-white\/85 {
+  background-color: rgba(16, 26, 43, 0.88);
+}
+
+/* Wide No-Sidebar 2-Column Laptop Grid for Become-a-Partner Form */
+.acesd-partner-header {
+  background-color: #f4f9fc;
+  background-image:
+    radial-gradient(ellipse 52% 95% at 96% 12%, rgba(28, 89, 115, 0.11) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 80% at 4% 100%, rgba(212, 168, 67, 0.08) 0%, transparent 65%),
+    linear-gradient(135deg, #f8fbfe 0%, #eef5f9 58%, #e6f2f7 100%);
+}
+html[data-theme='dark'] .acesd-partner-header {
+  background-color: #0e1a2c;
+  background-image:
+    radial-gradient(ellipse 52% 95% at 96% 12%, rgba(56, 168, 199, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 80% at 4% 100%, rgba(212, 168, 67, 0.08) 0%, transparent 65%),
+    linear-gradient(135deg, #0f1d31 0%, #12253c 58%, #132d45 100%);
+  border-bottom-color: rgba(226, 232, 240, 0.12);
+}
+html[data-theme='dark'] .acesd-partner-eyebrow {
+  border-color: rgba(125, 211, 236, 0.28);
+  background-color: rgba(56, 168, 199, 0.15);
+  color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-partner-eyebrow > span {
+  background-color: #7dd3ec;
+}
+html[data-theme='dark'] .acesd-partner-header h1 {
+  color: #f1f5f9;
+}
+html[data-theme='dark'] .acesd-partner-header p:not(.acesd-partner-eyebrow) {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .acesd-partner-pill-secondary {
+  background-color: rgba(15, 29, 49, 0.9) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme='dark'] .acesd-partner-pill-secondary:hover {
+  border-color: rgba(56, 168, 199, 0.55) !important;
+  color: #7dd3ec !important;
+}
+html[data-theme='dark'] .acesd-partner-pill-secondary [data-lucide='shield-check'],
+html[data-theme='dark'] .acesd-partner-pill-secondary .lucide-shield-check,
+html[data-theme='dark'] .acesd-partner-pill-secondary .text-\[\#16A34A\] {
+  color: #4ade80 !important;
+}
+html[data-theme='dark'] .acesd-partner-pill-secondary .text-\[\#1C5973\],
+html[data-theme='dark'] .acesd-partner-pill-secondary [data-lucide='book-open'],
+html[data-theme='dark'] .acesd-partner-pill-secondary .lucide-book-open {
+  color: #7dd3ec !important;
+}
+html[data-theme='dark'] .acesd-partner-pill-primary {
+  background: linear-gradient(135deg, #1c5973 0%, #0e7490 100%) !important;
+  color: #ffffff !important;
+}
+html[data-theme='dark'] .acesd-partner-steps {
+  background-color: #0d1626;
+  border-bottom-color: rgba(226, 232, 240, 0.12);
+}
+
+@media (min-width: 1024px) {
+  .partner-wide-form [data-inst-section='1'] .sm\:grid-cols-2 {
+    align-items: end;
+  }
+  .partner-wide-form #shared-institute-reg-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+  .partner-wide-form #shared-institute-reg-form > div {
+    margin-top: 0 !important;
+  }
+  .partner-wide-form #shared-institute-reg-form > div[aria-hidden='true'] {
+    display: none;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='1'] {
+    grid-column: 1 / 2;
+    display: flex;
+    flex-direction: column;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='2'] {
+    grid-column: 2 / 3;
+    display: flex;
+    flex-direction: column;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='3'] {
+    grid-column: 1 / -1;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='4'] {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.1rem 1.35rem;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='4'] > label {
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+  .partner-wide-form #shared-institute-reg-form > [data-inst-section='4'] > div {
+    flex: 0 0 auto;
+    padding-top: 0 !important;
+    margin: 0 !important;
+  }
+  .partner-wide-form .acesd-dz {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+  .partner-wide-form .acesd-dz-icon {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+  }
+  .partner-wide-form .acesd-dz-sub {
+    margin-bottom: 8px;
+  }
+  /* Keep Owner contact row clean 3-column across wide laptop panel */
+  .partner-wide-form [data-inst-section='2'] .sm\:grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .partner-wide-form [data-inst-section='2'] .sm\:grid-cols-3 > div:last-child {
+    grid-column: auto;
+  }
+  /* Keep Address & Notes balanced side-by-side inside full-width Section 3 */
+  .partner-wide-form [data-inst-section='3'] textarea {
+    min-height: 62px;
+  }
+  .partner-wide-form [data-inst-section='3'] .sm\:grid-cols-3 {
+    gap: 1rem;
+  }
+}
+
+/* Wide No-Sidebar Responsive Layout for Student Registration (enroll.php) */
+.enroll-wide-form #shared-student-reg-form .stu-submit-btn {
+  background: linear-gradient(135deg, #0b1f3a 0%, #1c5973 100%);
+  border: 1px solid rgba(11, 31, 58, 0.25);
+  box-shadow: 0 8px 20px -10px rgba(11, 31, 58, 0.55);
+}
+.enroll-wide-form #shared-student-reg-form .stu-submit-btn:hover {
+  opacity: 0.94;
+}
+html[data-theme='dark'] .enroll-wide-form #shared-student-reg-form .stu-submit-btn {
+  background: linear-gradient(135deg, #1c5973 0%, #0e7490 100%);
+  border-color: rgba(56, 168, 199, 0.45);
+}
+@media (max-width: 639px) {
+  .enroll-wide-form #shared-student-reg-form input:not([type='checkbox']):not([type='file']):not([type='hidden']),
+  .enroll-wide-form #shared-student-reg-form select,
+  .enroll-wide-form #shared-student-reg-form textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .enroll-wide-form #shared-student-reg-form .stu-submit-btn {
+    min-height: 48px;
+    width: 100%;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='5'] input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section] {
+    padding: 0.875rem;
+  }
+}
+@media (min-width: 1024px) {
+  .enroll-wide-form #shared-student-reg-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+  .enroll-wide-form #shared-student-reg-form > div {
+    margin-top: 0 !important;
+  }
+  .enroll-wide-form #shared-student-reg-form > div[aria-hidden='true'] {
+    display: none;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='1'] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='2'] {
+    grid-column: 1 / 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='2'] .lg\:grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='2'] .lg\:grid-cols-3 > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='3'] {
+    grid-column: 2 / 3;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='3'] .acesd-dz {
+    padding: 18px 14px;
+    border-radius: 14px;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='4'] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='4'] textarea {
+    min-height: 62px;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='5'] {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.1rem 1.35rem;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='5'] > label {
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+  .enroll-wide-form #shared-student-reg-form > [data-stu-section='5'] > div {
+    flex: 0 0 auto;
+    padding-top: 0 !important;
+    margin: 0 !important;
+  }
 }
 
 

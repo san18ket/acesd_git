@@ -211,7 +211,7 @@ if (!function_exists('renderInstituteRegistrationForm')) {
 
         $fieldCls = static function (string $key) use ($errors): string {
             $hasErr = !empty($errors[$key]);
-            return 'w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-4 '
+            return 'w-full min-h-11 rounded-xl border px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-4 sm:min-h-10.5 sm:text-sm '
                 . ($hasErr
                     ? 'border-rose-400 bg-rose-50/60 focus:border-rose-500 focus:ring-rose-500/15'
                     : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-white focus:border-[#1C5973] focus:bg-white focus:ring-[#1C5973]/15');
@@ -243,8 +243,8 @@ if (!function_exists('renderInstituteRegistrationForm')) {
             <?php endif; ?>
 
             <!-- Section 1: Institute Information -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div data-inst-section="1" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 space-y-4">
+                <div class="flex flex-col gap-1 border-b border-slate-100 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
                         1. Institute Information
                     </h3>
@@ -391,7 +391,7 @@ if (!function_exists('renderInstituteRegistrationForm')) {
             </div>
 
             <!-- Section 2: Institute Owner & Photograph -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+            <div data-inst-section="2" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 space-y-4">
                 <div class="border-b border-slate-100 pb-2.5">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
                         2. Owner / Authorized Signatory &amp; Photograph
@@ -429,7 +429,7 @@ if (!function_exists('renderInstituteRegistrationForm')) {
             </div>
 
             <!-- Section 3: Institute Address -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+            <div data-inst-section="3" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 space-y-4">
                 <div class="border-b border-slate-100 pb-2.5">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
                         3. Institute Location &amp; Address
@@ -469,18 +469,18 @@ if (!function_exists('renderInstituteRegistrationForm')) {
             </div>
 
             <!-- Section 4: Declaration & Submit -->
-            <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 space-y-4">
-                <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700 leading-relaxed">
-                    <input type="checkbox" name="declaration_consent" value="1" required <?= !empty($values['declaration_consent']) ? 'checked' : '' ?> class="mt-0.5 size-4 rounded border-slate-300 accent-[#1C5973]" />
+            <div data-inst-section="4" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-5 space-y-4">
+                <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700 leading-relaxed sm:text-[13px]">
+                    <input type="checkbox" name="declaration_consent" value="1" required <?= !empty($values['declaration_consent']) ? 'checked' : '' ?> class="mt-0.5 size-4.5 shrink-0 rounded border-slate-300 accent-[#1C5973]" />
                     <span>I confirm that the institute information and owner photograph submitted above are accurate and agree to ACESD Authorized Training Partner verification guidelines. <span class="text-rose-600 font-bold">*</span></span>
                 </label>
                 <?= $errHtml('declaration_consent') ?>
 
-                <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+                <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
                     <?php if (!empty($opts['cancel_url'])): ?>
-                        <a href="<?= e((string)$opts['cancel_url']) ?>" class="inline-flex h-11 items-center rounded-xl border border-slate-300 bg-white px-5 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50">Cancel</a>
+                        <a href="<?= e((string)$opts['cancel_url']) ?>" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 sm:w-auto">Cancel</a>
                     <?php endif; ?>
-                    <button type="submit" class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1C5973] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#144257]">
+                    <button type="submit" class="course-btn-enroll inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold text-white shadow-sm transition sm:min-h-11 sm:w-auto">
                         <span><?= e($submitLabel) ?></span>
                     </button>
                 </div>

@@ -12,6 +12,7 @@
 
 @source "../../../studentverification.php";
 @source "../../../verify_certificate.php";
+@source "../../../verify-certificate.php";
 
 @theme {
   --color-brand-navy: #0B1F3A;

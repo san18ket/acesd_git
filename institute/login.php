@@ -47,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $company  = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
 $siteName = !empty($company['name']) ? (string)$company['name'] : 'ACESD';
-$logoUrl  = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : appUrl('assets/images/acesd-logo.jpg');
+$compLogo = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
+$logoUrl  = $compLogo !== '' ? $compLogo : appUrl('assets/images/acesd-logo.jpg');
 $csrf     = ensureCsrfToken();
 ?>
 <!doctype html>

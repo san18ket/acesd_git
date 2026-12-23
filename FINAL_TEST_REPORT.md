@@ -342,3 +342,46 @@
 | A4 certificate render & QR URL/parity checks | **PASS** | `9/9` assertions passed |
 | Isolated extraction test of `ACESD-FINAL-RELEASE.zip` | **PASS** | `287` entries, `0` backslashes, zero deleted/secret/dev files |
 | `.env` untouched | **PASS** | `1,438 bytes`, modified `21-12-2026` |
+
+---
+
+## 16. Redesigned Manual Certificate Verification Page (`verify-certificate.php`) — 2026-12-23
+
+- **Files Modified:** `verify-certificate.php` (complete mobile-first redesign matching `verify/index.php` branding), `assets/src/css/frontend.css` (added `@source "../../../verify-certificate.php";`), `assets/src/css/public.css` (removed duplicate `@source`).
+- **Key Improvements:** Compact `#0B1F3A` header with `#D4A843` accent border and back link, centered single-column mobile app layout (`16px` input, `52px` touch targets, landscape 2-column compaction), balanced 2-column desktop layout (`max-w-5xl`), visible `Enrollment Number` label with `ACE/2026/FULL/1` example, client & server whitespace trimming, `POST` + CSRF submission (fixed Apache non-standard `419` → `403`), loading spinner + duplicate-submit guard, QR scanning tip, generic non-enumerating errors, zero external scripts/fonts, and lightweight `frontendCss-*.css` (`30.09 KB` / `7.18 KB` gzipped).
+- **Screenshots:** `C:\Users\Lenovo\.gemini\antigravity\brain\4fba7696-bb73-45d4-b723-41b2181cf758\scratch\verify_page_shots\` (`vc_320x700.png`, `vc_390x844.png`, `vc_390x844_error.png`, `vc_844x390_landscape.png`, `vc_768x1024_tablet.png`, `vc_1366x768_desktop.png`, `vc_1920x1080_large.png`).
+- **Production ZIP:** `ACESD-FINAL-RELEASE.zip` regenerated (**`2.95 MiB`**, `287` entries, `0` backslashes).
+
+| Test / Check | Result | Notes |
+|---|---|---|
+| `php -l verify-certificate.php` | **PASS** | `0` syntax errors |
+| Vite production build (`npm run build && npm run verify:build`) | **PASS** | `680ms`, `frontendCss` `30.09 KB` (`7.18 KB` gz) |
+| Live Apache HTTP & security suite (`test_vc_http.php`) | **PASS** | `14/14` passed (`200` GET, `403` bad CSRF, `400` empty, `404` invalid/SQLi/XSS escaped, `noindex` + `no-referrer` + `no-store`, LAN IPv4 `200`, no leaks) |
+| Isolated DB functional tests (`test_vc_db_func.php`) | **PASS** | `8/8` passed (valid, trimmed, legacy/ACETECH, revoked `410` without internal note, unissued `not_issued`, token unchanged, enrollment hidden from redirect URL) |
+| Chrome CDP responsive audit (12 viewports: `320px`–`2560px` + `844×390` landscape) | **PASS** | `scrollWidth === innerWidth`, `input=16px`, `btnH=52px`, `logo=true`, `0` console errors, `0` JS exceptions |
+| Real browser client validation & POST invalid state | **PASS** | Empty blocked inline; invalid shows `Certificate Not Verified` & preserves trimmed value |
+| Physical mobile keyboard / camera scan | **NOT TESTED** | Automated Chrome CDP mobile emulation verified |
+| Live cPanel HTTPS deployment | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 17. Complete Mobile-First Public Website Redesign (2026-12-23)
+
+See full details and screenshot inventory in [PUBLIC_WEBSITE_RESPONSIVE_REDESIGN_REPORT.md](PUBLIC_WEBSITE_RESPONSIVE_REDESIGN_REPORT.md).
+
+| Test | Status | Actual Result |
+| --- | --- | --- |
+| Vite production build & `verify:build` | **PASS** | `publicCss` 107.89 KB (20.61 KB gz), `publicJs` 65.61 KB (18.66 KB gz), 881ms |
+| PHP syntax validation (18 public PHP files) | **PASS** | 18/18 passed (`PHP_LINT_ERRORS=0`) |
+| Homepage 17-viewport CDP sweep (`320–2560px` + `844×390`) | **PASS** | 17/17 zero overflow, zero header overflow (after `1280px` fix), logo loaded |
+| Mandatory 2-col mobile course grid (`320–480px`) | **PASS** | `2/2` cols mobile, `3/3` cols tablet (`640–844px`), `4/4` cols desktop (`1024–2560px`), equal height |
+| 10 other public pages × 6 viewports (`320,390,844×390,768,1366,1920`) | **PASS** | 60/60 zero overflow; 0 console errors, 0 JS exceptions, 0 failed assets |
+| Mobile drawer open/close/Escape/scroll-lock/focus restore | **PASS** | 9 nav links, `n3-menu-open` locked & cleared, focus restored to hamburger |
+| Mobile CSE pathway tap-to-explore tabs (`01`–`05`) | **PASS** | Tab `03` switched detail card to `Practical Coding Lab` with `Core Lab` badge, no hint overlap |
+| Dark mode toggle, contrast & reload persistence | **PASS** | `data-theme="dark"` persisted across reload; fixed stats card & category pill dark contrast |
+| Hero fast-track `POST` verification → `/verify/c/{token}` | **PASS** | 20/20 checks (CSRF 403, empty 400, invalid 404, valid 302 → `/verify/c/{token}` HTTP 200, `noindex`, enrollment absent from URL; temp DB rows deleted) |
+| Login logo fallback (`login.php` & `institute/login.php`) | **PASS** | Fixed empty upload URL fallback to `assets/images/acesd-logo.jpg`; visually confirmed in screenshots |
+| Regenerated `ACESD-FINAL-RELEASE.zip` + isolated extraction | **PASS** | **2.94 MiB** (3,087,767 bytes), 287 POSIX `/` entries, 0 `.env`/`node_modules`/`.git`/nested ZIPs, 0 missing manifest files, 0 lint errors |
+| Complete `index.php` modern redesign (`#0B1F3A` / `#F4F7FB` / `#D4A843`) | **PASS** | Executive hero + embedded digital verifier card, 5-step interactive pathway, trust strip, partner CTA banner, dark-mode `Register Student` contrast & untruncated stat labels verified in `final_320x700_hero.png`, `final_390x844_hero_dark.png`, `final_1366x768_hero.png` |
+| Physical Android/iOS devices & Safari/Edge | **NOT TESTED** | Automated Chrome CDP emulation only; hardware not attached |
+| Live cPanel HTTPS deployment | **NOT TESTED** | Out of scope per restrictions |

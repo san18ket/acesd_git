@@ -39,7 +39,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
           <div class="rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8">
             <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#efede7] pb-5">
               <div class="flex items-center gap-3.5">
-                <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-1">
+                <div class="acesd-logo-badge flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-1">
                   <img src="<?= e($publicShell['logoAssetUrl']) ?>" alt="<?= e($siteName) ?> Logo" class="size-full object-contain mix-blend-multiply" />
                 </div>
                 <div>
@@ -160,7 +160,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
         <section id="student-login-section" class="<?= $isLoggedIn ? 'hidden ' : '' ?>mx-auto max-w-md">
           <div class="rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_14px_34px_-18px_rgba(23,23,23,0.18)] sm:p-8">
             <div class="flex items-center gap-3.5 border-b border-[#efede7] pb-5">
-              <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-1">
+              <div class="acesd-logo-badge flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-1">
                 <img src="<?= e($publicShell['logoAssetUrl']) ?>" alt="<?= e($siteName) ?> Logo" class="size-full object-contain mix-blend-multiply" />
               </div>
               <div>
@@ -218,7 +218,7 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
                     id="login-password-toggle"
                     aria-label="Show password"
                     aria-pressed="false"
-                    class="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-[#74716c] transition-colors hover:bg-[#efede7] hover:text-[#171717]"
+                    class="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-[#74716c] transition-colors hover:bg-[#efede7] hover:text-[#171717]"
                   >
                     <i data-lucide="eye" data-eye-show class="size-4"></i>
                     <i data-lucide="eye-off" data-eye-hide class="hidden size-4"></i>

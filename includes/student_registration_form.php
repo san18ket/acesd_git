@@ -328,8 +328,8 @@ if (!function_exists('renderStudentRegistrationForm')) {
             <?php endif; ?>
 
             <!-- Section 1: Institute & Course Selection -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div data-stu-section="1" class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col gap-1 border-b border-slate-100 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
                         1. Authorized Training Institute &amp; Course
                     </h3>
@@ -379,29 +379,11 @@ if (!function_exists('renderStudentRegistrationForm')) {
                 </div>
             </div>
 
-            <!-- Section 2: Student Photograph -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+            <!-- Section 2: Personal Information -->
+            <div data-stu-section="2" class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
                 <div class="border-b border-slate-100 pb-2.5">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
-                        2. Student Photograph
-                    </h3>
-                </div>
-
-                <?= renderPhotoUploadComponent([
-                    'input_name' => 'profile_photo',
-                    'id_prefix'  => 'stu_profile_photo',
-                    'label'      => 'Student Photograph',
-                    'sub_label'  => 'Upload recent passport-size student photograph',
-                    'is_owner'   => false,
-                    'error'      => (string)($errors['profile_photo'] ?? ''),
-                ]) ?>
-            </div>
-
-            <!-- Section 3: Personal Information -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
-                <div class="border-b border-slate-100 pb-2.5">
-                    <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
-                        3. Student Personal Details
+                        2. Student Personal Details
                     </h3>
                 </div>
 
@@ -443,8 +425,26 @@ if (!function_exists('renderStudentRegistrationForm')) {
                 </div>
             </div>
 
+            <!-- Section 3: Student Photograph -->
+            <div data-stu-section="3" class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+                <div class="border-b border-slate-100 pb-2.5">
+                    <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
+                        3. Student Photograph
+                    </h3>
+                </div>
+
+                <?= renderPhotoUploadComponent([
+                    'input_name' => 'profile_photo',
+                    'id_prefix'  => 'stu_profile_photo',
+                    'label'      => 'Student Photograph',
+                    'sub_label'  => 'Upload recent passport-size student photograph',
+                    'is_owner'   => false,
+                    'error'      => (string)($errors['profile_photo'] ?? ''),
+                ]) ?>
+            </div>
+
             <!-- Section 4: Address Information -->
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
+            <div data-stu-section="4" class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4">
                 <div class="border-b border-slate-100 pb-2.5">
                     <h3 class="text-xs font-extrabold tracking-[0.1em] text-[#002d54] uppercase m-0">
                         4. Address Details
@@ -479,7 +479,7 @@ if (!function_exists('renderStudentRegistrationForm')) {
             </div>
 
             <!-- Section 5: Declaration & Submit -->
-            <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 space-y-4">
+            <div data-stu-section="5" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 space-y-4">
                 <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700 leading-relaxed">
                     <input type="checkbox" name="declaration_consent" value="1" required <?= !empty($values['declaration_consent']) ? 'checked' : '' ?> class="mt-0.5 size-4 rounded border-slate-300 accent-[#1C5973]" />
                     <span>I confirm that all student details and photograph provided are accurate. Registration enters Student Inquiries for verification before enrollment. <span class="text-rose-600 font-bold">*</span></span>
@@ -490,7 +490,7 @@ if (!function_exists('renderStudentRegistrationForm')) {
                     <?php if (!empty($opts['cancel_url'])): ?>
                         <a href="<?= e((string)$opts['cancel_url']) ?>" class="inline-flex h-11 items-center rounded-xl border border-slate-300 bg-white px-5 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50">Cancel</a>
                     <?php endif; ?>
-                    <button type="submit" <?= $disabled ? 'disabled' : '' ?> class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1C5973] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-50">
+                    <button type="submit" <?= $disabled ? 'disabled' : '' ?> class="stu-submit-btn inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1C5973] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#144257] disabled:cursor-not-allowed disabled:opacity-50">
                         <span><?= e($submitLabel) ?></span>
                     </button>
                 </div>

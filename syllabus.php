@@ -181,7 +181,7 @@ if (!$course) {
               <!-- Left Column: Hero + Complete Syllabus -->
               <div class="min-w-0 space-y-8">
                 <!-- Course Hero -->
-                <div class="rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_10px_30px_-20px_rgba(23,23,23,0.18)] sm:p-8">
+                <div class="rounded-3xl border border-[#d9d6d0] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(23,23,23,0.18)] sm:p-8">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-[#1C5973]/20 bg-[#1C5973]/8 px-3 py-1 text-xs font-semibold tracking-[0.1em] text-[#1C5973] uppercase">
                       <i data-lucide="book-open" class="size-3.5"></i>
@@ -203,7 +203,7 @@ if (!$course) {
                     </span>
                   </div>
 
-                  <h1 class="mt-4 text-3xl leading-[1.12] font-medium tracking-[-0.03em] text-[#171717] sm:text-4xl lg:text-[2.65rem]">
+                  <h1 class="acesd-wrap-anywhere mt-4 text-[var(--fs-page)] leading-[1.12] font-medium tracking-[-0.03em] text-[#171717] lg:text-[2.65rem]">
                     <?= e((string)$course['title']) ?>
                   </h1>
 
@@ -245,7 +245,7 @@ if (!$course) {
 
                 <!-- Complete Full Syllabus Text (courses.full_syllabus) -->
                 <?php if ($fullSylRaw !== ''): ?>
-                  <section aria-labelledby="detailed-syllabus-heading" class="rounded-3xl border border-[#d9d6d0] bg-white p-6 shadow-[0_10px_30px_-20px_rgba(23,23,23,0.14)] sm:p-8" data-accordion-group>
+                  <section aria-labelledby="detailed-syllabus-heading" class="rounded-3xl border border-[#d9d6d0] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(23,23,23,0.14)] sm:p-8" data-accordion-group>
                     <div class="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p class="text-xs font-semibold tracking-[0.12em] text-[#ff7a2f] uppercase">Complete Curriculum</p>
@@ -254,11 +254,11 @@ if (!$course) {
                         </h2>
                       </div>
                       <?php if ($parsedSyllabus['mode'] === 'modules' && count($parsedSyllabus['sections']) > 1): ?>
-                        <div class="flex items-center gap-2">
-                          <button type="button" data-accordion-expand-all class="cursor-pointer rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <button type="button" data-accordion-expand-all class="min-h-10 cursor-pointer rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]">
                             Expand All
                           </button>
-                          <button type="button" data-accordion-collapse-all class="cursor-pointer rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]">
+                          <button type="button" data-accordion-collapse-all class="min-h-10 cursor-pointer rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 py-1.5 text-xs font-medium text-[#171717] transition-colors hover:border-[#1C5973] hover:text-[#1C5973]">
                             Collapse All
                           </button>
                         </div>
@@ -278,7 +278,7 @@ if (!$course) {
                                 data-accordion-toggle
                                 aria-expanded="<?= $isOpen ? 'true' : 'false' ?>"
                                 aria-controls="<?= e($secPanelId) ?>"
-                                class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/60"
+                                class="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/60 sm:gap-4 sm:px-5 sm:py-4"
                               >
                                 <span class="flex items-center gap-3 min-w-0">
                                   <span class="grid size-7 shrink-0 place-items-center rounded-full bg-[#ff7a2f]/15 text-xs font-semibold text-[#ff7a2f] tabular-nums">
@@ -372,6 +372,7 @@ if (!$course) {
                       <img
                         src="<?= e($thumbUrl) ?>"
                         alt="<?= e((string)$course['title']) ?>"
+                        loading="lazy"
                         class="size-full object-cover"
                       />
                     <?php endif; ?>

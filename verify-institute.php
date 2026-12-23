@@ -68,7 +68,7 @@ if ($query !== '') {
                   required
                   value="<?= e($query) ?>"
                   placeholder="Enter Centre Code or Authorization Reference..."
-                  class="h-12 w-full rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3]/70 pr-4 pl-11 font-mono text-sm text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
+                  class="h-12 w-full rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3]/70 pr-4 pl-11 font-mono text-base text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none sm:text-sm"
                 />
               </div>
               <button type="submit" class="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#1C5973] px-7 text-sm font-medium text-white transition hover:bg-[#17485d]">
@@ -99,7 +99,7 @@ if ($query !== '') {
                   <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[#d9d6d0]/70 pb-5">
                     <div>
                       <p class="font-mono text-xs font-semibold tracking-wider text-[#1C5973] uppercase"><?= e($inst['centre_code'] ?? '') ?></p>
-                      <h2 class="mt-1 text-2xl font-semibold text-[#171717]"><?= e($inst['centre_name']) ?></h2>
+                      <h2 class="acesd-wrap-anywhere mt-1 text-xl font-semibold text-[#171717] sm:text-2xl"><?= e($inst['centre_name']) ?></h2>
                       <?php if (!empty($inst['authorization_ref'])): ?>
                         <p class="mt-1 text-xs text-[#74716c]">Authorization Ref: <span class="font-mono font-semibold text-[#171717]"><?= e($inst['authorization_ref']) ?></span></p>
                       <?php endif; ?>

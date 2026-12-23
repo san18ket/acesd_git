@@ -317,6 +317,82 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
+  // Mobile Tap-to-Explore 5-Step CSE Pathway Tabs
+  const mpTabs = document.querySelectorAll('#mobile-pathway-tabs [data-mp-step]');
+  const mpNum = document.getElementById('mp-detail-num');
+  const mpTitle = document.getElementById('mp-detail-title');
+  const mpBadge = document.getElementById('mp-detail-badge');
+  const mpDesc = document.getElementById('mp-detail-desc');
+  const mpSteps = [
+    { num: '01', title: 'CSE Core Foundation', badge: '', desc: 'C / C++ · Data Structures · OOP & DBMS' },
+    { num: '02', title: 'Live & Recorded Tuition', badge: '', desc: 'Daily Doubt Labs · Notes · University Prep' },
+    { num: '03', title: 'Practical Coding Lab', badge: 'Core Lab', desc: 'DSA Sheets · Full-Stack Apps · AI Workflows' },
+    { num: '04', title: 'Exams & Evaluation', badge: '', desc: 'Proctored Tests · Capstone Viva · A+/A Grades' },
+    { num: '05', title: 'ACESD Certificate', badge: '', desc: 'Reg. E-3864 · Director Signed · Verified ID' },
+  ];
+  let mpIndex = 0;
+
+  const selectMobileStep = (idx, focusTab = false) => {
+    const safeIdx = ((idx % mpSteps.length) + mpSteps.length) % mpSteps.length;
+    mpIndex = safeIdx;
+    const step = mpSteps[safeIdx];
+    mpTabs.forEach((t) => {
+      const active = Number(t.getAttribute('data-mp-step')) === safeIdx;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active && focusTab) t.focus();
+      if (active) t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    });
+    if (mpNum) mpNum.textContent = step.num;
+    if (mpTitle) mpTitle.textContent = step.title;
+    if (mpDesc) mpDesc.textContent = step.desc;
+    if (mpBadge) {
+      mpBadge.textContent = step.badge;
+      mpBadge.classList.toggle('hidden', !step.badge);
+    }
+  };
+
+  if (mpTabs.length > 0) {
+    mpTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const idx = Number(tab.getAttribute('data-mp-step') || 0);
+        selectMobileStep(idx, false);
+        if (coreVisual && window.innerWidth < 640) setCoreOpen(true);
+      });
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          selectMobileStep(mpIndex + 1, true);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          selectMobileStep(mpIndex - 1, true);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          selectMobileStep(0, true);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          selectMobileStep(mpSteps.length - 1, true);
+        }
+      });
+    });
+  }
+
+  // Footer Collapsible Nav Groups (< 768px collapsed, >= 768px open)
+  const footerAccs = document.querySelectorAll('details[data-footer-acc]');
+  if (footerAccs.length > 0) {
+    let lastIsDesktopFooter = null;
+    const syncFooterAccordions = () => {
+      const isDesktop = window.innerWidth >= 768;
+      if (isDesktop === lastIsDesktopFooter) return;
+      lastIsDesktopFooter = isDesktop;
+      footerAccs.forEach((d) => {
+        d.open = isDesktop;
+      });
+    };
+    syncFooterAccordions();
+    window.addEventListener('resize', syncFooterAccordions);
+  }
+
   if (coreVisual && coreTrigger) {
     let pointerType = 'mouse';
     syncHintCopy(false);
@@ -406,13 +482,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const getCoursesPerRow = () => {
     const w = window.innerWidth;
-    if (w >= 1280) return 4;
-    if (w >= 1024) return 3;
-    if (w >= 640) return 2;
-    return 1;
+    if (w >= 1024) return 4;
+    if (w >= 640) return 3;
+    return 2;
   };
 
-  const getInitialRows = () => (window.innerWidth < 640 ? 4 : 1);
+  const getInitialRows = () => (window.innerWidth < 640 ? 2 : 1);
 
   const showAllCourses = coursesGrid?.dataset.showAll === 'true';
   let activeCategory = coursesGrid?.dataset.initialCategory || 'All Courses';
@@ -645,57 +720,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // ───── Hero Fast-Track Credential Verification ─────
+  // ───── Hero Fast-Track Credential Verification (Direct POST to verify-certificate.php) ─────
   const heroVerifyForm = document.getElementById('hero-verify-form');
   if (heroVerifyForm) {
     const heroInput = document.getElementById('hero-verify-input');
     const heroSubmit = document.getElementById('hero-verify-submit');
     const heroLabel = document.getElementById('hero-verify-submit-label');
     const heroResult = document.getElementById('hero-verify-result');
+    let heroSubmitting = false;
 
-    const renderHeroVerifyBox = (outcome) => {
+    const resetHeroBtn = () => {
+      heroSubmitting = false;
+      if (heroSubmit) heroSubmit.disabled = false;
+      if (heroLabel) heroLabel.textContent = 'Verify Credential';
+    };
+
+    const showHeroError = (message) => {
       if (!heroResult) return;
       heroResult.textContent = '';
       heroResult.classList.remove('hidden');
-
       const box = document.createElement('div');
-      if (outcome.state === 'valid' && outcome.certs.length > 0) {
-        const vc = outcome.certs[0];
-        box.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs';
-
-        const top = document.createElement('div');
-        top.className = 'flex items-center justify-between gap-2';
-        const tag = document.createElement('span');
-        tag.className = 'font-semibold text-emerald-800';
-        tag.textContent = outcome.certs.length > 1 ? `Verified (${outcome.certs.length} records)` : 'Verified Authentic';
-        const grade = document.createElement('span');
-        grade.className = 'rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#1C5973] border border-[#1C5973]/20';
-        grade.textContent = vc.grade ? `Grade ${vc.grade}` : 'Valid';
-        top.append(tag, grade);
-
-        const name = document.createElement('p');
-        name.className = 'mt-1.5 font-semibold text-[#171717]';
-        name.textContent = escapeText(vc.student_name || '');
-
-        const meta = document.createElement('p');
-        meta.className = 'mt-0.5 text-[11px] text-[#4a4845]';
-        meta.textContent = `${escapeText(vc.course || 'Certified Programme')} · ${escapeText(vc.certificate_id || '')}`;
-
-        const link = document.createElement('a');
-        link.href = vc.verification_url || `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(outcome.query)}`;
-        link.className = 'mt-2 inline-flex items-center font-semibold text-[#1C5973] hover:underline';
-        link.textContent = 'View full certificate record →';
-
-        box.append(top, name, meta, link);
-      } else {
-        const isRevoked = outcome.state === 'revoked';
-        box.className = isRevoked
-          ? 'rounded-2xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-900'
-          : 'rounded-2xl border border-[#d9d6d0] bg-[#f8f7f3] p-3 text-xs text-[#74716c]';
-        const msg = document.createElement('p');
-        msg.textContent = outcome.message;
-        box.appendChild(msg);
-      }
+      box.className = 'rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700';
+      box.textContent = message;
       heroResult.appendChild(box);
     };
 
@@ -703,36 +749,42 @@ document.addEventListener('DOMContentLoaded', () => {
       heroResult?.classList.add('hidden');
     });
 
-    let heroVerifying = false;
-    heroVerifyForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (heroVerifying) return;
+    heroInput?.addEventListener('paste', () => {
+      setTimeout(() => {
+        if (heroInput) heroInput.value = heroInput.value.trim();
+        heroResult?.classList.add('hidden');
+      }, 0);
+    });
+
+    heroVerifyForm.addEventListener('submit', (e) => {
+      if (heroSubmitting) {
+        e.preventDefault();
+        return;
+      }
 
       const query = String(heroInput?.value || '').trim();
+      if (heroInput) heroInput.value = query;
+
       if (!query) {
-        renderHeroVerifyBox({
-          state: 'invalid',
-          query: '',
-          certs: [],
-          message: 'Enter a Certificate ID, Student ID, or Enrollment No. to verify.',
-        });
+        e.preventDefault();
+        showHeroError('Please enter your enrollment number to verify.');
+        heroInput?.focus();
+        return;
+      }
+      if (query.length > 100 || !/^[A-Za-z0-9/\-\s._]+$/.test(query)) {
+        e.preventDefault();
+        showHeroError('Please enter a valid enrollment number using letters, numbers, hyphens, or slashes.');
         heroInput?.focus();
         return;
       }
 
-      heroVerifying = true;
+      heroResult?.classList.add('hidden');
+      heroSubmitting = true;
       if (heroSubmit) heroSubmit.disabled = true;
       if (heroLabel) heroLabel.textContent = 'Verifying...';
-
-      try {
-        const outcome = await queryCertificateRegistry(query);
-        renderHeroVerifyBox(outcome);
-      } finally {
-        heroVerifying = false;
-        if (heroSubmit) heroSubmit.disabled = false;
-        if (heroLabel) heroLabel.textContent = 'Verify Credential';
-      }
     });
+
+    window.addEventListener('pageshow', resetHeroBtn);
   }
 
   // ───── Dedicated Verify Certificate Page ─────
