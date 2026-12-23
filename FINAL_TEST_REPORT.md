@@ -226,3 +226,119 @@
 - **Capabilities:** Complete 34-table InnoDB dependency mapping, deduplicated direct/indirect impact previews with lazy loading, shared-record/ACETECH/certificate/payment protections, single-use server-bound plan tokens with SHA-256 staleness detection, private redacted `AES-256-GCM` recovery snapshots in `storage/private/deletion_backups/`, transactional child-to-parent execution, post-commit reference-checked file cleanup with retry, and redacted audit logging.
 - **Wired Pages:** `admin/centres/index.php`, `admin/students/index.php`, `admin/courses/index.php` (`Archive Course` + `Delete Course`), `admin/categories/index.php` (Uncategorized / Move / Delete Eligible Unused Courses), `admin/students/inquiries.php`, `admin/students/rejected.php`, `admin/centres/applications.php`.
 - **Verification Executed (Isolated `acesd_dep_test` DB):** `12/12` `php -l` **PASS**; `npm run build` **PASS** (`880ms`); backend unit & security suite (`run_dep_unit_tests.php`) **29/29 PASS**; live headless Chrome CDP modal test (`cdp_dep_verify.mjs`) **7/7 PASS** (`0` console errors, `0` JS exceptions, `0` mobile overflow at `390px`). Full report & screenshots: `DEPENDENCY_AWARE_DELETION_REPORT.md`.
+
+---
+
+## 11. Schema Version 22 Update — Token-Based Digital Certificate Verification & Production ZIP Optimization (2026-12-23)
+
+- **Reports:** `DIGITAL_CERTIFICATE_VERIFICATION_REPORT.md`, `PROJECT_SIZE_OPTIMIZATION_REPORT.md`
+- **Release Package:** `ACESD-FINAL-RELEASE.zip` (`2.94 MB` / `3,083,210 bytes`, `287` entries, `0` backslash entries, down from `4.49 MB` / `382` entries — **`-1.55 MB` / `-34.5%`**).
+
+| Test / Check | Result | Notes |
+|---|---|---|
+| PHP Syntax Lint (`php -l`) on all `21` created/modified files | **PASS** | `0` syntax errors |
+| Migration `022` on local `acesd_db` (`migrate.php` + `--verify`) | **PASS** | `Missing tables: 0 \| Schema version: 22 \| Triggers: OK` |
+| Isolated DB fresh install (`1..22`) + legacy backfill + idempotency + unique constraint | **PASS** | `30/30` assertions passed (`acesd_verify_test_tmp`, dropped cleanly) |
+| 100 CSPRNG tokens unique & 64-hex (`bin2hex(random_bytes(32))`) | **PASS** | Verified |
+| QR URL excludes enrollment no, reg no, student ID, certificate ID | **PASS** | Format: `/verify/c/{64-hex-token}` |
+| Independent `jsQR` decode — production URL (`90 B`) | **PASS** | QR Version 6, exact match |
+| Independent `jsQR` decode — local subfolder URL (`125 B`) | **PASS** | QR Version 8, exact match |
+| A4 certificate geometry (`210×297`), Cormorant Garamond, signature toggle QR stability | **PASS** | All `9/9` renderer assertions passed |
+| Live Apache clean route `/verify/c/abc` (`400`) & fallback `/verify/index.php?t=abc` (`400`) | **PASS** | Exact security headers (`X-Robots-Tag`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, strict CSP), zero `Set-Cookie` |
+| Live Apache unknown 64-hex token (`/verify/c/000...`) | **PASS** | Returns HTTP `404` |
+| XSS escaping, no download/print button, no manual input, no student photo on `verify/index.php` | **PASS** | All checks passed |
+| Live Apache route regression (`/`, `/courses.php`, `/enroll.php`, `/become-a-partner.php`, `/verify-certificate.php`, `/verify-institute.php`, `/studentverification.php`, `/login.php`, `/institute/login.php`, `/student-login.php`, `acesd-certificate.webp`, `acesd-logo.jpg`) | **PASS** | All returned HTTP `200` (`/syllabus.php` returns `404` without `?id=`/`?slug=`, expected) |
+| Vite production build (`npm run build && npm run verify:build`) | **PASS** | `1.23s`, `assets/dist/` reduced from `2,162.5 KB` (`119` files) to `1,221.1 KB` (`31` files) |
+| Clean ZIP extraction test (isolated dir) | **PASS** | `287` entries, zero `.env`/`node_modules`/`.git`/old `.zip`/`v1_archive`/duplicate font/unused CSS/JS; all Vite manifest assets present |
+| `.env` untouched | **PASS** | `1,438 bytes`, modified `21-12-2026` |
+| Live DB revoked/valid end-to-end HTTP test via `acesd_db` | **NOT TESTED** | Avoided inserting dummy rows into `acesd_db`; tested state templates & DB schema in isolated `acesd_verify_test_tmp` |
+| Mobile viewport visual check with real CDP device emulation (320–430px) | **NOT TESTED** | Windows headless Chrome `--window-size` without CDP emulation enforces ~500px min layout width |
+| Physical mobile camera QR scan on printed A4 paper | **NOT TESTED** | No physical device attached |
+| Live cPanel HTTPS deployment & remote MySQL migration | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 12. Multi-Environment QR Verification Audit (Localhost, LAN IPv4 & Production) — 2026-12-23
+
+- **Active Laptop Wi-Fi IPv4 Detected:** `192.168.1.13` (Wi-Fi network profile: `Public`; Windows Firewall `Apache HTTP Server` inbound rule: `Allow` on `Public`; Apache listening on `0.0.0.0:80` and `[::]:80`).
+- **Fixes Applied:** Fixed stale in-memory token lookups on first load after lazy backfill in `admin/certificates/view.php`, `institute/certificates/view.php`, and `admin/certificates/generate.php` so "Public Verification" links immediately read `$renderData['verification_token'] ?? ...` (`/verify/c/{token}`).
+- **Hardcoded Host Audit:** Confirmed zero hardcoded `localhost`, local IPv4, `acesd.in`, or `api.qrserver.com` values inside QR generation or certificate rendering functions. Only `APP_URL` drives `appOrigin()` / `appFullUrl()` / `buildCertificateVerificationUrl()`.
+- **`.env` Untouched:** `.env` was not modified (read-only check confirmed `APP_URL="http://localhost/MY-PROJECTS/PHP-Projects/acesd-project"`).
+
+| Test / Check | Result | Notes |
+|---|---|---|
+| `php -l` on 3 updated certificate views | **PASS** | `0` syntax errors |
+| `validateEnvironmentConfig()` across 7 `APP_URL` variants | **PASS** | `localhost`, trailing slash, `192.168.1.13`, `192.168.1.13:8080`, `https://acesd.in`, `https://acesd.in/`, `https://acesd.in/portal` |
+| Independent `jsQR` decode — all 7 `APP_URL` QR SVGs | **PASS** | `localhost` (`129 B`, v8), LAN IPv4 (`132 B`, v8), LAN IPv4+port (`137 B`, v8), prod root (`90 B`, v6), prod subfolder (`97 B`, v6) |
+| Main Admin vs Institute Admin vs Signature Toggle parity + stale snapshot override | **PASS** | Identical QR SVG & token URL across `localhost`, `192.168.1.13`, and `https://acesd.in`; ignores legacy `?enrollment_no=` in snapshot JSON |
+| Live Apache rewrite/fallback/legacy routes on `http://localhost/...` AND `http://192.168.1.13/...` | **PASS** | `10/10` routes matched expected HTTP codes (`400`/`404`/`200`) on both hosts; full security headers, zero `Set-Cookie` |
+| Live Apache IPv4 asset checks (`acesd-logo.jpg`, uploaded company logo) | **PASS** | Both returned `HTTP 200 image/jpeg` |
+| Physical phone camera scan over Wi-Fi `http://192.168.1.13/...` | **NOT TESTED** | Requires user to temporarily set `APP_URL` manually and scan with phone |
+| Live cPanel HTTPS (`https://acesd.in`) end-to-end scan | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 13. Dedicated `QR_VERIFICATION_BASE_URL` & Localhost Mobile Scan Warning (2026-12-23)
+
+- **Root Cause Addressed:** Scanning a QR code encoding `http://localhost/...` on a mobile phone resolved `localhost` to the phone itself (`ERR_CONNECTION_REFUSED`).
+- **Configuration & Helpers Added:**
+  - `config/env.php`: Optional `QR_VERIFICATION_BASE_URL` validated as a clean `http://` or `https://` base URL (no credentials, query, or fragment). In `APP_ENV=production`, rejects non-HTTPS, `localhost`, `.local`, and private/reserved IPs.
+  - `config/app.php`: Defines `QR_VERIFICATION_BASE_URL`.
+  - `config/paths.php`: Added `qrVerificationBaseUrl()`, `qrVerificationFullUrl()`, and `qrVerificationUrlUsesLocalLoopback()` (never trusts `HTTP_HOST`).
+  - `functions/certificates.php`: `buildCertificateVerificationUrl($token, true)` now uses `qrVerificationFullUrl()` while `$absolute = false` keeps internal redirects relative via `appUrl()`.
+  - `functions/certificate_renderer.php`: Rebuilds `/verify/c/{token}` URLs against live trusted config and adds `renderLocalQrHostWarningBanner()`.
+  - Preview warning shown **outside** the printable A4 iframe in `admin/certificates/view.php`, `admin/certificates/generate.php`, and `institute/certificates/view.php` whenever the QR base URL points to `localhost`, `127.0.0.1`, or `::1`.
+  - Public Verification buttons updated across `admin/certificates/{view,generate,index,request_view,_request_row}.php` and `institute/certificates/{view,requests,request_view}.php` to match the effective QR URL.
+  - Templates updated: `.env.example` and `.env.production.template` (actual `.env` **untouched**; no IP address hardcoded in code or templates).
+
+| Test / Check (Automated) | Result | Notes |
+|---|---|---|
+| `php -l` on all `13` modified PHP files | **PASS** | `0` syntax errors |
+| `local_loopback` (`APP_URL=http://localhost/...`, unset `QR_VERIFICATION_BASE_URL`) | **PASS** | QR uses `localhost`, warning banner shown, warning absent from printable A4 SVG |
+| `local_127_loopback` (`APP_URL=http://127.0.0.1/...`) | **PASS** | QR uses `127.0.0.1`, warning banner shown |
+| `local_lan_override` (`APP_URL=localhost`, `QR_VERIFICATION_BASE_URL=http://192.168.1.13/...`) | **PASS** | `APP_URL` stays `localhost`, QR uses LAN IPv4 + subfolder, internal redirect stays relative, warning hidden, token unchanged |
+| `prod_https` (`APP_ENV=production`, `APP_URL=https://acesd.in`) | **PASS** | QR uses `https://acesd.in/verify/c/{token}`, warning hidden |
+| Untrusted `$_SERVER['HTTP_HOST'] = 'evil.attacker.example'` ignored | **PASS** | All `4` runtime scenarios |
+| Main Admin vs Institute Admin QR SVG parity & enrollment hiding | **PASS** | Identical SVGs & token-only URLs in all `4` scenarios |
+| Production rejects `6` unsafe `QR_VERIFICATION_BASE_URL` values | **PASS** | `localhost`, `127.0.0.1`, `192.168.1.13`, plain `http://`, userinfo, query string |
+| Independent `jsQR` decode of QR SVG extracted from `renderCertificateArtworkHtml()` | **PASS** | QR v8, exact match: `http://192.168.1.13/MY-PROJECTS/PHP-Projects/acesd-project/verify/c/...` |
+| **Actual physical mobile device scan** | **NOT TESTED** | Requires user to add `QR_VERIFICATION_BASE_URL` in local `.env` and scan from a phone on the same Wi-Fi |
+| **Live cPanel HTTPS scan** | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 14. Final Production ZIP Packaging & Isolated Verification (2026-12-23)
+
+- **Package:** `ACESD-FINAL-RELEASE.zip` — **`2.94 MiB` (`3.09 MB` decimal, `3,085,527 bytes`)**, `287` entries, `7.18 MB` uncompressed, `0` backslash entries. Only **one** `.zip` file exists in the project.
+- **Comparison vs Full Dev Project:** Full working folder is `116.03 MB` (`9,946` files: `node_modules` `80.24 MB`, `.git` `23.95 MB`, app `11.83 MB`). Clean production package is **`-95.4%` smaller** than zipping the full `66.64 MB` dev folder.
+- **Templates & Static Images Audited:** All `5` remaining static images are required (`builtin_border.png`, `acesd-certificate.webp`, `builtin_header_logo.png`, `acesd-logo.jpg`, `builtin_watermark.png`). `original_certificate.html` retained in production; `original_certificate_v1_archive.html` (`597.0 KB`, distinct SHA-256, `0` runtime refs) kept in dev source only and excluded from ZIP.
+
+| Verification Check (Isolated Extraction) | Result | Notes |
+|---|---|---|
+| Fresh Vite build (`npm run build && npm run verify:build`) | **PASS** | `620ms`, manifest & all compiled assets complete |
+| Forbidden-file leak scan (`node_modules`, `.git`, `.env`, `*.zip`, `*.log`, `*.bak`, `fix_*`, `test_*`, `scripts/`, `assets/src/`, `v1_archive`, extra `.md`, runtime backups) | **PASS** | `0` forbidden entries, `0` backslash entries |
+| Vite manifest completeness inside extracted ZIP | **PASS** | `0` missing compiled files/CSS/fonts |
+| Full `php -l` inside extracted ZIP | **PASS** | `215/215` PHP files, `0` syntax errors |
+| Fresh isolated MySQL bootstrap from extracted ZIP (`acesd_final_zip_test_tmp`) | **PASS** | `schema_version=22`, `compat=PASS`, dropped cleanly |
+| Extracted QR URL (`QR_VERIFICATION_BASE_URL` LAN IPv4 + relative internal redirect) | **PASS** | Verified with `0` critical runtime files missing and `node_modules` absent |
+| `.env` untouched | **PASS** | Excluded from ZIP and unmodified in working folder |
+
+---
+
+## 15. Final Working-Project Cleanup & Post-Cleanup Verification (2026-12-23)
+
+- **Deleted in Final Pass:** `28` confirmed obsolete/temp/log files (`723,850 bytes` / `706.88 KB`), including `original_certificate_v1_archive.html`, `fix_reports.php`, `fix_reports2.php`, `test_connectivity.php`, `lint_final.ps1`, `database/test_financial.sql`, `database/test_fixtures.sql`, `storage/logs/app.log`, `storage/logs/mail_preview.log`, and `19` stale `storage/logs/ratelimit/*.json` files. Backed up outside project in `scratch/final_cleanup_backup/`.
+- **Working Project Size:** `9,948` files (`116.05 MB`) → **`9,920` files (`115.36 MB`)**; non-`node_modules`/`.git`: `359` files (`11.84 MB`) → **`331` files (`11.15 MB`)**.
+- **Combined Session Totals:** `33` obsolete/duplicate working-project files removed (`1` replaced image: `acesd-certificate.jpg` → `acesd-certificate.webp`), `88` unused multi-script font files removed from `assets/dist/`.
+- **Production ZIP:** `ACESD-FINAL-RELEASE.zip` (`2.94 MiB` / `3.09 MB` dec / `3,085,527 B`, `287` entries, `0` backslashes).
+
+| Post-Cleanup Test | Result | Notes |
+|---|---|---|
+| Fresh Vite build (`npm run build && npm run verify:build`) | **PASS** | `1.25s`, manifest complete |
+| Full working-project `php -l` | **PASS** | `216/216` PHP files, `0` syntax errors |
+| Required static images, fonts, templates, uploads present | **PASS** | `11/11` present |
+| Live Apache page, asset, font, verification & `.env` block checks | **PASS** | `19/19` expected HTTP codes (`200`/`400`/`404`/`403`) |
+| `php database/migrate.php --verify` on `acesd_db` | **PASS** | `Missing tables: 0 \| Schema version: 22 \| Triggers: OK` |
+| A4 certificate render & QR URL/parity checks | **PASS** | `9/9` assertions passed |
+| Isolated extraction test of `ACESD-FINAL-RELEASE.zip` | **PASS** | `287` entries, `0` backslashes, zero deleted/secret/dev files |
+| `.env` untouched | **PASS** | `1,438 bytes`, modified `21-12-2026` |

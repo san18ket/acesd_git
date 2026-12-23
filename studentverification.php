@@ -61,7 +61,9 @@ $company  = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
 $orgName  = !empty($company['name']) ? trim((string)$company['name']) : 'ACESD';
 $orgLogo  = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
 $shareUrl = appFullUrl('studentverification.php' . ($query !== '' ? '?query=' . urlencode($query) : ''));
-$qrUrl    = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&data=' . urlencode($shareUrl);
+$localQrSvg = function_exists('renderLocalCertificateQrSvg')
+    ? renderLocalCertificateQrSvg($shareUrl, '0', '0', '78', '78', '#111111', '#ffffff')
+    : '';
 ?>
 <!doctype html>
 <html lang="en">
@@ -196,7 +198,9 @@ $qrUrl    = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&d
               </div>
 
               <div class="hidden sm:flex flex-col items-center rounded-xl border border-brand-border bg-brand-ivory p-2.5 shrink-0">
-                <img src="<?= e($qrUrl) ?>" alt="Verification QR Code" width="78" height="78" class="h-[78px] w-[78px] rounded-md bg-white p-1" />
+                <?php if ($localQrSvg !== ''): ?>
+                  <div class="h-[78px] w-[78px] rounded-md bg-white p-1 overflow-hidden"><?= $localQrSvg ?></div>
+                <?php endif; ?>
                 <span class="mt-1 text-[10px] font-semibold uppercase tracking-wider text-brand-muted">Verify URL</span>
               </div>
             </div>

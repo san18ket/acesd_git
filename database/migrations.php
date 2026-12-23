@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 21;
+const LATEST_SCHEMA_VERSION = 22;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -392,7 +392,7 @@ function verifyDatabaseCompatibility(PDO $pdo, bool $checkMigrationRecords = tru
         'student_inquiries' => ['id', 'application_no', 'centre_id', 'registration_source', 'full_name', 'email', 'mobile', 'status'],
         'certificate_requests' => ['id', 'request_no', 'centre_id', 'student_course_id', 'certification_fee', 'fee_waived', 'waived_amount', 'fee_waived_by', 'fee_waived_at', 'status', 'payment_status', 'student_verified', 'numbers_generated', 'generated_registration_no', 'generated_enrollment_no'],
         'institute_payments' => ['id', 'payment_no', 'centre_id', 'amount', 'payment_method', 'status', 'receipt_no'],
-        'certificates'    => ['id', 'certificate_id', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'delivery_status', 'delivered_at', 'delivered_by', 'grade', 'issued_by', 'template_version_id', 'preview_reviewed', 'shared_with_institute', 'created_at', 'updated_at'],
+        'certificates'    => ['id', 'certificate_id', 'verification_token', 'student_id', 'course_id', 'registration_no', 'enrollment_no', 'issue_date', 'status', 'delivery_status', 'delivered_at', 'delivered_by', 'grade', 'issued_by', 'template_version_id', 'preview_reviewed', 'shared_with_institute', 'created_at', 'updated_at'],
         'certificate_template_versions' => ['id', 'version_number', 'status', 'settings_json'],
         'certificate_template_assets'   => ['id', 'asset_uuid', 'asset_type', 'storage_filename'],
         'certificate_sharing_logs'      => ['id', 'certificate_id', 'action'],
@@ -435,7 +435,7 @@ function verifyDatabaseCompatibility(PDO $pdo, bool $checkMigrationRecords = tru
         'students'        => [['uniq_source_student'], ['uniq_students_student_id', 'uniq_student_id', 'student_id']],
         'courses'         => [['uq_courses_course_code', 'course_code'], ['uq_courses_slug', 'slug']],
         'student_courses' => [['idx_student_courses_student_id']],
-        'certificates'    => [['idx_certificates_course_id']],
+        'certificates'    => [['idx_certificates_course_id'], ['uq_certificates_verification_token']],
     ];
     foreach ($requiredIndexes as $tbl => $groups) {
         if (!isset($existingTables[$tbl])) {
@@ -577,6 +577,10 @@ function getAvailableMigrations(): array
         21 => [
             'name' => '021_expand_delete_permissions_defaults',
             'file' => __DIR__ . '/migrations/021_expand_delete_permissions_defaults.php',
+        ],
+        22 => [
+            'name' => '022_certificate_verification_tokens',
+            'file' => __DIR__ . '/migrations/022_certificate_verification_tokens.php',
         ],
     ];
 }

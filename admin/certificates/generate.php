@@ -91,9 +91,10 @@ $iframeDocHtml = renderIsolatedCertificateDocument($artworkHtml, [
     'no_stage_padding' => false,
 ]);
 
-$verifyUrl = $certCode !== ''
-    ? ($enrNo !== '' ? appUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrNo)) : appUrl('verify-certificate.php?id=' . rawurlencode($certCode)))
-    : '';
+$certTok = trim((string)($renderData['verification_token'] ?? $row['official_verification_token'] ?? ''));
+$verifyUrl = ($certTok !== '' && isValidVerificationTokenFormat($certTok))
+    ? buildCertificateVerificationUrl($certTok, true)
+    : ($certCode !== '' ? appUrl('verify-certificate.php?id=' . rawurlencode($certCode)) : '');
 
 $photo    = !empty($row['student_photo']) ? resolveUploadUrl('students', (string)$row['student_photo']) : '';
 $initials = strtoupper(mb_substr((string)($row['student_name'] ?? 'S'), 0, 1));
@@ -281,6 +282,8 @@ $flashErr = flashGet('cert_gen_err');
                 </div>
             </div>
 
+            <?= function_exists('renderLocalQrHostWarningBanner') ? renderLocalQrHostWarningBanner() : '' ?>
+
             <!-- 4-Step Issuance Readiness Strip -->
             <div class="cg-kpi-strip">
                 <div class="cg-kpi-tile <?= !empty($elig['is_payment_settled']) ? 'is-emerald' : 'is-amber' ?>">
@@ -462,7 +465,7 @@ $flashErr = flashGet('cert_gen_err');
 
                                     <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950">
                                         <i class="fa-solid fa-lock mr-1"></i>
-                                        Generates the unique Certificate ID, embeds the enrollment-based QR verification code, and saves an immutable template snapshot (<strong class="font-mono"><?= e($tplVerDisplay) ?></strong>).
+                                        Generates the unique Certificate ID, embeds the secure token-based QR verification link, and saves an immutable template snapshot (<strong class="font-mono"><?= e($tplVerDisplay) ?></strong>).
                                     </div>
 
                                     <button type="submit" id="cgIssueSubmitBtn" class="cg-issue-btn">

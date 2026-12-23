@@ -682,7 +682,7 @@ document.addEventListener('DOMContentLoaded', () => {
         meta.textContent = `${escapeText(vc.course || 'Certified Programme')} · ${escapeText(vc.certificate_id || '')}`;
 
         const link = document.createElement('a');
-        link.href = `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(outcome.query)}`;
+        link.href = vc.verification_url || `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(outcome.query)}`;
         link.className = 'mt-2 inline-flex items-center font-semibold text-[#1C5973] hover:underline';
         link.textContent = 'View full certificate record →';
 
@@ -1298,7 +1298,7 @@ document.addEventListener('DOMContentLoaded', () => {
             left.append(title, meta);
 
             const link = document.createElement('a');
-            link.href = `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(String(cert.certificate_id || ''))}`;
+            link.href = cert.verification_url || `${appConfig.verifyPageUrl || './verify-certificate.php'}?query=${encodeURIComponent(String(cert.certificate_id || ''))}`;
             link.className = 'shrink-0 rounded-full bg-[#1C5973] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#144257]';
             link.textContent = 'Verify';
             row.append(left, link);

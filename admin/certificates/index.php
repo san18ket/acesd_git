@@ -374,7 +374,10 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                         $latestCode = (string)($latest['certificate_id'] ?? '');
                         $latestValid = strtolower((string)($latest['status'] ?? '')) === 'valid';
                         $latestDeliv = (string)($latest['delivery_status'] ?? 'issued');
-                        $verifyUrl = appUrl('verify-certificate.php?id=' . urlencode($latestCode));
+                        $latestTok = (string)($latest['verification_token'] ?? '');
+                        $verifyUrl = ($latestTok !== '' && isValidVerificationTokenFormat($latestTok))
+                            ? buildCertificateVerificationUrl($latestTok, true)
+                            : appUrl('verify-certificate.php?id=' . urlencode($latestCode));
                         $pillCls  = !$allValid && !$anyValid ? 'is-inactive' : ($latestDeliv === 'delivered' ? 'is-info' : 'is-active');
                         $statusLbl = !$allValid && !$anyValid ? 'Revoked' : ($latestDeliv === 'delivered' ? 'Delivered' : 'Issued');
                     ?>
@@ -467,7 +470,10 @@ $flashError   = flashGet('cert_idx_err') ?: (!empty($_GET['error']) ? htmlspecia
                     $latestCode = (string)($latest['certificate_id'] ?? '');
                     $latestValid = strtolower((string)($latest['status'] ?? '')) === 'valid';
                     $latestDeliv = (string)($latest['delivery_status'] ?? 'issued');
-                    $verifyUrl = appUrl('verify-certificate.php?id=' . urlencode($latestCode));
+                    $latestTok = (string)($latest['verification_token'] ?? '');
+                    $verifyUrl = ($latestTok !== '' && isValidVerificationTokenFormat($latestTok))
+                        ? buildCertificateVerificationUrl($latestTok, true)
+                        : appUrl('verify-certificate.php?id=' . urlencode($latestCode));
                     $pillCls  = !$allValid && !$anyValid ? 'is-inactive' : ($latestDeliv === 'delivered' ? 'is-info' : 'is-active');
                     $pillHtml = !$allValid && !$anyValid ? '<i class="fas fa-ban"></i> Revoked' : ($latestDeliv === 'delivered' ? '<i class="fas fa-truck"></i> Delivered' : '<i class="fas fa-check-circle"></i> Issued');
                 ?>

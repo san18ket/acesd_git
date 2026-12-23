@@ -86,7 +86,7 @@ function getPublicShellState(?int $enrollCourseId = null): array
     return [
         'siteName'       => $siteName,
         'logoAssetUrl'   => $logoUrl,
-        'certAssetUrl'   => appUrl('assets/images/acesd-certificate.jpg'),
+        'certAssetUrl'   => appUrl('assets/images/acesd-certificate.webp'),
         'enrollHref'     => $enrollHref,
         'company'        => [
             'name'     => $siteName,

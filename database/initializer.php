@@ -63,7 +63,7 @@ function getCriticalSchemaColumnsMap(): array
             'student_verified', 'numbers_generated', 'generated_registration_no', 'generated_enrollment_no',
         ],
         'certificates'         => [
-            'delivery_status', 'student_course_id', 'certificate_request_id',
+            'verification_token', 'delivery_status', 'student_course_id', 'certificate_request_id',
             'template_version_id', 'preview_reviewed', 'shared_with_institute', 'shared_centre_id',
         ],
     ];

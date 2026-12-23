@@ -9,6 +9,10 @@ Options -Indexes
     RewriteRule ^(config|database|docs|functions|includes|scripts|storage|scratch)/ - [F,L]
     RewriteRule ^uploads/(students|institute_owners|payment_proofs)/ - [F,L]
     RewriteRule \.sql$ - [F,L]
+
+    # Clean token-based digital certificate verification route: /verify/c/{token}
+    RewriteRule ^verify/c/([^/]+)/?$ verify/index.php?t=$1 [QSA,L,B]
+    RewriteRule ^verify/c/?$ verify/index.php?t= [QSA,L]
 </IfModule>
 
 <FilesMatch "(^\.|^\.env|composer\.(json|lock)|package(-lock)?\.json|vite\.config\.js|\.sql$|\.bak$|\.log$|\.md$|\.ini$|\.sh$|\.init\.lock$)">

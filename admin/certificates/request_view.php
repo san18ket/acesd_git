@@ -102,9 +102,10 @@ $payTone = match ($effPay) {
     default             => 'danger',
 };
 
-$verifyUrl = $certCode !== ''
-    ? ($enrNo !== '' ? appUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrNo)) : appUrl('verify-certificate.php?id=' . rawurlencode($certCode)))
-    : '';
+$certTok = trim((string)($row['official_verification_token'] ?? ''));
+$verifyUrl = ($certTok !== '' && isValidVerificationTokenFormat($certTok))
+    ? buildCertificateVerificationUrl($certTok, true)
+    : ($certCode !== '' ? appUrl('verify-certificate.php?id=' . rawurlencode($certCode)) : '');
 
 $photo    = !empty($row['student_photo']) ? resolveUploadUrl('students', (string)$row['student_photo']) : '';
 $initials = strtoupper(mb_substr((string)($row['student_name'] ?? 'S'), 0, 1));

@@ -74,8 +74,11 @@ $payBadge = match ($effPay) {
     default             => renderListingStatusPill('Unpaid', 'danger'),
 };
 
+$certTok = trim((string)($row['official_verification_token'] ?? ''));
 $certVerifyUrl = ($st === 'issued' && !empty($row['official_cert_code']))
-    ? appUrl('verify-certificate.php?id=' . urlencode((string)$row['official_cert_code']))
+    ? (($certTok !== '' && isValidVerificationTokenFormat($certTok))
+        ? buildCertificateVerificationUrl($certTok, true)
+        : appUrl('verify-certificate.php?id=' . urlencode((string)$row['official_cert_code'])))
     : '';
 $payPageUrl    = instituteUrl('payments/pay.php?request_id=' . $reqId);
 

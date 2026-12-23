@@ -10,7 +10,9 @@ $logoUrl  = !empty($company['logo']) ? resolveUploadUrl('company', (string)$comp
 $centreCode = (string)($__instCentre['centre_code'] ?? '');
 $authRef    = (string)($__instCentre['authorization_ref'] ?: $centreCode);
 $verifyUrl  = appFullUrl('verify-institute.php?code=' . urlencode($centreCode !== '' ? $centreCode : $authRef));
-$qrApiUrl   = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=' . urlencode($verifyUrl);
+$qrSvg    = function_exists('renderLocalCertificateQrSvg')
+    ? renderLocalCertificateQrSvg($verifyUrl, '0', '0', '78', '78', '#111111', '#ffffff')
+    : '';
 $authCourses = getInstituteAuthorizedCourses(INSTITUTE_CENTRE_ID, true);
 ?>
 <!doctype html>
@@ -82,7 +84,9 @@ $authCourses = getInstituteAuthorizedCourses(INSTITUTE_CENTRE_ID, true);
 
         <div class="flex flex-wrap justify-between items-end pt-6 border-t border-slate-200 gap-4 text-xs">
             <div class="flex items-center gap-3">
-                <img src="<?= e($qrApiUrl) ?>" alt="Verify Partner QR" style="width:86px;height:86px;border:1px solid #cbd5e1;border-radius:8px;padding:4px;background:#fff;" />
+                <?php if ($qrSvg !== ''): ?>
+                    <div style="width:86px;height:86px;border:1px solid #cbd5e1;border-radius:8px;padding:4px;background:#fff;overflow:hidden;"><?= $qrSvg ?></div>
+                <?php endif; ?>
                 <div>
                     <div class="font-bold text-slate-900">Authorization Status: <span class="text-emerald-700"><?= e(strtoupper((string)($__instCentre['auth_status'] ?? 'active'))) ?></span></div>
                     <div class="text-slate-600">Authorized On: <strong><?= !empty($__instCentre['authorized_at']) ? e(date('d M Y', strtotime((string)$__instCentre['authorized_at']))) : 'Verified Record' ?></strong></div>

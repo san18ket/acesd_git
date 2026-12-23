@@ -39,6 +39,7 @@ define('MAIL_TIMEOUT', (int)($envCfg['MAIL_TIMEOUT'] ?? 15));
 define('MAIL_FROM_ADDRESS', (string)($envCfg['MAIL_FROM_ADDRESS'] ?? ''));
 define('MAIL_FROM_NAME', (string)($envCfg['MAIL_FROM_NAME'] ?? APP_NAME));
 define('TRUSTED_PROXIES', (string)($envCfg['TRUSTED_PROXIES'] ?? ''));
+define('QR_VERIFICATION_BASE_URL', (string)($envCfg['QR_VERIFICATION_BASE_URL'] ?? ''));
 
 // Private LMS resource storage directory (outside docroot if PRIVATE_STORAGE_DIR configured, else protected storage/private)
 $_privDir = trim((string)($envCfg['PRIVATE_STORAGE_DIR'] ?? ''));

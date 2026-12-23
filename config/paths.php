@@ -116,6 +116,61 @@ function appFullUrl(string $path = ''): string
 }
 
 /**
+ * Resolve the trusted base URL for certificate verification QR codes.
+ * Uses optional QR_VERIFICATION_BASE_URL (for local Wi-Fi mobile QR testing while APP_URL remains localhost),
+ * falling back to trusted APP_URL. Never reads untrusted HTTP Host headers.
+ */
+function qrVerificationBaseUrl(): string
+{
+    $raw = (defined('QR_VERIFICATION_BASE_URL') && trim((string)QR_VERIFICATION_BASE_URL) !== '')
+        ? trim((string)QR_VERIFICATION_BASE_URL)
+        : (defined('APP_URL') ? trim((string)APP_URL) : '');
+
+    if ($raw === '') {
+        return '';
+    }
+
+    $parts = parse_url($raw);
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return '';
+    }
+
+    $origin = strtolower($parts['scheme']) . '://' . $parts['host'];
+    if (!empty($parts['port'])) {
+        $origin .= ':' . (int)$parts['port'];
+    }
+    $basePath = encodeUrlPathSegments((string)($parts['path'] ?? ''));
+    return $origin . $basePath;
+}
+
+/**
+ * Build a full absolute URL for certificate QR verification using qrVerificationBaseUrl().
+ */
+function qrVerificationFullUrl(string $path = ''): string
+{
+    $base  = qrVerificationBaseUrl();
+    $clean = ltrim($path, '/');
+    return ($base === '' ? '' : $base) . '/' . $clean;
+}
+
+/**
+ * Detect whether the effective QR verification base URL points to a loopback address
+ * (localhost / 127.0.0.1 / ::1), which mobile phones cannot reach over Wi-Fi.
+ */
+function qrVerificationUrlUsesLocalLoopback(): bool
+{
+    $base = qrVerificationBaseUrl();
+    if ($base === '') {
+        return false;
+    }
+    $host = strtolower(trim((string)(parse_url($base, PHP_URL_HOST) ?? ''), '[]'));
+    return $host === 'localhost'
+        || $host === '127.0.0.1'
+        || $host === '::1'
+        || str_ends_with($host, '.localhost');
+}
+
+/**
  * Resolve disk path for a category upload safely (preventing path traversal).
  */
 function uploadDiskDir(string $category): string

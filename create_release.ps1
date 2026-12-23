@@ -54,7 +54,7 @@ Write-Host "Staging directory created."
 Write-Host ""
 
 # Directories to copy (full recursive copy with exclusions)
-$dirsToCopy = @("admin", "api", "assets", "config", "database", "functions", "includes", "institute")
+$dirsToCopy = @("admin", "api", "assets", "config", "database", "functions", "includes", "institute", "verify")
 
 # Files/patterns to EXCLUDE from production release
 $excludePatterns = @(
@@ -70,10 +70,19 @@ $excludePatterns = @(
     "ACESD-FINAL-RELEASE.zip",
     "TEMP_EXTRACT*",
     "STAGING_RELEASE*",
+    "*.zip",
     "DATABASE_AUDIT_REPORT.md",
     "FINAL_AUDIT_REPORT.md",
     "FINAL_TEST_REPORT.md",
     "ACCOUNT_MANAGEMENT_AND_DELETE_PERMISSIONS_REPORT.md",
+    "CERTIFICATE_DESIGN_INTEGRATION_REPORT.md",
+    "CERTIFICATE_NUMBERING_AND_SIGNATURE_REPORT.md",
+    "DASHBOARD_REDESIGN_REPORT.md",
+    "DELETE_PERMISSIONS_COMPLETE_AUDIT.md",
+    "DEPENDENCY_AWARE_DELETION_REPORT.md",
+    "DIGITAL_CERTIFICATE_VERIFICATION_REPORT.md",
+    "PROJECT_SIZE_OPTIMIZATION_REPORT.md",
+    "EMERGENCY_ADMIN_RECOVERY.md",
     "RESPONSIVE_DESIGN_REPORT.md",
     "SECURITY_AUDIT_REPORT.md",
     "CHANGELOG.md",
@@ -87,12 +96,15 @@ $excludePatterns = @(
     ".env",
     "assets\src*",
     "assets\src\*",
+    "assets\js\auth.js",
     "scripts*",
     "uploads\*",
     "storage\logs\*",
     "storage\.schema_verified_*",
     "storage\private\payment_proofs\*",
     "storage\private\certificate_assets\*",
+    "storage\private\deletion_backups\*",
+    "storage\certificate_templates\original_certificate_v1_archive.html",
     "database\test_*.sql"
 )
 
@@ -172,9 +184,11 @@ Write-Host ""
 Write-Host "=== Creating Runtime Directories ==="
 $runtimeDirs = @(
     "storage/logs",
+    "storage/logs/ratelimit",
     "storage/certificate_templates",
     "storage/private/payment_proofs",
     "storage/private/certificate_assets",
+    "storage/private/deletion_backups",
     "uploads/institute_owners"
 )
 foreach ($rdir in $runtimeDirs) {
@@ -211,7 +225,10 @@ if (Test-Path $uploadsHtaccess) {
 $tplSrcDir = Join-Path $projectRoot "storage\certificate_templates"
 $tplDestDir = Join-Path $stagingDir "storage\certificate_templates"
 if (Test-Path $tplSrcDir) {
-    Get-ChildItem -Path $tplSrcDir -File -Force | Where-Object { $_.Name -notmatch '\.(log|bak|tmp)$' } | ForEach-Object {
+    Get-ChildItem -Path $tplSrcDir -File -Force | Where-Object {
+        $_.Name -notmatch '\.(log|bak|tmp)$' -and
+        $_.Name -ne 'original_certificate_v1_archive.html'
+    } | ForEach-Object {
         Copy-Item -Path $_.FullName -Destination (Join-Path $tplDestDir $_.Name) -Force -ErrorAction Stop
         Write-Host "  copied storage/certificate_templates/$($_.Name)"
     }
@@ -237,6 +254,11 @@ $requiredFiles = @(
     "database/migrations/019_numbering_settings_defaults.php",
     "database/migrations/020_account_management_and_delete_permissions.php",
     "database/migrations/021_expand_delete_permissions_defaults.php",
+    "database/migrations/022_certificate_verification_tokens.php",
+    "verify/index.php",
+    "verify/.htaccess",
+    "assets/images/acesd-certificate.webp",
+    "assets/images/acesd-logo.jpg",
     "functions/account_management.php",
     "functions/delete_permissions.php",
     "admin/settings/account-management.php",
@@ -295,11 +317,38 @@ if ($exclusionFailed) {
 Write-Host "All sensitive files properly excluded."
 Write-Host ""
 
-# Create ZIP using .NET compression
+# Create ZIP using .NET ZipArchive with POSIX forward-slash paths (cPanel/Linux compatible)
 Write-Host "=== Creating Release ZIP ==="
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 try {
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $zipPath)
+    $zipStream = [System.IO.File]::Open($zipPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+    try {
+        $archive = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create, $false)
+        try {
+            $stagingFiles = Get-ChildItem -LiteralPath $stagingDir -Recurse -File -Force | Sort-Object FullName
+            foreach ($sf in $stagingFiles) {
+                $entryName = $sf.FullName.Substring($stagingDir.Length + 1).Replace('\', '/')
+                $entry = $archive.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+                $entry.LastWriteTime = $sf.LastWriteTime
+                $es = $entry.Open()
+                try {
+                    $fs = [System.IO.File]::OpenRead($sf.FullName)
+                    try {
+                        $fs.CopyTo($es)
+                    } finally {
+                        $fs.Dispose()
+                    }
+                } finally {
+                    $es.Dispose()
+                }
+            }
+        } finally {
+            $archive.Dispose()
+        }
+    } finally {
+        $zipStream.Dispose()
+    }
 } catch {
     Write-Error "ZIP creation failed: $_"
     exit 1
@@ -345,7 +394,18 @@ $sourceExcludePatterns = @(
     "lint_*.ps1",
     "create_release.ps1",
     "storage\.schema_verified_*",
-    "database\test_*.sql"
+    "database\test_*.sql",
+    "storage\certificate_templates\original_certificate_v1_archive.html",
+    "assets\js\auth.js",
+    "CERTIFICATE_DESIGN_INTEGRATION_REPORT.md",
+    "CERTIFICATE_NUMBERING_AND_SIGNATURE_REPORT.md",
+    "DASHBOARD_REDESIGN_REPORT.md",
+    "DELETE_PERMISSIONS_COMPLETE_AUDIT.md",
+    "DEPENDENCY_AWARE_DELETION_REPORT.md",
+    "DIGITAL_CERTIFICATE_VERIFICATION_REPORT.md",
+    "PROJECT_SIZE_OPTIMIZATION_REPORT.md",
+    "EMERGENCY_ADMIN_RECOVERY.md",
+    "test_*.php"
     # Note: uploads\*, storage\logs\*, storage\private\payment_proofs\* are intentionally created as empty dirs in staging
 )
 
@@ -353,9 +413,11 @@ $zipLeaked = $false
 foreach ($entry in $zip.Entries) {
     $name = $entry.FullName
     foreach ($pattern in $sourceExcludePatterns) {
-        # Convert glob to regex for checking
-        $regex = '^' + [System.Text.RegularExpressions.Regex]::Escape($pattern).Replace('\*', '.*').Replace('\?', '.') + '$'
-        if ($name -match $regex) {
+        # Convert glob to regex for checking (normalize to forward slashes)
+        $normName = $name.Replace('\', '/')
+        $normPat = $pattern.Replace('\', '/')
+        $regex = '^' + [System.Text.RegularExpressions.Regex]::Escape($normPat).Replace('\*', '.*').Replace('\?', '.') + '$'
+        if ($normName -match $regex) {
             Write-Host "  LEAKED INTO ZIP: $name (matched $pattern)"
             $zipLeaked = $true
         }

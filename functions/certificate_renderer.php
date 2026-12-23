@@ -63,16 +63,24 @@ function buildCertificateRenderData(array $source, array $tplSettings): array
     }
 
     $certId      = trim((string)($source['certificate_id'] ?? 'ACESD-CERT-SAMPLE'));
-    $enrollNoVal = trim((string)($source['enrollment_no'] ?? ''));
-    $verifyUrl   = trim((string)($source['verification_url'] ?? ''));
-    if ($verifyUrl === '') {
-        $verifyUrl = $enrollNoVal !== ''
-            ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrollNoVal))
-            : appFullUrl('verify-certificate.php?id=' . rawurlencode($certId));
+    $verifyToken = strtolower(trim((string)($source['verification_token'] ?? '')));
+    $verifyUrl   = '';
+    if ($verifyToken !== '' && function_exists('isValidVerificationTokenFormat') && isValidVerificationTokenFormat($verifyToken)) {
+        $verifyUrl = buildCertificateVerificationUrl($verifyToken, true);
+    } else {
+        $candidateUrl = trim((string)($source['verification_url'] ?? ''));
+        if ($candidateUrl !== '' && preg_match('#/verify/c/([a-f0-9]{64})$#', $candidateUrl, $vm)) {
+            $verifyUrl = buildCertificateVerificationUrl($vm[1], true);
+        } else {
+            $verifyUrl = function_exists('qrVerificationFullUrl')
+                ? qrVerificationFullUrl('verify-certificate.php')
+                : appFullUrl('verify-certificate.php');
+        }
     }
 
     return [
         'certificate_id'       => $certId,
+        'verification_token'   => $verifyToken,
         'student_name'         => trim((string)($source['student_name'] ?? $source['full_name'] ?? '')),
         'registration_no'      => trim((string)($source['registration_no'] ?? '')),
         'enrollment_no'        => trim((string)($source['enrollment_no'] ?? '')),
@@ -370,9 +378,9 @@ function renderCertificateArtworkHtml(array $tplSettings, array $certData, array
     }
     if ($qrSvg === '') {
         if (!empty($options['sample_qr'])) {
-            $qrPayload = trim((string)$d['enrollment_no']) !== ''
-                ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode((string)$d['enrollment_no']))
-                : appFullUrl('verify-certificate.php?id=' . rawurlencode((string)$d['certificate_id']));
+            $qrPayload = function_exists('qrVerificationFullUrl')
+                ? qrVerificationFullUrl('verify-certificate.php')
+                : appFullUrl('verify-certificate.php');
         } else {
             $qrPayload = $d['verification_url'];
         }
@@ -674,11 +682,28 @@ window.addEventListener('load', function() {
  */
 function resolveOfficialCertificateForRender(array $certRow): array
 {
+    $verifyToken = strtolower(trim((string)($certRow['verification_token'] ?? '')));
+    if (
+        function_exists('isValidVerificationTokenFormat')
+        && !isValidVerificationTokenFormat($verifyToken)
+        && !empty($certRow['id'])
+        && function_exists('ensureCertificateVerificationToken')
+    ) {
+        $verifyToken = ensureCertificateVerificationToken(getPdo(), (int)$certRow['id']);
+    }
+    $tokenUrl = ($verifyToken !== '' && function_exists('buildCertificateVerificationUrl') && isValidVerificationTokenFormat($verifyToken))
+        ? buildCertificateVerificationUrl($verifyToken, true)
+        : '';
+
     $isSnapshot = !empty($certRow['content_snapshot_json']) && !empty($certRow['template_snapshot_json']);
     if ($isSnapshot) {
         $contentSnap  = json_decode((string)$certRow['content_snapshot_json'], true);
         $templateSnap = json_decode((string)$certRow['template_snapshot_json'], true);
         if (is_array($contentSnap) && is_array($templateSnap)) {
+            if ($verifyToken !== '' && $tokenUrl !== '') {
+                $contentSnap['verification_token'] = $verifyToken;
+                $contentSnap['verification_url']   = $tokenUrl;
+            }
             $verNo = (int)($certRow['template_version_no'] ?? 1);
             $rowBase = (string)($templateSnap['base_design'] ?? ($verNo === 1 ? 'original_certificate_html_v1' : 'approved_certificate_html_v2'));
             return [
@@ -709,16 +734,45 @@ function resolveOfficialCertificateForRender(array $certRow): array
         'is_legacy_fallback' => empty($certRow['content_snapshot_json']),
         'template_settings'  => $fallbackTpl,
         'render_data'        => [
-            'certificate_id'  => (string)($certRow['certificate_id'] ?? ''),
-            'student_name'    => (string)($certRow['full_name'] ?? $certRow['student_name'] ?? ''),
-            'registration_no' => (string)($certRow['registration_no'] ?? ''),
-            'enrollment_no'   => (string)($certRow['enrollment_no'] ?? ''),
-            'course_name'     => (string)($certRow['course_name'] ?? ''),
-            'course_code'     => (string)($certRow['course_code'] ?? ''),
-            'grade'           => (string)($certRow['grade'] ?? ''),
-            'issue_date'      => (string)($certRow['issue_date'] ?? ''),
-            'institute_name'  => (string)($certRow['centre_name'] ?? 'ACESD'),
+            'certificate_id'     => (string)($certRow['certificate_id'] ?? ''),
+            'verification_token' => $verifyToken,
+            'verification_url'   => $tokenUrl,
+            'student_name'       => (string)($certRow['full_name'] ?? $certRow['student_name'] ?? ''),
+            'registration_no'    => (string)($certRow['registration_no'] ?? ''),
+            'enrollment_no'      => (string)($certRow['enrollment_no'] ?? ''),
+            'course_name'        => (string)($certRow['course_name'] ?? ''),
+            'course_code'        => (string)($certRow['course_code'] ?? ''),
+            'grade'              => (string)($certRow['grade'] ?? ''),
+            'issue_date'         => (string)($certRow['issue_date'] ?? ''),
+            'institute_name'     => (string)($certRow['centre_name'] ?? 'ACESD'),
         ],
         'version_no'         => $verNo,
     ];
+}
+
+/**
+ * Render an admin/institute preview warning OUTSIDE the printable A4 certificate
+ * whenever the effective QR verification URL points to localhost / 127.0.0.1 / ::1.
+ * Returns empty string in production or when a LAN IPv4/public domain is configured.
+ */
+function renderLocalQrHostWarningBanner(): string
+{
+    if (!function_exists('qrVerificationUrlUsesLocalLoopback') || !qrVerificationUrlUsesLocalLoopback()) {
+        return '';
+    }
+    $effBase = htmlspecialchars(qrVerificationBaseUrl(), ENT_QUOTES, 'UTF-8');
+    $basePath = htmlspecialchars(appBaseUrl(), ENT_QUOTES, 'UTF-8');
+    $exampleUrl = 'http://&lt;YOUR-LOCAL-IPv4&gt;' . $basePath;
+    return '<div role="alert" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 mb-4 text-xs text-amber-950">'
+        . '<div class="font-bold text-amber-900 flex items-center gap-1.5">'
+        . '<i class="fas fa-triangle-exclamation text-amber-600"></i>'
+        . '<span>Mobile scanning requires your computer\'s local network address.</span>'
+        . '</div>'
+        . '<p class="mt-1 mb-0 leading-relaxed text-amber-900/90">'
+        . 'The QR code currently encodes <code>' . $effBase . '</code>, which resolves to the phone itself and causes <code>ERR_CONNECTION_REFUSED</code>. '
+        . 'To test with a mobile phone on the same Wi-Fi, find your computer\'s IPv4 address (e.g., <code>ipconfig</code> on Windows), set '
+        . '<code>QR_VERIFICATION_BASE_URL="' . $exampleUrl . '"</code> in your local <code>.env</code> (keeping <code>APP_URL</code> as localhost), '
+        . 'and ensure Apache/Firewall allows port 80 on your local network. In production, leave it unset and set <code>APP_URL="https://acesd.in"</code>.'
+        . '</p>'
+        . '</div>';
 }

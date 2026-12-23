@@ -356,6 +356,7 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
                    sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no,
                    COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`,
                    cert.`id` AS official_cert_db_id, cert.`certificate_id` AS official_cert_code,
+                   cert.`verification_token` AS official_verification_token,
                    cert.`status` AS cert_status, cert.`preview_reviewed` AS cert_preview_reviewed,
                    cert.`shared_with_institute` AS cert_shared_with_institute
             FROM `certificate_requests` cr
@@ -626,7 +627,7 @@ function getCertificateRequestById(int $requestId, ?int $scopeCentreId = null): 
                sc.`registration_no` AS sc_reg_no, sc.`enrollment_no` AS sc_enr_no, sc.`batch_code`, sc.`registration_source`,
                COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name, co.`course_code`,
                cert.`id` AS official_cert_db_id,
-               cert.`certificate_id` AS official_cert_code, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status,
+               cert.`certificate_id` AS official_cert_code, cert.`verification_token` AS official_verification_token, cert.`issue_date` AS cert_issue_date, cert.`status` AS cert_status,
                COALESCE(cert.`delivery_status`, "issued") AS cert_delivery_status, cert.`delivered_at` AS cert_delivered_at,
                cert.`preview_reviewed` AS cert_preview_reviewed, cert.`preview_reviewed_at` AS cert_preview_reviewed_at,
                cert.`shared_with_institute` AS cert_shared_with_institute, cert.`shared_at` AS cert_shared_at, cert.`shared_centre_id` AS cert_shared_centre_id,
@@ -870,6 +871,7 @@ function listCertificateRequests(array $filters = [], int $page = 1, int $limit 
                cert.`id` AS official_cert_db_id,
                cert.`certificate_id` AS official_cert_code,
                cert.`certificate_id` AS official_certificate_id,
+               cert.`verification_token` AS official_verification_token,
                cert.`issue_date` AS cert_issue_date,
                cert.`status` AS cert_status,
                cert.`preview_reviewed` AS cert_preview_reviewed,

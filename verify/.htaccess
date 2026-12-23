@@ -1,0 +1,18 @@
+# Protect verification portal & support clean subfolder routing
+Options -Indexes
+
+<IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0, private"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+    Header set Referrer-Policy "no-referrer"
+    Header set X-Frame-Options "DENY"
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^c/([^/]+)/?$ index.php?t=$1 [QSA,L,B]
+    RewriteRule ^c/?$ index.php?t= [QSA,L]
+</IfModule>

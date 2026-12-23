@@ -130,7 +130,10 @@ if (!function_exists('renderCertRequestMenuBoxHtml')) {
         if ($st === 'issued' && $certCode !== '') {
             $viewHref   = 'view.php?id=' . urlencode($certCode);
             $printHref  = 'print.php?id=' . urlencode($certCode);
-            $verifyHref = appUrl('verify-certificate.php?id=' . urlencode($certCode));
+            $certTok    = trim((string)($r['official_verification_token'] ?? ''));
+            $verifyHref = ($certTok !== '' && isValidVerificationTokenFormat($certTok))
+                ? buildCertificateVerificationUrl($certTok, true)
+                : appUrl('verify-certificate.php?id=' . urlencode($certCode));
             $primaryItems .= '<a href="' . e($viewHref) . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>Preview Certificate</span></a>';
             if ($certValid) {
                 $primaryItems .= '<a href="' . e($printHref) . '" target="_blank" class="action-dropdown-item success"><i class="fas fa-print"></i> <span>Print Certificate</span></a>';

@@ -383,7 +383,13 @@ $flashErr = flashGet('inst_creqs_err');
                                             <i class="fas fa-print"></i> <span>Print Certificate</span>
                                         </a>
                                     <?php endif; ?>
-                                    <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
+                                    <?php
+                                    $rTok = trim((string)($r['official_verification_token'] ?? ''));
+                                    $rVerifyHref = ($rTok !== '' && isValidVerificationTokenFormat($rTok))
+                                        ? buildCertificateVerificationUrl($rTok, true)
+                                        : appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']));
+                                    ?>
+                                    <a href="<?= e($rVerifyHref) ?>" target="_blank" class="action-dropdown-item success">
                                         <i class="fas fa-shield-check"></i> <span>Public Verification</span>
                                     </a>
                                     <div class="action-dropdown-divider"></div>
@@ -521,7 +527,13 @@ $flashErr = flashGet('inst_creqs_err');
                                             <i class="fas fa-print"></i> <span>Print Certificate</span>
                                         </a>
                                     <?php endif; ?>
-                                    <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']))) ?>" target="_blank" class="action-dropdown-item success">
+                                    <?php
+                                    $rTok = trim((string)($r['official_verification_token'] ?? ''));
+                                    $rVerifyHref = ($rTok !== '' && isValidVerificationTokenFormat($rTok))
+                                        ? buildCertificateVerificationUrl($rTok, true)
+                                        : appUrl('verify-certificate.php?id=' . urlencode((string)$r['official_certificate_id']));
+                                    ?>
+                                    <a href="<?= e($rVerifyHref) ?>" target="_blank" class="action-dropdown-item success">
                                         <i class="fas fa-shield-check"></i> <span>Public Verification</span>
                                     </a>
                                     <div class="action-dropdown-divider"></div>

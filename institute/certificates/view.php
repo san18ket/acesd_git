@@ -74,7 +74,10 @@ $iframeDoc  = renderIsolatedCertificateDocument($artwork, [
     'no_stage_padding' => false,
 ]);
 $printUrl   = instituteUrl('certificates/print.php?id=' . urlencode($certCode) . '&sig=' . ($hasSignature ? '1' : '0'));
-$verifyUrl  = appUrl('verify-certificate.php?id=' . urlencode($certCode));
+$certTok    = (string)($renderData['verification_token'] ?? $cert['verification_token'] ?? '');
+$verifyUrl  = ($certTok !== '' && isValidVerificationTokenFormat($certTok))
+    ? buildCertificateVerificationUrl($certTok, true)
+    : appUrl('verify-certificate.php?id=' . urlencode($certCode));
 $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
 ?>
 <!doctype html>
@@ -134,6 +137,8 @@ $backUrl    = instituteUrl('students/view.php?id=' . (int)$cert['student_id']);
                 </div>
             </div>
         </div>
+
+        <?= function_exists('renderLocalQrHostWarningBanner') ? renderLocalQrHostWarningBanner() : '' ?>
 
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-4 space-y-4">

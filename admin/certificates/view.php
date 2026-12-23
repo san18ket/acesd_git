@@ -141,7 +141,13 @@ $csrf     = ensureCsrfToken();
                                     <span>Print A4</span>
                                 </a>
                             <?php endif; ?>
-                            <a href="<?= e(appUrl('verify-certificate.php?id=' . urlencode($certCode))) ?>" target="_blank" class="vapp-btn-action">
+                            <?php
+                            $viewVerifyTok = (string)($renderData['verification_token'] ?? $cert['verification_token'] ?? '');
+                            $viewVerifyHref = ($viewVerifyTok !== '' && isValidVerificationTokenFormat($viewVerifyTok))
+                                ? buildCertificateVerificationUrl($viewVerifyTok, true)
+                                : appUrl('verify-certificate.php?id=' . urlencode($certCode));
+                            ?>
+                            <a href="<?= e($viewVerifyHref) ?>" target="_blank" class="vapp-btn-action">
                                 <i class="fa-solid fa-shield-halved"></i>
                                 <span>Public Verification</span>
                             </a>
@@ -160,6 +166,8 @@ $csrf     = ensureCsrfToken();
                 <strong>REVOKED CERTIFICATE:</strong> This certificate was revoked<?= !empty($cert['revoked_at']) ? ' on ' . e((string)$cert['revoked_at']) : '' ?><?= !empty($cert['revocation_reason']) ? ' (' . e((string)$cert['revocation_reason']) . ')' : '' ?>. Official printing and institute access are blocked.
             </div>
         <?php endif; ?>
+
+        <?= function_exists('renderLocalQrHostWarningBanner') ? renderLocalQrHostWarningBanner() : '' ?>
 
         <?php if (!empty($resolved['is_legacy_fallback'])): ?>
             <div class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 mb-4 text-xs text-amber-900">

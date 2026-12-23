@@ -20,6 +20,7 @@ return static function (PDO $pdo): void {
         CREATE TABLE IF NOT EXISTS `certificates` (
             `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `certificate_id` VARCHAR(80) NOT NULL,
+            `verification_token` VARCHAR(64) NULL DEFAULT NULL,
             `student_id` {$stuIdType} NOT NULL,
             `course_id` {$coursesIdType} DEFAULT NULL,
             `registration_no` VARCHAR(100) NOT NULL DEFAULT '',
@@ -34,6 +35,7 @@ return static function (PDO $pdo): void {
             `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY `certificate_id` (`certificate_id`),
+            UNIQUE KEY `uq_certificates_verification_token` (`verification_token`),
             KEY `idx_certificates_student_id` (`student_id`),
             KEY `idx_certificates_course_id` (`course_id`),
             KEY `idx_certificates_status` (`status`),

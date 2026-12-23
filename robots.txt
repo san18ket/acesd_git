@@ -14,6 +14,7 @@ Disallow: /login_action.php
 Disallow: /setup_admin.php
 Disallow: /student-login.php
 Disallow: /studentverification.php
+Disallow: /verify/
 Disallow: /verify_certificate.php
 Disallow: /student_photo.php
 Disallow: /student_resource.php

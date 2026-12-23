@@ -80,17 +80,20 @@ if ($isAjax) {
         $issuerName = function_exists('getCompanyDetails') ? (getCompanyDetails()['name'] ?? 'ACESD') : 'ACESD';
         $certResult = verifyCertificateCode($unifiedQuery);
         if (!empty($certResult['valid'])) {
+            $tok = (string)($certResult['verification_token'] ?? '');
             $primaryItem = [
-                'certificate_id'  => $certResult['certificate_id'],
-                'student_name'    => $certResult['student_name'],
-                'student_id'      => $certResult['student_code'] ?? '',
-                'enrollment_no'   => $certResult['enrollment_no'] ?? '',
-                'registration_no' => $certResult['registration_no'] ?? '',
-                'course'          => $certResult['course_name'] ?? '',
-                'grade'           => $certResult['grade'] ?? '',
-                'issue_date'      => $certResult['issue_date'] ?? '',
-                'status'          => ucfirst(strtolower((string)($certResult['status'] ?? 'valid'))),
-                'issued_by'       => $issuerName,
+                'certificate_id'     => $certResult['certificate_id'],
+                'verification_token' => $tok,
+                'verification_url'   => $tok !== '' ? buildCertificateVerificationUrl($tok, false) : '',
+                'student_name'       => $certResult['student_name'],
+                'student_id'         => $certResult['student_code'] ?? '',
+                'enrollment_no'      => $certResult['enrollment_no'] ?? '',
+                'registration_no'    => $certResult['registration_no'] ?? '',
+                'course'             => $certResult['course_name'] ?? '',
+                'grade'              => $certResult['grade'] ?? '',
+                'issue_date'         => $certResult['issue_date'] ?? '',
+                'status'             => ucfirst(strtolower((string)($certResult['status'] ?? 'valid'))),
+                'issued_by'          => $issuerName,
             ];
             sendVerificationJson(array_merge([
                 'valid'        => true,
@@ -99,13 +102,15 @@ if ($isAjax) {
             ], $primaryItem));
         }
         if (($certResult['message'] ?? '') === 'Certificate Revoked') {
+            $revTok = (string)($certResult['verification_token'] ?? '');
             sendVerificationJson([
-                'valid'          => false,
-                'revoked'        => true,
-                'status'         => 'Revoked',
-                'certificate_id' => $certResult['certificate_id'] ?? $unifiedQuery,
-                'student_name'   => $certResult['student_name'] ?? '',
-                'message'        => 'Certificate Revoked',
+                'valid'              => false,
+                'revoked'            => true,
+                'status'             => 'Revoked',
+                'verification_token' => $revTok,
+                'verification_url'   => $revTok !== '' ? buildCertificateVerificationUrl($revTok, false) : '',
+                'certificate_id'     => $certResult['certificate_id'] ?? $unifiedQuery,
+                'message'            => 'Certificate Revoked',
             ], 404);
         }
 
@@ -113,17 +118,20 @@ if ($isAjax) {
         $enrResult = verifyCertificateByEnrollmentNo($unifiedQuery);
         $enrSt     = (string)($enrResult['status'] ?? 'not_found');
         if (!empty($enrResult['valid'])) {
+            $tok = (string)($enrResult['verification_token'] ?? '');
             $primaryItem = [
-                'certificate_id'  => $enrResult['certificate_id'],
-                'student_name'    => $enrResult['student_name'],
-                'student_id'      => $enrResult['student_code'] ?? '',
-                'enrollment_no'   => $enrResult['enrollment_no'] ?? '',
-                'registration_no' => $enrResult['registration_no'] ?? '',
-                'course'          => $enrResult['course_name'] ?? '',
-                'grade'           => $enrResult['grade'] ?? '',
-                'issue_date'      => $enrResult['issue_date'] ?? '',
-                'status'          => 'Valid',
-                'issued_by'       => $issuerName,
+                'certificate_id'     => $enrResult['certificate_id'],
+                'verification_token' => $tok,
+                'verification_url'   => $tok !== '' ? buildCertificateVerificationUrl($tok, false) : '',
+                'student_name'       => $enrResult['student_name'],
+                'student_id'         => $enrResult['student_code'] ?? '',
+                'enrollment_no'      => $enrResult['enrollment_no'] ?? '',
+                'registration_no'    => $enrResult['registration_no'] ?? '',
+                'course'             => $enrResult['course_name'] ?? '',
+                'grade'              => $enrResult['grade'] ?? '',
+                'issue_date'         => $enrResult['issue_date'] ?? '',
+                'status'             => 'Valid',
+                'issued_by'          => $issuerName,
             ];
             sendVerificationJson(array_merge([
                 'valid'        => true,
@@ -132,14 +140,15 @@ if ($isAjax) {
             ], $primaryItem));
         }
         if ($enrSt === 'revoked') {
+            $revTok = (string)($enrResult['verification_token'] ?? '');
             sendVerificationJson([
-                'valid'          => false,
-                'revoked'        => true,
-                'status'         => 'Revoked',
-                'certificate_id' => $enrResult['certificate_id'] ?? '',
-                'student_name'   => $enrResult['student_name'] ?? '',
-                'enrollment_no'  => $enrResult['enrollment_no'] ?? $unifiedQuery,
-                'message'        => 'Certificate Revoked',
+                'valid'              => false,
+                'revoked'            => true,
+                'status'             => 'Revoked',
+                'verification_token' => $revTok,
+                'verification_url'   => $revTok !== '' ? buildCertificateVerificationUrl($revTok, false) : '',
+                'certificate_id'     => $enrResult['certificate_id'] ?? '',
+                'message'            => 'Certificate Revoked',
             ], 404);
         }
         if ($enrSt === 'ambiguous' || $enrSt === 'not_issued') {
@@ -174,17 +183,23 @@ if ($isAjax) {
                     continue;
                 }
             }
+            $tok = strtolower(trim((string)($sc['verification_token'] ?? '')));
+            if (!isValidVerificationTokenFormat($tok) && !empty($sc['cert_db_id'])) {
+                $tok = ensureCertificateVerificationToken(getPdo(), (int)$sc['cert_db_id']);
+            }
             $validCerts[] = [
-                'certificate_id'  => $sc['certificate_id'],
-                'student_name'    => $student['full_name'],
-                'student_id'      => $student['student_id'] ?? '',
-                'enrollment_no'   => $sc['enrollment_no'] ?: ($student['enrollment_no'] ?? ''),
-                'registration_no' => $sc['registration_no'] ?: ($student['registration_no'] ?? ''),
-                'course'          => $sc['course_name'] ?? '',
-                'grade'           => $sc['grade'] ?? '',
-                'issue_date'      => $sc['issue_date'] ?? '',
-                'status'          => 'Valid',
-                'issued_by'       => $issuerName,
+                'certificate_id'     => $sc['certificate_id'],
+                'verification_token' => $tok,
+                'verification_url'   => isValidVerificationTokenFormat($tok) ? buildCertificateVerificationUrl($tok, false) : '',
+                'student_name'       => $student['full_name'],
+                'student_id'         => $student['student_id'] ?? '',
+                'enrollment_no'      => $sc['enrollment_no'] ?: ($student['enrollment_no'] ?? ''),
+                'registration_no'    => $sc['registration_no'] ?: ($student['registration_no'] ?? ''),
+                'course'             => $sc['course_name'] ?? '',
+                'grade'              => $sc['grade'] ?? '',
+                'issue_date'         => $sc['issue_date'] ?? '',
+                'status'             => 'Valid',
+                'issued_by'          => $issuerName,
             ];
         }
 
@@ -224,19 +239,22 @@ if ($isAjax) {
         if (!$result['valid']) {
             sendVerificationJson(['valid' => false, 'message' => $result['message'] ?? 'Certificate Not Found'], 404);
         }
+        $tok = (string)($result['verification_token'] ?? '');
         sendVerificationJson([
-            'valid'           => true,
-            'message'         => 'Certificate Verified',
-            'certificate_id'  => $result['certificate_id'],
-            'student_name'    => $result['student_name'],
-            'student_id'      => $result['student_code'] ?? '',
-            'enrollment_no'   => $result['enrollment_no'] ?? '',
-            'registration_no' => $result['registration_no'] ?? '',
-            'course'          => $result['course_name'] ?? '',
-            'grade'           => $result['grade'] ?? '',
-            'issue_date'      => $result['issue_date'] ?? '',
-            'status'          => ucfirst(strtolower($result['status'] ?? 'valid')),
-            'issued_by'       => function_exists('getCompanyDetails') ? (getCompanyDetails()['name'] ?? 'ACESD') : 'ACESD',
+            'valid'              => true,
+            'message'            => 'Certificate Verified',
+            'certificate_id'     => $result['certificate_id'],
+            'verification_token' => $tok,
+            'verification_url'   => $tok !== '' ? buildCertificateVerificationUrl($tok, false) : '',
+            'student_name'       => $result['student_name'],
+            'student_id'         => $result['student_code'] ?? '',
+            'enrollment_no'      => $result['enrollment_no'] ?? '',
+            'registration_no'    => $result['registration_no'] ?? '',
+            'course'             => $result['course_name'] ?? '',
+            'grade'              => $result['grade'] ?? '',
+            'issue_date'         => $result['issue_date'] ?? '',
+            'status'             => ucfirst(strtolower($result['status'] ?? 'valid')),
+            'issued_by'          => function_exists('getCompanyDetails') ? (getCompanyDetails()['name'] ?? 'ACESD') : 'ACESD',
         ]);
     }
 
@@ -296,24 +314,26 @@ $certData    = null;
 $isValid     = false;
 
 if ($searchQuery !== '') {
+    $redirectToken = '';
     if ($enrollmentNo !== '') {
         $enrRes = verifyCertificateByEnrollmentNo($enrollmentNo);
-        if (!empty($enrRes['valid'])) {
-            $certData = $enrRes;
-            $isValid  = true;
-        } else {
-            $certData = $enrRes;
+        if (!empty($enrRes['valid']) || ($enrRes['status'] ?? '') === 'revoked') {
+            $redirectToken = (string)($enrRes['verification_token'] ?? '');
         }
+        $certData = $enrRes;
+        $isValid  = !empty($enrRes['valid']);
     } else {
         $certData = verifyCertificateCode($searchQuery);
-        if (!empty($certData['valid'])) {
-            $isValid = true;
-        } elseif (($certData['message'] ?? '') !== 'Certificate Revoked') {
+        if (!empty($certData['valid']) || ($certData['message'] ?? '') === 'Certificate Revoked') {
+            $redirectToken = (string)($certData['verification_token'] ?? '');
+            $isValid = !empty($certData['valid']);
+        } else {
             $enrRes = verifyCertificateByEnrollmentNo($searchQuery);
-            if (!empty($enrRes['valid'])) {
+            if (!empty($enrRes['valid']) || ($enrRes['status'] ?? '') === 'revoked') {
+                $redirectToken = (string)($enrRes['verification_token'] ?? '');
                 $certData = $enrRes;
-                $isValid  = true;
-            } elseif (in_array(($enrRes['status'] ?? ''), ['revoked', 'ambiguous', 'not_issued'], true)) {
+                $isValid  = !empty($enrRes['valid']);
+            } elseif (in_array(($enrRes['status'] ?? ''), ['ambiguous', 'not_issued'], true)) {
                 $certData = $enrRes;
             } else {
                 $student = getStudentByStudentCode($searchQuery)
@@ -339,32 +359,56 @@ if ($searchQuery !== '') {
                                 continue;
                             }
                         }
+                        $scTok = strtolower(trim((string)($sc['verification_token'] ?? '')));
+                        if (!isValidVerificationTokenFormat($scTok) && !empty($sc['cert_db_id'])) {
+                            $scTok = ensureCertificateVerificationToken(getPdo(), (int)$sc['cert_db_id']);
+                        }
+                        if (isValidVerificationTokenFormat($scTok)) {
+                            $redirectToken = $scTok;
+                        }
                         $certData = [
-                            'valid'           => true,
-                            'certificate_id'  => $sc['certificate_id'],
-                            'student_name'    => $student['full_name'],
-                            'student_code'    => $student['student_id'] ?? '',
-                            'registration_no' => $sc['registration_no'] ?: ($student['registration_no'] ?? ''),
-                            'enrollment_no'   => $sc['enrollment_no'] ?: ($student['enrollment_no'] ?? ''),
-                            'course_name'     => $sc['course_name'] ?? '',
-                            'grade'           => $sc['grade'] ?? '',
-                            'issue_date'      => $sc['issue_date'] ?? '',
-                            'status'          => 'Valid',
+                            'valid'              => true,
+                            'certificate_id'     => $sc['certificate_id'],
+                            'verification_token' => $scTok,
+                            'student_name'       => $student['full_name'],
+                            'student_code'       => $student['student_id'] ?? '',
+                            'registration_no'    => $sc['registration_no'] ?: ($student['registration_no'] ?? ''),
+                            'enrollment_no'      => $sc['enrollment_no'] ?: ($student['enrollment_no'] ?? ''),
+                            'course_name'        => $sc['course_name'] ?? '',
+                            'grade'              => $sc['grade'] ?? '',
+                            'issue_date'         => $sc['issue_date'] ?? '',
+                            'status'             => 'Valid',
                         ];
                         $isValid = true;
                         break;
                     }
                     if (!$isValid) {
-                        $revStmt = getPdo()->prepare('SELECT `certificate_id` FROM `certificates` WHERE `student_id` = :sid AND `status` = "revoked" ORDER BY `id` DESC LIMIT 1');
+                        $revStmt = getPdo()->prepare('SELECT `id`, `certificate_id`, `verification_token` FROM `certificates` WHERE `student_id` = :sid AND `status` = "revoked" ORDER BY `id` DESC LIMIT 1');
                         $revStmt->execute([':sid' => (int)$student['id']]);
-                        $revCertId = $revStmt->fetchColumn();
-                        if ($revCertId) {
-                            $certData = ['valid' => false, 'message' => 'Certificate Revoked', 'certificate_id' => (string)$revCertId];
+                        $revRow = $revStmt->fetch(PDO::FETCH_ASSOC);
+                        if ($revRow) {
+                            $revTok = strtolower(trim((string)($revRow['verification_token'] ?? '')));
+                            if (!isValidVerificationTokenFormat($revTok)) {
+                                $revTok = ensureCertificateVerificationToken(getPdo(), (int)$revRow['id']);
+                            }
+                            if (isValidVerificationTokenFormat($revTok)) {
+                                $redirectToken = $revTok;
+                            }
+                            $certData = ['valid' => false, 'message' => 'Certificate Revoked', 'certificate_id' => (string)$revRow['certificate_id']];
                         }
                     }
                 }
             }
         }
+    }
+
+    // Redirect legacy QR scans / direct lookups cleanly to the opaque token verification portal
+    if ($redirectToken !== '' && isValidVerificationTokenFormat($redirectToken)) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private');
+        header('Pragma: no-cache');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . buildCertificateVerificationUrl($redirectToken, false), true, 302);
+        exit;
     }
 }
 
@@ -373,9 +417,7 @@ if ($returnStudentId === '' && !empty($certData)) {
     $returnStudentId = (string)($certData['student_code'] ?? ($certData['student_id'] ?? ($certData['registration_no'] ?? '')));
 }
 $backUrl = appUrl('studentverification.php' . ($returnStudentId !== '' ? '?query=' . urlencode($returnStudentId) : ''));
-$qrData  = $enrollmentNo !== ''
-    ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrollmentNo))
-    : appFullUrl('verify-certificate.php' . ($searchQuery !== '' ? '?id=' . rawurlencode($searchQuery) : ''));
+$qrData  = appFullUrl('verify-certificate.php');
 $localQrSvg = function_exists('renderLocalCertificateQrSvg')
     ? renderLocalCertificateQrSvg($qrData, '0', '0', '110', '110', '#111111', '#ffffff')
     : '';

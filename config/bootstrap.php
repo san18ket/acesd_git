@@ -91,8 +91,8 @@ if (!APP_DEBUG && PHP_SAPI !== 'cli') {
     });
 }
 
-// Configure secure session cookie parameters before starting session
-if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+// Configure secure session cookie parameters before starting session (skip on stateless verification portal)
+if (PHP_SAPI !== 'cli' && !(defined('ACESD_VERIFICATION_PORTAL') && ACESD_VERIFICATION_PORTAL) && session_status() === PHP_SESSION_NONE) {
     $requestIsHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
 
@@ -197,6 +197,26 @@ try {
             'valid'   => false,
             'message' => 'Service temporarily unavailable. Please try again later.',
         ]);
+    } elseif (defined('ACESD_VERIFICATION_PORTAL') && ACESD_VERIFICATION_PORTAL) {
+        header('Content-Type: text/html; charset=utf-8');
+        header('X-Robots-Tag: noindex, nofollow, noarchive, nosnippet');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private');
+        header('Pragma: no-cache');
+        header('Referrer-Policy: no-referrer');
+        header('X-Frame-Options: DENY');
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+           . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+           . '<meta name="robots" content="noindex,nofollow,noarchive">'
+           . '<title>Verification Temporarily Unavailable — ACESD</title>'
+           . '<style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F1F5F9;color:#0F172A;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;}'
+           . '.card{width:100%;max-width:480px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:36px 28px;text-align:center;box-shadow:0 8px 30px rgba(11,31,58,.08);}'
+           . '.ico{width:64px;height:64px;margin:0 auto 18px;border-radius:9999px;background:#FEF3C7;color:#D97706;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;}'
+           . 'h1{font-size:1.35rem;line-height:1.3;margin:0 0 10px;color:#0B1F3A;}'
+           . 'p{color:#475569;font-size:.95rem;line-height:1.6;margin:0;}</style></head>'
+           . '<body><main class="card" role="alert"><div class="ico" aria-hidden="true">!</div>'
+           . '<h1>Verification Temporarily Unavailable</h1>'
+           . '<p>Verification Temporarily Unavailable. Please try again shortly.</p>'
+           . '</main></body></html>';
     } else {
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Service Temporarily Unavailable</title>'

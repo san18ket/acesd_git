@@ -331,6 +331,40 @@ function validateEnvironmentConfig(array $cfg): array
     $trustedProxies  = trim((string)($cfg['TRUSTED_PROXIES'] ?? ''));
     $privateStorage  = trim((string)($cfg['PRIVATE_STORAGE_DIR'] ?? ''));
 
+    // Optional dedicated base URL for certificate verification QR codes (e.g., laptop LAN IPv4 during local mobile testing).
+    // Empty = falls back to trusted APP_URL. Never uses untrusted HTTP Host headers.
+    $qrBaseUrlRaw = trim((string)($cfg['QR_VERIFICATION_BASE_URL'] ?? ''));
+    $qrBaseUrl    = '';
+    if ($qrBaseUrlRaw !== '') {
+        $qrParts = parse_url($qrBaseUrlRaw);
+        if (
+            !filter_var($qrBaseUrlRaw, FILTER_VALIDATE_URL)
+            || !is_array($qrParts)
+            || empty($qrParts['scheme'])
+            || !in_array(strtolower($qrParts['scheme']), ['http', 'https'], true)
+            || empty($qrParts['host'])
+            || isset($qrParts['user'])
+            || isset($qrParts['pass'])
+            || isset($qrParts['query'])
+            || isset($qrParts['fragment'])
+        ) {
+            throw new RuntimeException('Invalid QR_VERIFICATION_BASE_URL. Expecting a clean http:// or https:// base URL without credentials, query, or fragment.');
+        }
+
+        if ($appEnv === 'production') {
+            $qrScheme = strtolower($qrParts['scheme']);
+            $qrHost   = strtolower(trim($qrParts['host'], '[]'));
+            $isLocalHostName = ($qrHost === 'localhost' || str_ends_with($qrHost, '.localhost') || str_ends_with($qrHost, '.local'));
+            $isIp = filter_var($qrHost, FILTER_VALIDATE_IP) !== false;
+            $isNonPublicIp = $isIp && (filter_var($qrHost, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false);
+            if ($qrScheme !== 'https' || $isLocalHostName || $isNonPublicIp) {
+                throw new RuntimeException('Unsafe production configuration: QR_VERIFICATION_BASE_URL must use HTTPS and a public domain when APP_ENV=production.');
+            }
+        }
+
+        $qrBaseUrl = rtrim($qrBaseUrlRaw, '/');
+    }
+
     return [
         'APP_NAME'             => $appName,
         'APP_ENV'              => $appEnv,
@@ -365,8 +399,9 @@ function validateEnvironmentConfig(array $cfg): array
         'MAIL_TIMEOUT'         => $mailTimeout,
         'MAIL_FROM_ADDRESS'    => $mailFromAddress,
         'MAIL_FROM_NAME'       => $mailFromName,
-        'TRUSTED_PROXIES'      => $trustedProxies,
-        'PRIVATE_STORAGE_DIR'  => $privateStorage,
+        'TRUSTED_PROXIES'          => $trustedProxies,
+        'PRIVATE_STORAGE_DIR'      => $privateStorage,
+        'QR_VERIFICATION_BASE_URL' => $qrBaseUrl,
     ];
 }
 

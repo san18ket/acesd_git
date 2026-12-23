@@ -21,6 +21,263 @@ function generateCertificateId(?string $year = null, ?PDO $pdo = null): string
     return sprintf('ACESD-CERT-%s-%04d', $yr, $seq);
 }
 
+/**
+ * Generate a cryptographically secure 256-bit opaque verification token (64 lowercase hex chars).
+ */
+function generateCertificateVerificationToken(): string
+{
+    return bin2hex(random_bytes(32));
+}
+
+/**
+ * Strict validation for public certificate verification tokens (64 lowercase hex characters).
+ */
+function isValidVerificationTokenFormat(string $token): bool
+{
+    return strlen($token) === 64 && preg_match('/^[a-f0-9]{64}$/', $token) === 1;
+}
+
+/**
+ * Allocate a unique opaque verification token checking the certificates table to guard against collisions.
+ */
+function allocateUniqueVerificationToken(PDO $pdo): string
+{
+    $chk = $pdo->prepare('SELECT `id` FROM `certificates` WHERE `verification_token` = :tok LIMIT 1');
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $candidate = generateCertificateVerificationToken();
+        $chk->execute([':tok' => $candidate]);
+        if (!$chk->fetchColumn()) {
+            return $candidate;
+        }
+    }
+    throw new RuntimeException('Unable to allocate a unique certificate verification token.');
+}
+
+/**
+ * Build the official clean token-based verification URL using trusted QR_VERIFICATION_BASE_URL / APP_URL.
+ * When $absolute=true, uses qrVerificationFullUrl() so local Wi-Fi IPv4 testing works while APP_URL stays localhost.
+ * When $absolute=false, returns a root-relative appUrl() path for safe internal redirects on the current origin.
+ */
+function buildCertificateVerificationUrl(string $token, bool $absolute = true): string
+{
+    $tok = strtolower(trim($token));
+    if (!isValidVerificationTokenFormat($tok)) {
+        return $absolute
+            ? (function_exists('qrVerificationFullUrl') ? qrVerificationFullUrl('verify-certificate.php') : appFullUrl('verify-certificate.php'))
+            : appUrl('verify-certificate.php');
+    }
+    $path = 'verify/c/' . $tok;
+    if ($absolute) {
+        return function_exists('qrVerificationFullUrl') ? qrVerificationFullUrl($path) : appFullUrl($path);
+    }
+    return appUrl($path);
+}
+
+/**
+ * Safely retrieve or lazily backfill a certificate's permanent opaque verification token.
+ * Never regenerates an existing valid token. Safe under concurrent requests.
+ */
+function ensureCertificateVerificationToken(PDO $pdo, int $certDbId): string
+{
+    if ($certDbId <= 0) {
+        return '';
+    }
+    try {
+        $sel = $pdo->prepare('SELECT `verification_token` FROM `certificates` WHERE `id` = :id LIMIT 1');
+        $sel->execute([':id' => $certDbId]);
+        $existing = strtolower(trim((string)($sel->fetchColumn() ?: '')));
+        if (isValidVerificationTokenFormat($existing)) {
+            return $existing;
+        }
+
+        $startedTxn = !$pdo->inTransaction();
+        if ($startedTxn) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $lock = $pdo->prepare('SELECT `verification_token` FROM `certificates` WHERE `id` = :id LIMIT 1 FOR UPDATE');
+            $lock->execute([':id' => $certDbId]);
+            $lockedVal = $lock->fetchColumn();
+            if ($lockedVal === false) {
+                if ($startedTxn && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                return '';
+            }
+            $lockedTok = strtolower(trim((string)$lockedVal));
+            if (isValidVerificationTokenFormat($lockedTok)) {
+                if ($startedTxn && $pdo->inTransaction()) {
+                    $pdo->commit();
+                }
+                return $lockedTok;
+            }
+
+            $upd = $pdo->prepare('UPDATE `certificates` SET `verification_token` = :tok WHERE `id` = :id AND (`verification_token` IS NULL OR TRIM(`verification_token`) = "")');
+            for ($attempt = 0; $attempt < 10; $attempt++) {
+                $candidate = allocateUniqueVerificationToken($pdo);
+                try {
+                    $upd->execute([':tok' => $candidate, ':id' => $certDbId]);
+                    if ($startedTxn && $pdo->inTransaction()) {
+                        $pdo->commit();
+                    }
+                    // Confirm winning value in case of race
+                    $sel->execute([':id' => $certDbId]);
+                    $finalTok = strtolower(trim((string)($sel->fetchColumn() ?: '')));
+                    return isValidVerificationTokenFormat($finalTok) ? $finalTok : $candidate;
+                } catch (PDOException $e) {
+                    if ((string)$e->getCode() === '23000') {
+                        continue;
+                    }
+                    throw $e;
+                }
+            }
+            if ($startedTxn && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            return '';
+        } catch (Throwable $e) {
+            if ($startedTxn && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    } catch (Throwable $e) {
+        if (function_exists('logAppError')) {
+            logAppError('ensureCertificateVerificationToken failed: ' . $e->getMessage());
+        }
+        return '';
+    }
+}
+
+/**
+ * Look up a certificate strictly by its opaque verification token for the public digital portal.
+ * Returns ONLY approved public credential fields — never private student data, internal IDs, or revocation notes.
+ *
+ * @return array{state:string,http_code:int,certificate?:array<string,string>}
+ */
+function findCertificateByVerificationToken(string $rawToken): array
+{
+    $token = trim($rawToken);
+    if ($token === '' || !isValidVerificationTokenFormat($token)) {
+        return ['state' => 'malformed', 'http_code' => 400];
+    }
+
+    try {
+        $pdo = getPdo();
+        $stmt = $pdo->prepare('
+            SELECT c.`certificate_id`, c.`verification_token`, c.`registration_no`, c.`enrollment_no`,
+                   c.`issue_date`, c.`status`, c.`grade`, c.`content_snapshot_json`,
+                   COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS student_name,
+                   COALESCE(NULLIF(co.`title`, ""), co.`name`) AS course_name,
+                   COALESCE(co.`duration`, "") AS course_duration,
+                   sc.`registration_no` AS sc_registration_no,
+                   sc.`enrollment_no` AS sc_enrollment_no,
+                   COALESCE(ce.`centre_name`, "") AS centre_name,
+                   (
+                       SELECT GROUP_CONCAT(DISTINCT COALESCE(NULLIF(co2.`title`, ""), co2.`name`) ORDER BY COALESCE(NULLIF(co2.`title`, ""), co2.`name`) SEPARATOR ", ")
+                       FROM `certificate_courses` cc2
+                       INNER JOIN `courses` co2 ON co2.`id` = cc2.`course_id`
+                       WHERE cc2.`certificate_id` = c.`id`
+                   ) AS multi_course_name,
+                   (
+                       SELECT MAX(NULLIF(co3.`duration`, ""))
+                       FROM `certificate_courses` cc3
+                       INNER JOIN `courses` co3 ON co3.`id` = cc3.`course_id`
+                       WHERE cc3.`certificate_id` = c.`id`
+                   ) AS multi_course_duration
+            FROM `certificates` c
+            INNER JOIN `students` s ON s.`id` = c.`student_id`
+            LEFT JOIN `courses` co ON co.`id` = c.`course_id`
+            LEFT JOIN `student_courses` sc ON sc.`id` = c.`student_course_id`
+            LEFT JOIN `certificate_requests` cr ON cr.`id` = c.`certificate_request_id`
+            LEFT JOIN `centres` ce ON ce.`id` = COALESCE(c.`shared_centre_id`, cr.`centre_id`, sc.`centre_id`)
+            WHERE c.`verification_token` = :tok
+            LIMIT 1
+        ');
+        $stmt->execute([':tok' => $token]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            return ['state' => 'not_found', 'http_code' => 404];
+        }
+
+        $statusRaw = strtolower(trim((string)($row['status'] ?? '')));
+        if ($statusRaw === 'revoked') {
+            return [
+                'state'       => 'revoked',
+                'http_code'   => 410,
+                'certificate' => [
+                    'status' => 'Revoked',
+                ],
+            ];
+        }
+
+        if ($statusRaw !== 'valid') {
+            // Unissued, draft, pending, or deleted/archived records never verify as valid
+            return ['state' => 'unissued', 'http_code' => 404];
+        }
+
+        $company   = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
+        $issuerOrg = !empty($company['name']) ? trim((string)$company['name']) : 'ACESD';
+
+        $studentName    = trim((string)($row['student_name'] ?? ''));
+        $courseName     = trim((string)($row['course_name'] ?? ''));
+        if ($courseName === '') {
+            $courseName = trim((string)($row['multi_course_name'] ?? ''));
+        }
+        $courseDuration = trim((string)($row['course_duration'] ?? ''));
+        if ($courseDuration === '') {
+            $courseDuration = trim((string)($row['multi_course_duration'] ?? ''));
+        }
+        $regNo     = trim((string)($row['registration_no'] ?? '')) ?: trim((string)($row['sc_registration_no'] ?? ''));
+        $enrNo     = trim((string)($row['enrollment_no'] ?? '')) ?: trim((string)($row['sc_enrollment_no'] ?? ''));
+        $grade     = trim((string)($row['grade'] ?? ''));
+        $issueDate = trim((string)($row['issue_date'] ?? ''));
+        $institute = trim((string)($row['centre_name'] ?? ''));
+
+        // Prioritize immutable issued snapshot so later edits cannot alter historical credentials
+        if (!empty($row['content_snapshot_json'])) {
+            $snap = json_decode((string)$row['content_snapshot_json'], true);
+            if (is_array($snap)) {
+                if (!empty($snap['student_name'])) $studentName = trim((string)$snap['student_name']);
+                if (!empty($snap['course_name'])) $courseName = trim((string)$snap['course_name']);
+                if (!empty($snap['course_duration'])) $courseDuration = trim((string)$snap['course_duration']);
+                if (!empty($snap['registration_no'])) $regNo = trim((string)$snap['registration_no']);
+                if (!empty($snap['enrollment_no'])) $enrNo = trim((string)$snap['enrollment_no']);
+                if (array_key_exists('grade', $snap) && trim((string)$snap['grade']) !== '') $grade = trim((string)$snap['grade']);
+                if (!empty($snap['issue_date'])) $issueDate = trim((string)$snap['issue_date']);
+                if (!empty($snap['institute_name'])) $institute = trim((string)$snap['institute_name']);
+            }
+        }
+
+        if ($institute === '') {
+            $institute = $issuerOrg;
+        }
+
+        return [
+            'state'       => 'valid',
+            'http_code'   => 200,
+            'certificate' => [
+                'student_name'    => $studentName,
+                'course_name'     => $courseName !== '' ? $courseName : 'Certified Programme',
+                'course_duration' => $courseDuration,
+                'grade'           => $grade,
+                'registration_no' => $regNo,
+                'enrollment_no'   => $enrNo,
+                'institute_name'  => $institute,
+                'issue_date'      => $issueDate,
+                'issued_by_org'   => $issuerOrg,
+                'status'          => 'Authentic & Valid',
+            ],
+        ];
+    } catch (Throwable $e) {
+        if (function_exists('logAppError')) {
+            logAppError('Token verification lookup failed: ' . $e->getMessage());
+        }
+        return ['state' => 'unavailable', 'http_code' => 503];
+    }
+}
+
 const DEFAULT_ENROLL_NUMBER_PREFIX = 'ACE';
 const DEFAULT_REG_NUMBER_PREFIX    = 'ACE';
 
@@ -587,13 +844,13 @@ function getStudentCoursesCertStatus(int $studentId): array
                sc.`enrollment_no` AS sc_enrollment_no,
                sc.`status` AS sc_status,
                sc.`created_at` AS enrolled_at,
-               cert.`certificate_id`, cert.`issue_date`, cert.`status` AS cert_status, cert.`grade`, cert.`id` AS cert_db_id,
+               cert.`certificate_id`, cert.`verification_token`, cert.`issue_date`, cert.`status` AS cert_status, cert.`grade`, cert.`id` AS cert_db_id,
                cert.`registration_no` AS cert_registration_no,
                cert.`enrollment_no` AS cert_enrollment_no
         FROM `student_courses` sc
         INNER JOIN `courses` c ON c.`id` = sc.`course_id`
         LEFT JOIN (
-            SELECT c2.`id`, c2.`certificate_id`, c2.`issue_date`, c2.`status`, c2.`grade`,
+            SELECT c2.`id`, c2.`certificate_id`, c2.`verification_token`, c2.`issue_date`, c2.`status`, c2.`grade`,
                    c2.`registration_no`, c2.`enrollment_no`, COALESCE(cc.`course_id`, c2.`course_id`) AS course_id
             FROM `certificates` c2
             LEFT JOIN `certificate_courses` cc ON cc.`certificate_id` = c2.`id`
@@ -638,11 +895,13 @@ function certifyStudent(int $studentId, ?int $issuedBy = null): array
     $pdo->beginTransaction();
     try {
         $certificateId = generateCertificateId();
+        $verifyToken   = allocateUniqueVerificationToken($pdo);
         $issueDate     = date('Y-m-d');
         $soleCourseId  = count($courseRows) === 1 ? (int)$courseRows[0]['id'] : null;
-        $stmt = $pdo->prepare('INSERT INTO `certificates` (`certificate_id`, `student_id`, `course_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`) VALUES (:cid, :sid, :course_id, :reg, :enr, :idate, "valid", :issued_by)');
+        $stmt = $pdo->prepare('INSERT INTO `certificates` (`certificate_id`, `verification_token`, `student_id`, `course_id`, `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`) VALUES (:cid, :vtok, :sid, :course_id, :reg, :enr, :idate, "valid", :issued_by)');
         $stmt->execute([
             ':cid'       => $certificateId,
+            ':vtok'      => $verifyToken,
             ':sid'       => $studentId,
             ':course_id' => $soleCourseId,
             ':reg'       => (string)($student['registration_no'] ?? ''),
@@ -664,7 +923,7 @@ function certifyStudent(int $studentId, ?int $issuedBy = null): array
         $upd->execute([':sid' => $studentId]);
 
         $pdo->commit();
-        return ['success' => true, 'certificate_id' => $certificateId, 'student_id' => $studentId, 'issue_date' => $issueDate];
+        return ['success' => true, 'certificate_id' => $certificateId, 'verification_token' => $verifyToken, 'student_id' => $studentId, 'issue_date' => $issueDate];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -768,9 +1027,8 @@ function certifyStudentCourse(
             }
         }
 
-        $verifyUrl = $enrVal !== ''
-            ? appFullUrl('verify-certificate.php?enrollment_no=' . rawurlencode($enrVal))
-            : appFullUrl('verify-certificate.php?id=' . rawurlencode($certificateId));
+        $verifyToken = allocateUniqueVerificationToken($pdo);
+        $verifyUrl   = buildCertificateVerificationUrl($verifyToken, true);
         $contentSnapshot = [
             'certificate_id'   => $certificateId,
             'student_id'       => $studentId,
@@ -779,6 +1037,7 @@ function certifyStudentCourse(
             'course_id'        => $courseId,
             'course_name'      => (string)($course['title'] ?? $course['name'] ?? ''),
             'course_code'      => (string)($course['course_code'] ?? ''),
+            'course_duration'  => (string)($course['duration'] ?? ''),
             'grade'            => $gradeVal,
             'registration_no'  => $regVal,
             'enrollment_no'    => $enrVal,
@@ -795,31 +1054,46 @@ function certifyStudentCourse(
 
         $stmt = $pdo->prepare('
             INSERT INTO `certificates`
-            (`certificate_id`, `student_id`, `course_id`, `student_course_id`, `certificate_request_id`,
+            (`certificate_id`, `verification_token`, `student_id`, `course_id`, `student_course_id`, `certificate_request_id`,
              `template_version_id`, `template_version_no`, `content_snapshot_json`, `template_snapshot_json`,
              `registration_no`, `enrollment_no`, `issue_date`, `status`, `issued_by`, `grade`)
             VALUES
-            (:cert_id, :sid, :course_id, :sc_id, :creq_id,
+            (:cert_id, :vtok, :sid, :course_id, :sc_id, :creq_id,
              :tpl_vid, :tpl_vno, :csnap, :tsnap,
              :reg, :enr, :idate, "valid", :issued_by, :grade)
         ');
-        $stmt->execute([
-            ':cert_id'   => $certificateId,
-            ':sid'       => $studentId,
-            ':course_id' => $courseId,
-            ':sc_id'     => $studentCourseId,
-            ':creq_id'   => $certificateRequestId,
-            ':tpl_vid'   => $tplVerId,
-            ':tpl_vno'   => $tplVerNo,
-            ':csnap'     => $contentJson,
-            ':tsnap'     => $templateJson,
-            ':reg'       => $regVal,
-            ':enr'       => $enrVal,
-            ':idate'     => $issueDate,
-            ':issued_by' => $issuedBy,
-            ':grade'     => $gradeVal !== '' ? $gradeVal : null,
-        ]);
-        $certDbId = (int)$pdo->lastInsertId();
+        $certDbId = 0;
+        for ($tokAttempt = 0; $tokAttempt < 5; $tokAttempt++) {
+            try {
+                $stmt->execute([
+                    ':cert_id'   => $certificateId,
+                    ':vtok'      => $verifyToken,
+                    ':sid'       => $studentId,
+                    ':course_id' => $courseId,
+                    ':sc_id'     => $studentCourseId,
+                    ':creq_id'   => $certificateRequestId,
+                    ':tpl_vid'   => $tplVerId,
+                    ':tpl_vno'   => $tplVerNo,
+                    ':csnap'     => $contentJson,
+                    ':tsnap'     => $templateJson,
+                    ':reg'       => $regVal,
+                    ':enr'       => $enrVal,
+                    ':idate'     => $issueDate,
+                    ':issued_by' => $issuedBy,
+                    ':grade'     => $gradeVal !== '' ? $gradeVal : null,
+                ]);
+                $certDbId = (int)$pdo->lastInsertId();
+                break;
+            } catch (PDOException $e) {
+                if ((string)$e->getCode() === '23000' && str_contains($e->getMessage(), 'verification_token') && $tokAttempt < 4) {
+                    $verifyToken = allocateUniqueVerificationToken($pdo);
+                    $contentSnapshot['verification_url'] = buildCertificateVerificationUrl($verifyToken, true);
+                    $contentJson = json_encode($contentSnapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    continue;
+                }
+                throw $e;
+            }
+        }
 
         $ins = $pdo->prepare('INSERT INTO `certificate_courses` (`certificate_id`, `course_id`) VALUES (:cert_db_id, :cid)');
         $ins->execute([':cert_db_id' => $certDbId, ':cid' => $courseId]);
@@ -839,13 +1113,15 @@ function certifyStudentCourse(
         }
 
         return [
-            'success'        => true,
-            'cert_db_id'     => $certDbId,
-            'certificate_id' => $certificateId,
-            'student_id'     => $studentId,
-            'course_id'      => $courseId,
-            'course_name'    => $course['title'],
-            'issue_date'     => $issueDate,
+            'success'            => true,
+            'cert_db_id'         => $certDbId,
+            'certificate_id'     => $certificateId,
+            'verification_token' => $verifyToken,
+            'verification_url'   => buildCertificateVerificationUrl($verifyToken, true),
+            'student_id'         => $studentId,
+            'course_id'          => $courseId,
+            'course_name'        => $course['title'],
+            'issue_date'         => $issueDate,
         ];
     } catch (Throwable $e) {
         if ($startedTxn && $pdo->inTransaction()) {
@@ -1317,30 +1593,35 @@ function verifyCertificateCode(string $certificateCode): array
         return ['valid' => false, 'message' => 'Certificate Not Found'];
     }
     if (strtolower((string)$row['status']) === 'revoked') {
+        $tok = ensureCertificateVerificationToken(getPdo(), (int)$row['id']);
         return [
-            'valid'          => false,
-            'message'        => 'Certificate Revoked',
-            'certificate_id' => $row['certificate_id'],
-            'student_name'   => $row['full_name'],
-            'status'         => $row['status'],
+            'valid'              => false,
+            'message'            => 'Certificate Revoked',
+            'certificate_id'     => $row['certificate_id'],
+            'verification_token' => $tok,
+            'student_name'       => $row['full_name'],
+            'status'             => $row['status'],
         ];
     }
+    $tok = ensureCertificateVerificationToken(getPdo(), (int)$row['id']);
     return [
-        'valid'           => true,
-        'message'         => 'Certificate Verified',
-        'certificate_id'  => $row['certificate_id'],
-        'student_name'    => $row['full_name'],
-        'student_id'      => $row['student_code'] ?? '',
-        'student_code'    => $row['student_code'] ?? '',
-        'registration_no' => $row['registration_no'] ?? '',
-        'enrollment_no'   => $row['enrollment_no'] ?? '',
-        'course_name'     => $row['course_name'] ?? '',
-        'courses'         => $row['courses'],
-        'grade'           => $row['grade'] ?? '',
-        'issue_date'      => $row['issue_date'],
-        'status'          => $row['status'],
-        'delivery_status' => $row['delivery_status'] ?? 'issued',
-        'delivered_at'    => $row['delivered_at'] ?? null,
+        'valid'              => true,
+        'message'            => 'Certificate Verified',
+        'certificate_id'     => $row['certificate_id'],
+        'verification_token' => $tok,
+        'verification_url'   => $tok !== '' ? buildCertificateVerificationUrl($tok, false) : '',
+        'student_name'       => $row['full_name'],
+        'student_id'         => $row['student_code'] ?? '',
+        'student_code'       => $row['student_code'] ?? '',
+        'registration_no'    => $row['registration_no'] ?? '',
+        'enrollment_no'      => $row['enrollment_no'] ?? '',
+        'course_name'        => $row['course_name'] ?? '',
+        'courses'            => $row['courses'],
+        'grade'              => $row['grade'] ?? '',
+        'issue_date'         => $row['issue_date'],
+        'status'             => $row['status'],
+        'delivery_status'    => $row['delivery_status'] ?? 'issued',
+        'delivered_at'       => $row['delivered_at'] ?? null,
     ];
 }
 
@@ -1362,7 +1643,7 @@ function verifyCertificateByEnrollmentNo(string $enrollmentNo): array
 
     $pdo  = getPdo();
     $stmt = $pdo->prepare('
-        SELECT c.`id`, c.`certificate_id`, c.`student_id`, c.`course_id`, c.`student_course_id`,
+        SELECT c.`id`, c.`certificate_id`, c.`verification_token`, c.`student_id`, c.`course_id`, c.`student_course_id`,
                c.`registration_no`, c.`enrollment_no`, c.`issue_date`, c.`status`, c.`grade`,
                c.`delivery_status`, c.`delivered_at`, c.`content_snapshot_json`,
                COALESCE(NULLIF(s.`full_name`, ""), s.`name`) AS full_name,
@@ -1431,9 +1712,10 @@ function verifyCertificateByEnrollmentNo(string $enrollmentNo): array
         }
 
         $matches[] = [
-            'id'              => $cidInt,
-            'certificate_id'  => (string)$row['certificate_id'],
-            'student_id'      => (int)$row['student_id'],
+            'id'                 => $cidInt,
+            'certificate_id'     => (string)$row['certificate_id'],
+            'verification_token' => (string)($row['verification_token'] ?? ''),
+            'student_id'         => (int)$row['student_id'],
             'course_id'       => (int)($row['course_id'] ?? 0),
             'student_name'    => $stuName,
             'student_code'    => (string)($row['student_code'] ?? ''),
@@ -1468,39 +1750,48 @@ function verifyCertificateByEnrollmentNo(string $enrollmentNo): array
 
         if (count($validMatches) === 1) {
             $m = $validMatches[0];
+            $tok = isValidVerificationTokenFormat($m['verification_token'])
+                ? $m['verification_token']
+                : ensureCertificateVerificationToken($pdo, (int)$m['id']);
             return [
-                'valid'           => true,
-                'status'          => 'valid',
-                'message'         => 'Certificate Verified',
-                'certificate_id'  => $m['certificate_id'],
-                'student_name'    => $m['student_name'],
-                'student_id'      => $m['student_code'],
-                'student_code'    => $m['student_code'],
-                'registration_no' => $m['registration_no'],
-                'enrollment_no'   => $m['enrollment_no'],
-                'course_name'     => $m['course_name'],
-                'grade'           => $m['grade'],
-                'issue_date'      => $m['issue_date'],
-                'cert_status'     => 'valid',
-                'delivery_status' => $m['delivery_status'],
-                'delivered_at'    => $m['delivered_at'],
+                'valid'              => true,
+                'status'             => 'valid',
+                'message'            => 'Certificate Verified',
+                'certificate_id'     => $m['certificate_id'],
+                'verification_token' => $tok,
+                'verification_url'   => $tok !== '' ? buildCertificateVerificationUrl($tok, false) : '',
+                'student_name'       => $m['student_name'],
+                'student_id'         => $m['student_code'],
+                'student_code'       => $m['student_code'],
+                'registration_no'    => $m['registration_no'],
+                'enrollment_no'      => $m['enrollment_no'],
+                'course_name'        => $m['course_name'],
+                'grade'              => $m['grade'],
+                'issue_date'         => $m['issue_date'],
+                'cert_status'        => 'valid',
+                'delivery_status'    => $m['delivery_status'],
+                'delivered_at'       => $m['delivered_at'],
             ];
         }
 
         if (!empty($revokedMatches)) {
             $m = $revokedMatches[0];
+            $tok = isValidVerificationTokenFormat($m['verification_token'])
+                ? $m['verification_token']
+                : ensureCertificateVerificationToken($pdo, (int)$m['id']);
             return [
-                'valid'           => false,
-                'status'          => 'revoked',
-                'message'         => 'Certificate Revoked',
-                'certificate_id'  => $m['certificate_id'],
-                'student_name'    => $m['student_name'],
-                'student_code'    => $m['student_code'],
-                'registration_no' => $m['registration_no'],
-                'enrollment_no'   => $m['enrollment_no'],
-                'course_name'     => $m['course_name'],
-                'issue_date'      => $m['issue_date'],
-                'cert_status'     => 'revoked',
+                'valid'              => false,
+                'status'             => 'revoked',
+                'message'            => 'Certificate Revoked',
+                'certificate_id'     => $m['certificate_id'],
+                'verification_token' => $tok,
+                'student_name'       => $m['student_name'],
+                'student_code'       => $m['student_code'],
+                'registration_no'    => $m['registration_no'],
+                'enrollment_no'      => $m['enrollment_no'],
+                'course_name'        => $m['course_name'],
+                'issue_date'         => $m['issue_date'],
+                'cert_status'        => 'revoked',
             ];
         }
     }
@@ -1660,7 +1951,7 @@ function listCertifiedStudents(array $filters = [], int $page = 1, int $limit = 
         $ids          = array_map(static fn($r) => (int)$r['student_db_id'], $studentRows);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $cStmt        = $pdo->prepare("
-            SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`issue_date`, c.`status`, COALESCE(c.`delivery_status`, 'issued') AS delivery_status, c.`delivered_at`, c.`grade`,
+            SELECT c.`id`, c.`student_id`, c.`certificate_id`, c.`verification_token`, c.`issue_date`, c.`status`, COALESCE(c.`delivery_status`, 'issued') AS delivery_status, c.`delivered_at`, c.`grade`,
                    COALESCE(c.`preview_reviewed`, 0) AS preview_reviewed,
                    COALESCE(c.`shared_with_institute`, 0) AS shared_with_institute,
                    c.`shared_centre_id`,
