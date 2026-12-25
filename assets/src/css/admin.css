@@ -21,6 +21,7 @@
 @import "./listing-ui.css";
 @import "./view-ui.css";
 @import "./responsive-system.css";
+@import "./registration-system.css";
 
 @layer base {
   body {

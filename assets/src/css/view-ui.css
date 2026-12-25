@@ -281,13 +281,13 @@
 
 .vapp-pms-wrap .card-header-modern {
   background: linear-gradient(135deg, var(--vapp-light-bg) 0%, var(--vapp-surface-tint) 100%);
-  padding: 18px 25px;
+  padding: 13px 18px;
   border-bottom: 1px solid #E2E8F0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
 .vapp-pms-wrap .card-title-section {
@@ -297,17 +297,17 @@
 }
 
 .vapp-pms-wrap .card-icon-modern {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 15px;
-  font-size: 18px;
+  margin-right: 11px;
+  font-size: 14px;
   color: #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 4px 8px -1px rgba(0, 45, 84, 0.18);
+  box-shadow: 0 3px 6px -1px rgba(0, 45, 84, 0.16);
 }
 
 .vapp-pms-wrap .card-icon-modern.client { background: linear-gradient(135deg, #002d54 0%, #0284c7 100%); }
@@ -318,17 +318,18 @@
 .vapp-pms-wrap .card-icon-modern.amber { background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%); }
 
 .vapp-pms-wrap .card-title-modern {
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 0.94rem;
+  font-weight: 700;
   color: var(--vapp-dark);
   margin: 0;
+  line-height: 1.3;
 }
 
 .vapp-pms-wrap .card-badge {
   background: #ffffff;
-  padding: 6px 13px;
+  padding: 4px 11px;
   border-radius: 20px;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #334155;
   border: 1px solid #E2E8F0;
@@ -336,7 +337,7 @@
 }
 
 .vapp-pms-wrap .card-body-modern {
-  padding: 25px;
+  padding: 16px 18px;
 }
 
 /* Owner / Student Photo Box */
@@ -370,56 +371,59 @@
   display: block;
 }
 
-/* Grid Layout for Info Items */
+/* Compact Same-Row Label-Value Grid */
 .vapp-pms-wrap .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 8px 18px;
   width: 100%;
   flex: 1 1 0%;
   min-width: 0;
 }
 
 .vapp-pms-wrap .info-item-modern {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 18px;
+  display: grid;
+  grid-template-columns: minmax(112px, 42%) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 9px 12px;
   background: var(--vapp-light-bg);
   border-radius: 8px;
   border-left: 3px solid var(--vapp-primary);
-  transition: all 0.25s ease;
+  transition: background-color 0.2s ease;
   min-width: 0;
 }
 
 .vapp-pms-wrap .info-item-modern:hover {
   background: #F1F5F9;
-  transform: translateX(4px);
 }
 
 .vapp-pms-wrap .info-label-modern {
   font-weight: 500;
   color: #64748B;
-  font-size: 0.88rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 7px;
+  min-width: 0;
 }
 
 .vapp-pms-wrap .info-label-modern i {
   color: var(--vapp-primary);
-  width: 15px;
+  width: 14px;
   text-align: center;
+  flex-shrink: 0;
+  font-size: 0.78rem;
 }
 
 .vapp-pms-wrap .info-value-modern {
   font-weight: 600;
   color: var(--vapp-dark);
-  font-size: 0.93rem;
-  text-align: right;
-  overflow-wrap: break-word;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
   word-break: break-word;
   min-width: 0;
 }
@@ -722,14 +726,14 @@
   }
 
   .vapp-pms-wrap .card-header-modern {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 15px 18px;
-    gap: 10px;
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 14px;
+    gap: 8px;
   }
 
   .vapp-pms-wrap .card-body-modern {
-    padding: 18px;
+    padding: 13px 14px;
   }
 
   .vapp-pms-wrap .contact-layout {
@@ -738,7 +742,7 @@
 
   .vapp-pms-wrap .info-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 7px;
   }
 
   .vapp-pms-wrap .project-item {
@@ -754,17 +758,24 @@
 }
 
 @media (max-width: 576px) {
+  /* Keep label and value compactly on the SAME row on mobile; wrap long values naturally */
   .vapp-pms-wrap .info-item-modern {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: minmax(104px, 40%) minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .vapp-pms-wrap .info-label-modern {
+    font-size: 0.75rem;
     gap: 5px;
-    padding: 12px 14px;
   }
 
   .vapp-pms-wrap .info-value-modern {
     text-align: left;
-    font-size: 0.9rem;
+    font-size: 0.81rem;
     color: var(--vapp-primary-dark);
+    overflow-wrap: anywhere;
   }
 }
 

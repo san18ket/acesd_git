@@ -21,30 +21,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'accept' && userCanAccess('students_manage')) {
             $iid = (int)($_POST['inquiry_id'] ?? 0);
-            $regNo = trim((string)($_POST['registration_no'] ?? ''));
-            $enrollNo = trim((string)($_POST['enrollment_no'] ?? ''));
             $confirmed = !empty($_POST['confirmed']);
 
             if (!$confirmed) {
                 $result = ['success' => false, 'message' => 'Please confirm and verify the applicant details before proceeding.'];
             } else {
-                $extraData = [
-                    'registration_no' => $regNo,
-                    'enrollment_no'   => $enrollNo,
-                    'enrollment_nos'  => [],
-                ];
-                $result = acceptInquiry($iid, $adminId, $extraData);
+                // Normal acceptance always auto-generates Registration & Enrollment numbers inside the DB transaction
+                $result = acceptInquiry($iid, $adminId, []);
+                if (!empty($result['success'])) {
+                    $_SESSION['admin_stu_accepted_flash'] = [
+                        'title'           => 'Student Accepted Successfully!',
+                        'kicker'          => 'Enrollment Confirmed',
+                        'student_db_id'   => (int)($result['student_db_id'] ?? 0),
+                        'student_id'      => (string)($result['student_id'] ?? ''),
+                        'application_no'  => (string)($result['application_no'] ?? ''),
+                        'full_name'       => (string)($result['full_name'] ?? ''),
+                        'registration_no' => (string)($result['registration_no'] ?? ''),
+                        'enrollment_nos'  => (array)($result['enrollment_nos'] ?? []),
+                        'courses'         => (array)($result['courses'] ?? []),
+                        'centre_label'    => (string)($result['centre_label'] ?? 'Direct Registration — ACESD'),
+                        'photo_url'       => !empty($result['profile_photo']) ? resolveUploadUrl('students', (string)$result['profile_photo']) : '',
+                        'status_text'     => 'Active Student',
+                    ];
+                }
             }
             if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
                 while (ob_get_level()) ob_end_clean();
                 header('Content-Type: application/json');
+                if (!empty($result['success'])) {
+                    $result['redirect_url'] = 'index.php';
+                }
                 echo json_encode($result);
                 exit;
             }
-            if ($result['success']) {
-                header('Location: index.php?accepted_sid=' . urlencode($result['student_id'] ?? ''));
+            if (!empty($result['success'])) {
+                header('Location: index.php', true, 303);
             } else {
-                header('Location: inquiries.php?error=' . urlencode($result['message'] ?? 'Error'));
+                header('Location: inquiries.php?error=' . urlencode((string)($result['message'] ?? 'Error')));
             }
             exit;
         }
@@ -450,7 +463,7 @@ $canManage = userCanAccess('students_manage');
                         <tr>
                             <td class="col-sr-no font-mono text-xs font-bold text-[#082038]" title="App: <?= $appNo ?> | Source: <?= htmlspecialchars(ucfirst((string)($row['registration_source'] ?? 'self'))) ?>"><?= $srNo ?></td>
                             <td title="<?= htmlspecialchars(($row['full_name'] ?? 'N/A') . ($appNo ? ' (' . $appNo . ')' : '') . ($email ? ' | ' . $email : '') . ($mobile ? ' | ' . $mobile : '')) ?>">
-                                <span class="font-semibold text-[#082038]"><?= $name ?></span>
+                                <a href="inquiry_view.php?id=<?= $iid ?>" class="font-semibold text-[#082038] hover:text-sky-700 no-underline hover:underline"><?= $name ?></a>
                             </td>
                             <td class="col-priority-2" title="<?= htmlspecialchars((string)($row['centre_name'] ?? 'Self / Direct') . (!empty($row['centre_code']) ? ' (' . $row['centre_code'] . ')' : '')) ?>">
                                 <?= htmlspecialchars((string)($row['centre_name'] ?? 'Direct')) ?>
@@ -472,19 +485,26 @@ $canManage = userCanAccess('students_manage');
                             </td>
                             <td class="table-col-actions text-right">
                                 <?php
-                                $inqItems = '';
+                                $inqCentreLabel = !empty($row['centre_name'])
+                                    ? ((string)$row['centre_name'] . (!empty($row['centre_code']) ? ' (' . (string)$row['centre_code'] . ')' : ''))
+                                    : 'Direct Registration — ACESD';
+                                $inqItems = '<a href="inquiry_view.php?id=' . $iid . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>';
                                 if ($rowStatus === 'Pending' && $canManage) {
                                     $inqRowJson = htmlspecialchars(json_encode([
-                                        'id'     => $iid,
-                                        'app_no' => $row['application_no'] ?? '',
-                                        'name'   => $row['full_name'] ?? '',
-                                        'email'  => $row['email'] ?? '',
-                                        'mobile' => $row['mobile'] ?? '',
-                                        'status' => $rowStatus,
-                                        'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                        'id'        => $iid,
+                                        'app_no'    => $row['application_no'] ?? '',
+                                        'name'      => $row['full_name'] ?? '',
+                                        'email'     => $row['email'] ?? '',
+                                        'mobile'    => $row['mobile'] ?? '',
+                                        'institute' => $inqCentreLabel,
+                                        'status'    => $rowStatus,
+                                        'courses'   => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
                                     ]), ENT_QUOTES);
+                                    $inqItems .= '<div class="action-dropdown-divider"></div>';
                                     $inqItems .= '<button type="button" class="action-dropdown-item success btn-accept" data-row="' . $inqRowJson . '"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>';
                                     $inqItems .= '<button type="button" class="action-dropdown-item danger btn-reject" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>';
+                                } elseif ($rowStatus === 'Accepted' && !empty($row['approved_student_id'])) {
+                                    $inqItems .= '<a href="view.php?id=' . (int)$row['approved_student_id'] . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student Profile</span></a>';
                                 } elseif ($rowStatus === 'Accepted') {
                                     $inqItems .= '<a href="index.php?search=' . urlencode((string)($row['mobile'] ?? '')) . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>';
                                 } elseif ($rowStatus === 'Rejected' && $canManage) {
@@ -532,7 +552,7 @@ $canManage = userCanAccess('students_manage');
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
                                         <span class="col-sr-no font-mono text-xs font-bold text-[#082038] bg-slate-100 px-2 py-0.5 rounded"><?= $srNo ?></span>
-                                        <div class="mv-card-title truncate"><?= $name ?></div>
+                                        <a href="inquiry_view.php?id=<?= $iid ?>" class="mv-card-title truncate no-underline block"><?= $name ?></a>
                                     </div>
                                     <div class="mv-card-sub truncate"><?= $email ?: ($mobile ?: '—') ?></div>
                                 </div>
@@ -568,19 +588,26 @@ $canManage = userCanAccess('students_manage');
 
                         <div class="mv-card-actions justify-end">
                             <?php
-                            $inqMobItems = '';
+                            $inqCentreLabelM = !empty($row['centre_name'])
+                                ? ((string)$row['centre_name'] . (!empty($row['centre_code']) ? ' (' . (string)$row['centre_code'] . ')' : ''))
+                                : 'Direct Registration — ACESD';
+                            $inqMobItems = '<a href="inquiry_view.php?id=' . $iid . '" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Application</span></a>';
                             if ($rowStatus === 'Pending' && $canManage) {
                                 $inqRowJsonM = htmlspecialchars(json_encode([
-                                    'id'     => $iid,
-                                    'app_no' => $row['application_no'] ?? '',
-                                    'name'   => $row['full_name'] ?? '',
-                                    'email'  => $row['email'] ?? '',
-                                    'mobile' => $row['mobile'] ?? '',
-                                    'status' => $rowStatus,
-                                    'courses'=> array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
+                                    'id'        => $iid,
+                                    'app_no'    => $row['application_no'] ?? '',
+                                    'name'      => $row['full_name'] ?? '',
+                                    'email'     => $row['email'] ?? '',
+                                    'mobile'    => $row['mobile'] ?? '',
+                                    'institute' => $inqCentreLabelM,
+                                    'status'    => $rowStatus,
+                                    'courses'   => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name']], $rowCourses),
                                 ]), ENT_QUOTES);
+                                $inqMobItems .= '<div class="action-dropdown-divider"></div>';
                                 $inqMobItems .= '<button type="button" class="action-dropdown-item success btn-accept" data-row="' . $inqRowJsonM . '"><i class="fas fa-check"></i> <span>Accept Inquiry</span></button>';
                                 $inqMobItems .= '<button type="button" class="action-dropdown-item danger btn-reject" data-id="' . $iid . '" data-name="' . htmlspecialchars($row['full_name'] ?? '', ENT_QUOTES) . '"><i class="fas fa-times"></i> <span>Reject Inquiry</span></button>';
+                            } elseif ($rowStatus === 'Accepted' && !empty($row['approved_student_id'])) {
+                                $inqMobItems .= '<a href="view.php?id=' . (int)$row['approved_student_id'] . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student Profile</span></a>';
                             } elseif ($rowStatus === 'Accepted') {
                                 $inqMobItems .= '<a href="index.php?search=' . urlencode((string)($row['mobile'] ?? '')) . '" class="action-dropdown-item view"><i class="fas fa-user-graduate"></i> <span>View Student</span></a>';
                             } elseif ($rowStatus === 'Rejected' && $canManage) {
@@ -606,36 +633,32 @@ $canManage = userCanAccess('students_manage');
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </div>
 
-<!-- Accept Modal -->
-<div class="inq-modal" id="acceptModal">
+<!-- Accept Modal (Simplified: Auto-generates Registration & Enrollment Numbers) -->
+<div class="inq-modal" id="acceptModal" role="dialog" aria-modal="true" aria-labelledby="acceptModalTitle">
     <div class="inq-modal-box">
         <div style="text-align:center;margin-bottom:1.2rem;">
             <div style="width:52px;height:52px;background:rgba(16,185,129,.12);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">
                 <i class="fas fa-check-circle" style="font-size:1.3rem;color:#047857;"></i>
             </div>
-            <h5 class="font-bold mb-1">Accept Student Registration</h5>
-            <p class="text-slate-500 text-xs mb-0">This will create an official student record.</p>
+            <h5 id="acceptModalTitle" class="font-bold mb-1">Accept Student Registration</h5>
+            <p class="text-slate-500 text-xs mb-0">Registration number will be generated automatically. Enrollment number will be assigned when the certificate is generated.</p>
         </div>
-        <div style="background:#f8fafc;border-radius:12px;padding:1rem;margin-bottom:1.2rem;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;margin-bottom:1rem;">
             <div class="modal-info-row"><span class="modal-info-label">Applicant</span><span class="modal-info-val" id="acc-name"></span></div>
-            <div class="modal-info-row"><span class="modal-info-label">Application</span><span class="modal-info-val" id="acc-appno" style="color:#5b21b6;"></span></div>
-            <div class="modal-info-row"><span class="modal-info-label">Mobile</span><span class="modal-info-val" id="acc-mobile"></span></div>
-            <div class="modal-info-row" style="border-bottom:0;"><span class="modal-info-label">Courses</span><span class="modal-info-val" id="acc-courses"></span></div>
+            <div class="modal-info-row"><span class="modal-info-label">Application Ref.</span><span class="modal-info-val font-mono" id="acc-appno" style="color:#1C5973;"></span></div>
+            <div class="modal-info-row"><span class="modal-info-label">Institute</span><span class="modal-info-val" id="acc-institute"></span></div>
+            <div class="modal-info-row" style="border-bottom:0;"><span class="modal-info-label">Course(s)</span><span class="modal-info-val" id="acc-courses"></span></div>
         </div>
-        <div class="mb-3">
-            <label style="display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#002d54;margin-bottom:6px;">Registration No. (Optional)</label>
-            <input type="text" id="acc-reg-no" placeholder="e.g. E-3864" style="width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;font-size:.88rem;">
-        </div>
-        <div class="mb-3">
-            <label style="display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#002d54;margin-bottom:6px;">Enrollment No. (Optional)</label>
-            <input type="text" id="acc-enroll-no" placeholder="e.g. ACE/2026/PY/61" style="width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;font-size:.88rem;">
+        <div style="display:flex;align-items:center;gap:9px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:9px 12px;margin-bottom:1rem;font-size:.78rem;color:#0c4a6e;">
+            <i class="fas fa-wand-magic-sparkles" style="color:#0284c7;flex-shrink:0;"></i>
+            <span>Registration number is generated automatically on approval. Enrollment number is assigned when the certificate is generated.</span>
         </div>
         <div class="mb-3">
             <label for="acc-confirm-check" id="acc-confirm-box" style="display:flex;align-items:flex-start;gap:11px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:11px 13px;cursor:pointer;transition:all .2s ease;user-select:none;">
-                <input type="checkbox" id="acc-confirm-check" style="margin-top:2px;width:17px;height:17px;accent-color:#0284c7;cursor:pointer;flex-shrink:0;">
+                <input type="checkbox" id="acc-confirm-check" style="margin-top:2px;width:17px;height:17px;accent-color:#059669;cursor:pointer;flex-shrink:0;">
                 <div>
-                    <div style="font-size:.83rem;font-weight:700;color:#1e293b;line-height:1.35;">I confirm and verify the applicant details &amp; enrollment</div>
-                    <div style="font-size:.72rem;color:#64748b;margin-top:2px;">Acknowledge that this creates an official active student profile.</div>
+                    <div style="font-size:.83rem;font-weight:700;color:#1e293b;line-height:1.35;">I confirm and verify the applicant details</div>
+                    <div style="font-size:.72rem;color:#64748b;margin-top:2px;">This creates an official active student record in All Students.</div>
                 </div>
             </label>
         </div>
@@ -643,13 +666,11 @@ $canManage = userCanAccess('students_manage');
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
             <input type="hidden" name="action" value="accept">
             <input type="hidden" name="inquiry_id" id="acc-inquiry-id">
-            <input type="hidden" name="registration_no" id="acc-reg-no-hidden">
-            <input type="hidden" name="enrollment_no" id="acc-enroll-no-hidden">
             <input type="hidden" name="confirmed" id="acc-confirmed-hidden" value="0">
             <div class="flex gap-2 justify-center">
                 <button type="button" onclick="closeModal('acceptModal')" style="padding:10px 20px;border-radius:10px;background:#f3f4f6;border:none;font-weight:600;cursor:pointer;">Cancel</button>
                 <button type="submit" id="acc-submit-btn" style="padding:10px 22px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);border:none;color:#fff;font-weight:700;cursor:pointer;">
-                    <i class="fas fa-check mr-1"></i> Accept &amp; Create Student
+                    <i class="fas fa-check mr-1"></i> Accept Student
                 </button>
             </div>
         </form>
@@ -738,12 +759,11 @@ document.addEventListener('click', function(e) {
 });
 
 function openAcceptModal(row) {
-    document.getElementById('acc-name').textContent      = row.name;
-    document.getElementById('acc-appno').textContent     = row.app_no;
-    document.getElementById('acc-mobile').textContent    = row.mobile || '—';
+    document.getElementById('acc-name').textContent      = row.name || '—';
+    document.getElementById('acc-appno').textContent     = row.app_no || '—';
+    const instEl = document.getElementById('acc-institute');
+    if (instEl) instEl.textContent = row.institute || 'Direct Registration — ACESD';
     document.getElementById('acc-inquiry-id').value      = row.id;
-    document.getElementById('acc-reg-no').value          = '';
-    document.getElementById('acc-enroll-no').value       = '';
     const confirmCheck = document.getElementById('acc-confirm-check');
     const confirmBox   = document.getElementById('acc-confirm-box');
     if (confirmCheck) confirmCheck.checked = false;
@@ -757,10 +777,6 @@ function openAcceptModal(row) {
     ).join(' ');
     document.getElementById('acc-courses').innerHTML = courseHtml || '—';
     document.getElementById('acceptModal').classList.add('open');
-    setTimeout(() => {
-        const enr = document.getElementById('acc-enroll-no');
-        if (enr) enr.focus();
-    }, 150);
 }
 
 const confirmCheckEl = document.getElementById('acc-confirm-check');
@@ -768,9 +784,9 @@ const confirmBoxEl   = document.getElementById('acc-confirm-box');
 if (confirmCheckEl && confirmBoxEl) {
     confirmCheckEl.addEventListener('change', function() {
         if (this.checked) {
-            confirmBoxEl.style.borderColor = '#c4b5fd';
-            confirmBoxEl.style.background  = '#f5f3ff';
-            confirmBoxEl.style.boxShadow   = '0 0 0 3px rgba(124,58,237,.08)';
+            confirmBoxEl.style.borderColor = '#86efac';
+            confirmBoxEl.style.background  = '#f0fdf4';
+            confirmBoxEl.style.boxShadow   = '0 0 0 3px rgba(16,185,129,.1)';
         } else {
             confirmBoxEl.style.borderColor = '#e2e8f0';
             confirmBoxEl.style.background  = '#f8fafc';
@@ -779,27 +795,8 @@ if (confirmCheckEl && confirmBoxEl) {
     });
 }
 
-['acc-reg-no', 'acc-enroll-no'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-        el.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                const form = document.getElementById('acceptForm');
-                if (typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
-                } else {
-                    document.getElementById('acc-submit-btn').click();
-                }
-            }
-        });
-    }
-});
-
 document.getElementById('acceptForm').addEventListener('submit', function(e) {
     e.preventDefault();
-    const enrollInput = document.getElementById('acc-enroll-no');
-    const enrollVal   = (enrollInput ? enrollInput.value : '').trim();
 
     const confirmCheck = document.getElementById('acc-confirm-check');
     const confirmBox   = document.getElementById('acc-confirm-box');
@@ -815,8 +812,6 @@ document.getElementById('acceptForm').addEventListener('submit', function(e) {
     }
 
     const btn = document.getElementById('acc-submit-btn');
-    document.getElementById('acc-reg-no-hidden').value = document.getElementById('acc-reg-no').value.trim();
-    document.getElementById('acc-enroll-no-hidden').value = enrollVal;
     document.getElementById('acc-confirmed-hidden').value = '1';
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Accepting…';
@@ -829,21 +824,20 @@ document.getElementById('acceptForm').addEventListener('submit', function(e) {
     })
     .then(r => r.json())
     .then(res => {
-        closeModal('acceptModal');
         if (res.success) {
-            showToast('Registration accepted. Moving to All Students... Student ID: ' + (res.student_id || ''), 'success');
-            setTimeout(() => { window.location.href = 'index.php?accepted_sid=' + encodeURIComponent(res.student_id || ''); }, 700);
+            window.location.href = res.redirect_url || 'index.php';
         } else {
+            closeModal('acceptModal');
             showToast(res.message || 'Unable to accept registration.', 'error');
             btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check mr-1"></i> Accept & Create Student';
+            btn.innerHTML = '<i class="fas fa-check mr-1"></i> Accept Student';
         }
     })
     .catch(() => {
         closeModal('acceptModal');
         showToast('Unable to accept registration. Please try again.', 'error');
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check mr-1"></i> Accept & Create Student';
+        btn.innerHTML = '<i class="fas fa-check mr-1"></i> Accept Student';
     });
 });
 

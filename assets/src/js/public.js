@@ -6,6 +6,111 @@ import '../css/toast.css';
 document.addEventListener('DOMContentLoaded', () => {
   createIcons();
 
+  // ───── Compact Application Tracking Page (CSP-safe, inline results, zero modals) ─────
+  const trackForm    = document.getElementById('track-app-form');
+  const trackBtn     = document.getElementById('track-app-submit');
+  const trackInp     = document.getElementById('reference_no');
+  const trackNote    = document.getElementById('track-autofill-note');
+  const trackErrBox  = document.getElementById('track-client-err');
+  const trackLoading = document.getElementById('track-loading-note');
+  const trackResult  = document.getElementById('track-result-card');
+
+  if (trackInp) {
+    const initialRef = trackInp.value;
+    trackInp.addEventListener('input', () => {
+      if (trackNote && trackInp.value !== initialRef) {
+        trackNote.remove();
+      }
+      if (trackInp.classList.contains('is-invalid') || (trackErrBox && !trackErrBox.classList.contains('hidden'))) {
+        trackInp.classList.remove('is-invalid');
+        trackInp.setAttribute('aria-invalid', 'false');
+        if (trackErrBox) trackErrBox.classList.add('hidden');
+      }
+      // Dim/invalidate stale result when the user edits the reference number
+      if (trackResult && trackInp.value.trim().toUpperCase() !== initialRef.trim().toUpperCase()) {
+        trackResult.style.opacity = '0.4';
+      } else if (trackResult) {
+        trackResult.style.opacity = '1';
+      }
+    });
+  }
+
+  if (trackForm && trackBtn && trackInp) {
+    let trackSubmitting = false;
+    trackForm.addEventListener('submit', (e) => {
+      if (trackSubmitting) {
+        e.preventDefault();
+        return;
+      }
+      const trimmed = trackInp.value.trim();
+      trackInp.value = trimmed;
+      if (trimmed === '') {
+        e.preventDefault();
+        trackInp.classList.add('is-invalid');
+        trackInp.setAttribute('aria-invalid', 'true');
+        if (trackErrBox) {
+          trackErrBox.classList.remove('hidden');
+        }
+        trackInp.focus();
+        return;
+      }
+      trackSubmitting = true;
+      trackBtn.disabled = true;
+      trackBtn.textContent = '';
+      const spin = document.createElement('span');
+      spin.className = 'acesd-spinner';
+      spin.setAttribute('aria-hidden', 'true');
+      const txt = document.createElement('span');
+      txt.textContent = 'Checking Status';
+      trackBtn.append(spin, txt);
+      if (trackLoading) trackLoading.classList.remove('hidden');
+    });
+  }
+
+  // Inline Try Again button: remove warning, preserve entered reference, focus input (no reload)
+  document.querySelectorAll('[data-track-try-again]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('[data-track-warning]');
+      if (card) card.remove();
+      if (trackInp) {
+        trackInp.focus();
+        trackInp.select?.();
+      }
+    });
+  });
+
+  // Inline Retry button on server error
+  document.querySelectorAll('[data-track-retry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (trackForm) {
+        trackForm.requestSubmit ? trackForm.requestSubmit() : trackForm.submit();
+      }
+    });
+  });
+
+  // Copy Reference Number button inside compact overview
+  document.querySelectorAll('[data-track-copy-ref]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const val = btn.getAttribute('data-track-copy-ref') || '';
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      const origHtml = btn.innerHTML;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.innerHTML = origHtml; }, 1800);
+    });
+  });
+
   // ───── Theme Toggle (Light / Luxury Dark) ─────
   const themeToggleBtns = document.querySelectorAll('#theme-toggle-btn, [data-theme-toggle]');
   const rootHtml = document.documentElement;
@@ -1811,230 +1916,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return { ok: res.ok, status: res.status, body: json };
   };
 
-  // Shared centered success modal controller (partner & enrollment pages)
-  const bindCenteredSuccessModal = (modalId, closeAttr, copyBtnId, copyTextId, focusTargetEl) => {
-    const modal = document.getElementById(modalId);
-    if (!modal) return null;
-    const closeModal = () => {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      document.body.style.overflow = '';
-      if (focusTargetEl) {
-        focusTargetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    };
-    const openModal = () => {
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
-    };
-    if (!modal.classList.contains('hidden')) {
-      document.body.style.overflow = 'hidden';
-    }
-    document.querySelectorAll(`[${closeAttr}]`).forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        closeModal();
-      });
-    });
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeModal();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
-    });
-    const copyBtn = document.getElementById(copyBtnId);
-    copyBtn?.addEventListener('click', async () => {
-      const refText = (document.getElementById(copyTextId)?.textContent || '').trim();
-      if (!refText) return;
-      let copied = false;
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(refText);
-          copied = true;
-        }
-      } catch {
-        copied = false;
-      }
-      if (!copied) {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = refText;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          ta.style.pointerEvents = 'none';
-          document.body.appendChild(ta);
-          ta.select();
-          copied = document.execCommand('copy');
-          document.body.removeChild(ta);
-        } catch {
-          copied = false;
-        }
-      }
-      if (copied) {
-        const span = copyBtn.querySelector('span');
-        if (span) {
-          const old = span.textContent;
-          span.textContent = 'Copied!';
-          setTimeout(() => { span.textContent = old || 'Copy Ref'; }, 1800);
-        }
-      }
-    });
-    return openModal;
-  };
-
-  // Always bind shared SSR/PRG success modals regardless of form variant ID
-  const openPartnerSuccessModal = bindCenteredSuccessModal(
-    'partner-success-modal',
-    'data-close-partner-modal',
-    'partner-modal-copy-btn',
-    'partner-modal-ref',
-    document.getElementById('partner-form-card')
-  );
-  const openEnrollSuccessModalGlobal = bindCenteredSuccessModal(
-    'enroll-success-modal',
-    'data-close-enroll-modal',
-    'enroll-modal-copy-btn',
-    'enroll-modal-ref',
-    document.getElementById('enroll-form-card')
-  );
-
-  // ───── Become a Partner Form & Live Directory ─────
-  const partnerForm = document.getElementById('partner-application-form');
-  if (partnerForm) {
-    const pErrEl = document.getElementById('partner-form-error');
-    const pCardEl = document.getElementById('partner-form-card');
-    const pSuccEl = document.getElementById('partner-success-panel');
-    const pSubBtn = document.getElementById('partner-submit-btn');
-    let pBusy = false;
-
-    const clearPartnerErrors = () => {
-      if (pErrEl) {
-        pErrEl.textContent = '';
-        pErrEl.classList.add('hidden');
-      }
-      partnerForm.querySelectorAll('[id^="err-partner-"]').forEach((el) => {
-        el.textContent = '';
-        el.classList.add('hidden');
-      });
-    };
-
-    const setPartnerFieldError = (field, msg) => {
-      const errNode = document.getElementById(`err-partner-${field}`);
-      if (errNode) {
-        errNode.textContent = msg;
-        errNode.classList.toggle('hidden', !msg);
-      }
-    };
-
-    partnerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (pBusy) return;
-      clearPartnerErrors();
-
-      const fd = new FormData(partnerForm);
-      const payload = {
-        institute_name: String(fd.get('institute_name') || '').trim(),
-        institute_type: String(fd.get('institute_type') || '').trim(),
-        registration_no: String(fd.get('registration_no') || '').trim(),
-        contact_person: String(fd.get('contact_person') || '').trim(),
-        mobile: String(fd.get('mobile') || '').trim(),
-        email: String(fd.get('email') || '').trim(),
-        address: String(fd.get('address') || '').trim(),
-        city: String(fd.get('city') || '').trim(),
-        state: String(fd.get('state') || '').trim(),
-        pincode: String(fd.get('pincode') || '').trim(),
-        website: String(fd.get('website') || '').trim(),
-        message: String(fd.get('message') || '').trim(),
-        website_hp: String(fd.get('website_hp') || ''),
-        declaration_consent: Boolean(document.getElementById('partner-consent')?.checked),
-      };
-
-      const localErrs = {};
-      if (!payload.institute_name) localErrs.institute_name = 'Institute name is required.';
-      if (!payload.institute_type) localErrs.institute_type = 'Institute type is required.';
-      if (!payload.contact_person) localErrs.contact_person = 'Contact person name is required.';
-      if (!payload.mobile || payload.mobile.replace(/\D/g, '').length < 10) localErrs.mobile = 'Enter a valid 10-digit mobile number.';
-      if (!payload.email || !payload.email.includes('@')) localErrs.email = 'Enter a valid email address.';
-      if (!payload.address) localErrs.address = 'Complete address is required.';
-      if (!payload.city) localErrs.city = 'City is required.';
-      if (!payload.state) localErrs.state = 'State is required.';
-      if (!/^\d{6}$/.test(payload.pincode)) localErrs.pincode = 'Enter a valid 6-digit PIN code.';
-      if (!payload.declaration_consent) localErrs.declaration_consent = 'Please confirm the declaration and consent.';
-
-      if (Object.keys(localErrs).length > 0) {
-        Object.entries(localErrs).forEach(([k, m]) => setPartnerFieldError(k, m));
-        if (pErrEl) {
-          pErrEl.textContent = 'Please complete all required fields highlighted below.';
-          pErrEl.classList.remove('hidden');
-        }
-        return;
-      }
-
-      pBusy = true;
-      const origHtml = pSubBtn ? pSubBtn.innerHTML : '';
-      if (pSubBtn) {
-        pSubBtn.disabled = true;
-        pSubBtn.textContent = 'Submitting Application...';
-      }
-
-      try {
-        const { ok, body } = await partnerPost('partner_inquiry', payload);
-        if (!ok || !body?.success || !body?.data?.inquiry_no) {
-          if (body?.errors && typeof body.errors === 'object') {
-            Object.entries(body.errors).forEach(([k, m]) => setPartnerFieldError(k, String(m)));
-          }
-          if (pErrEl) {
-            pErrEl.textContent = body?.message || 'Unable to submit partner application.';
-            pErrEl.classList.remove('hidden');
-          }
-          return;
-        }
-        const refEl = document.getElementById('partner-success-ref');
-        const msgEl = document.getElementById('partner-success-message');
-        const modalEl = document.getElementById('partner-success-modal');
-        const modalRefEl = document.getElementById('partner-modal-ref');
-        const modalMsgEl = document.getElementById('partner-modal-message');
-        const buildMsg = (target) => {
-          if (!target) return;
-          target.textContent = '';
-          target.append(
-            document.createTextNode('Thank you. Your authorization application for '),
-            (() => { const s = document.createElement('strong'); s.textContent = payload.institute_name; return s; })(),
-            document.createTextNode(' has been received for administrative review. Submitting an application does not automatically authorize an institute.')
-          );
-        };
-        if (refEl) refEl.textContent = String(body.data.inquiry_no);
-        if (modalRefEl) modalRefEl.textContent = String(body.data.inquiry_no);
-        buildMsg(msgEl);
-        buildMsg(modalMsgEl);
-        partnerForm.reset();
-        pCardEl?.classList.add('hidden');
-        pSuccEl?.classList.remove('hidden');
-        if (modalEl) {
-          modalEl.classList.remove('hidden');
-          modalEl.classList.add('flex');
-          document.body.style.overflow = 'hidden';
-        } else {
-          pSuccEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      } catch {
-        if (pErrEl) {
-          pErrEl.textContent = 'Unable to connect to the server. Please try again.';
-          pErrEl.classList.remove('hidden');
-        }
-      } finally {
-        pBusy = false;
-        if (pSubBtn) {
-          pSubBtn.disabled = false;
-          pSubBtn.innerHTML = origHtml;
-        }
-      }
-    });
-
-    // Modal already bound unconditionally above
-  }
+  // Note: Student Registration, Partner Application, Progress Bar, and Success Modals
+  // are powered by the unified shared-forms.js module across Public, Admin, and Institute portals.
 
   const dirForm = document.getElementById('directory-search-form');
   const dirResultsEl = document.getElementById('directory-results');
@@ -2118,360 +2001,5 @@ document.addEventListener('DOMContentLoaded', () => {
         renderDirectory(body.data.institutes);
       }
     });
-  }
-
-  // ───── Two-Tab Student Registration (enroll.php) ─────
-  const selfRegForm = document.getElementById('enroll-self-form');
-  const instRegForm = document.getElementById('enroll-institute-form');
-  if (selfRegForm || instRegForm) {
-    const tabButtons = document.querySelectorAll('[data-reg-tab]');
-    const selfPanel = document.getElementById('tab-panel-self');
-    const instPanel = document.getElementById('tab-panel-institute');
-    const enrollErrEl = document.getElementById('enroll-form-error');
-    const enrollCardEl = document.getElementById('enroll-form-card');
-    const enrollSuccEl = document.getElementById('enroll-success-panel');
-    const openEnrollSuccessModal = openEnrollSuccessModalGlobal;
-    const showEnrollModal = ({ mode, kicker, title, refLabel, refVal, courseTitle, statusText, note, msgNodes }) => {
-      const mKicker = document.getElementById('enroll-modal-kicker');
-      const mTitle = document.getElementById('enroll-modal-title');
-      const mMsg = document.getElementById('enroll-modal-message');
-      const mRefLbl = document.getElementById('enroll-modal-ref-label');
-      const mRef = document.getElementById('enroll-modal-ref');
-      const mCourse = document.getElementById('enroll-modal-course');
-      const mBadge = document.getElementById('enroll-modal-status-badge');
-      const mNote = document.getElementById('enroll-modal-note');
-      if (mKicker) mKicker.textContent = kicker;
-      if (mTitle) mTitle.textContent = title;
-      if (mRefLbl) mRefLbl.textContent = refLabel;
-      if (mRef) mRef.textContent = refVal;
-      if (mCourse) mCourse.textContent = courseTitle;
-      if (mNote) mNote.textContent = note;
-      if (mMsg) {
-        mMsg.textContent = '';
-        mMsg.append(...msgNodes);
-      }
-      if (mBadge) {
-        const isInst = mode === 'institute';
-        mBadge.className = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${isInst ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`;
-        const dot = mBadge.querySelector('span:first-child');
-        const txt = mBadge.querySelector('span:last-child');
-        if (dot) dot.className = `size-1.5 rounded-full ${isInst ? 'bg-emerald-600' : 'bg-amber-600'}`;
-        if (txt) txt.textContent = statusText;
-      }
-      if (openEnrollSuccessModal) openEnrollSuccessModal();
-    };
-    const strongText = (txt) => {
-      const el = document.createElement('strong');
-      el.textContent = txt;
-      return el;
-    };
-    const enrollCoursesEl = document.getElementById('acesd-enroll-courses-data');
-    let courseMetaMap = {};
-    if (enrollCoursesEl) {
-      try {
-        courseMetaMap = JSON.parse(enrollCoursesEl.textContent || '{}') || {};
-      } catch {
-        courseMetaMap = {};
-      }
-    }
-
-    const syncRightSummary = (cidStr) => {
-      const meta = courseMetaMap[String(cidStr || '')];
-      if (!meta) return;
-      const titleEl = document.getElementById('summary-title');
-      if (titleEl) titleEl.textContent = meta.title || '';
-      const codeEl = document.getElementById('summary-code');
-      if (codeEl) {
-        codeEl.textContent = meta.course_code || '';
-        codeEl.classList.toggle('hidden', !meta.course_code);
-      }
-      const durEl = document.getElementById('summary-duration');
-      const durRow = document.getElementById('summary-duration-row');
-      if (durEl && durRow) {
-        durEl.textContent = meta.duration || '';
-        durRow.classList.toggle('hidden', !meta.duration);
-        durRow.classList.toggle('flex', Boolean(meta.duration));
-      }
-      const feeEl = document.getElementById('summary-final-fee');
-      if (feeEl) feeEl.textContent = meta.payable_formatted || '';
-      const sylEl = document.getElementById('summary-syllabus-link');
-      if (sylEl && meta.syllabus_url) sylEl.href = meta.syllabus_url;
-    };
-
-    tabButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-reg-tab');
-        tabButtons.forEach((b) => {
-          const active = b.getAttribute('data-reg-tab') === mode;
-          b.setAttribute('aria-selected', active ? 'true' : 'false');
-          b.className = active
-            ? 'flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#1C5973] shadow-xs transition sm:text-sm'
-            : 'flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-[#74716c] transition hover:text-[#171717] sm:text-sm';
-        });
-        selfPanel?.classList.toggle('hidden', mode !== 'self');
-        instPanel?.classList.toggle('hidden', mode !== 'institute');
-        if (enrollErrEl) {
-          enrollErrEl.textContent = '';
-          enrollErrEl.classList.add('hidden');
-        }
-      });
-    });
-
-    if (selfRegForm) {
-      const centreSelect = document.getElementById('self-centre-id');
-      const centreCodeInput = document.getElementById('self-centre-code');
-      const courseSelect = document.getElementById('self-course-id');
-      const selfSubBtn = document.getElementById('enroll-self-submit');
-      let selfBusy = false;
-
-      courseSelect?.addEventListener('change', () => syncRightSummary(courseSelect.value));
-
-      centreSelect?.addEventListener('change', async () => {
-        const selectedOpt = centreSelect.options[centreSelect.selectedIndex];
-        const codeVal = selectedOpt?.getAttribute('data-centre-code') || '';
-        if (centreCodeInput) centreCodeInput.value = codeVal;
-
-        const cid = Number(centreSelect.value || 0);
-        if (!cid || !courseSelect) return;
-
-        courseSelect.disabled = true;
-        const origOpts = courseSelect.innerHTML;
-        courseSelect.innerHTML = '<option value="">Loading authorized courses...</option>';
-        try {
-          const { ok, body } = await partnerGet('authorized_courses', { centre_id: String(cid) });
-          if (ok && body?.success && body?.data) {
-            if (centreCodeInput && body.data.centre_code) {
-              centreCodeInput.value = String(body.data.centre_code);
-            }
-            const list = Array.isArray(body.data.courses) ? body.data.courses : [];
-            courseSelect.textContent = '';
-            if (list.length === 0) {
-              const opt = document.createElement('option');
-              opt.value = '';
-              opt.textContent = 'No authorized courses assigned to this institute yet';
-              courseSelect.appendChild(opt);
-            } else {
-              list.forEach((c) => {
-                const opt = document.createElement('option');
-                opt.value = String(c.id);
-                opt.textContent = c.course_code ? `${c.title} (${c.course_code})` : String(c.title);
-                courseSelect.appendChild(opt);
-              });
-              syncRightSummary(courseSelect.value);
-            }
-          } else {
-            courseSelect.innerHTML = origOpts;
-          }
-        } catch {
-          courseSelect.innerHTML = origOpts;
-        } finally {
-          courseSelect.disabled = false;
-        }
-      });
-
-      selfRegForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (selfBusy) return;
-        selfRegForm.querySelectorAll('[id^="err-self-"]').forEach((el) => {
-          el.textContent = '';
-          el.classList.add('hidden');
-        });
-        if (enrollErrEl) {
-          enrollErrEl.textContent = '';
-          enrollErrEl.classList.add('hidden');
-        }
-
-        const fd = new FormData(selfRegForm);
-        const payload = {
-          centre_id: Number(fd.get('centre_id') || 0),
-          course_id: Number(fd.get('course_id') || 0),
-          full_name: String(fd.get('full_name') || '').trim(),
-          email: String(fd.get('email') || '').trim(),
-          mobile: String(fd.get('mobile') || '').trim(),
-          date_of_birth: String(fd.get('date_of_birth') || '').trim(),
-          gender: String(fd.get('gender') || '').trim(),
-          address: String(fd.get('address') || '').trim(),
-          city: String(fd.get('city') || '').trim(),
-          state: String(fd.get('state') || '').trim(),
-          pincode: String(fd.get('pincode') || '').trim(),
-          idempotency_key: String(fd.get('idempotency_key') || ''),
-          website_hp: String(fd.get('website_hp') || ''),
-          declaration_consent: Boolean(document.getElementById('self-consent')?.checked),
-        };
-
-        selfBusy = true;
-        const origHtml = selfSubBtn ? selfSubBtn.innerHTML : '';
-        if (selfSubBtn) {
-          selfSubBtn.disabled = true;
-          selfSubBtn.textContent = 'Submitting Registration...';
-        }
-        try {
-          const { ok, body } = await partnerPost('self_registration', payload);
-          if (!ok || !body?.success || !body?.data?.application_no) {
-            if (body?.errors && typeof body.errors === 'object') {
-              Object.entries(body.errors).forEach(([k, m]) => {
-                const errNode = document.getElementById(`err-self-${k}`);
-                if (errNode) {
-                  errNode.textContent = String(m);
-                  errNode.classList.remove('hidden');
-                }
-              });
-            }
-            if (enrollErrEl) {
-              enrollErrEl.textContent = body?.message || 'Unable to submit registration inquiry.';
-              enrollErrEl.classList.remove('hidden');
-            }
-            return;
-          }
-          const selCourseText = (courseSelect?.options[courseSelect.selectedIndex]?.textContent || 'Authorized Course').trim();
-          const selInstText = (centreSelect?.options[centreSelect.selectedIndex]?.textContent || 'Authorized Institute').trim();
-          const msgEl = document.getElementById('enroll-success-message');
-          const refLabel = document.getElementById('enroll-success-ref-label');
-          const refEl = document.getElementById('enroll-success-ref');
-          const cEl = document.getElementById('enroll-success-course');
-          if (refLabel) refLabel.textContent = 'Application Reference No.';
-          if (refEl) refEl.textContent = String(body.data.application_no);
-          if (cEl) cEl.textContent = selCourseText;
-          if (msgEl) msgEl.textContent = `Thank you, ${payload.full_name}. Your Self Registration inquiry for ${selCourseText} has been submitted to ${selInstText}.`;
-          selfRegForm.reset();
-          enrollCardEl?.classList.add('hidden');
-          enrollSuccEl?.classList.remove('hidden');
-          showEnrollModal({
-            mode: 'self',
-            kicker: 'Registration Recorded',
-            title: 'Registration Request Submitted',
-            refLabel: 'Application Reference No.',
-            refVal: String(body.data.application_no),
-            courseTitle: selCourseText,
-            statusText: 'Pending Review',
-            note: 'Please save your Application Reference No. Your selected Authorized Training Institute will verify and confirm your enrollment.',
-            msgNodes: [
-              document.createTextNode('Thank you, '),
-              strongText(payload.full_name),
-              document.createTextNode('. Your self-registration inquiry for '),
-              strongText(selCourseText),
-              document.createTextNode(' has been routed to '),
-              strongText(selInstText),
-              document.createTextNode('.'),
-            ],
-          });
-        } catch {
-          if (enrollErrEl) {
-            enrollErrEl.textContent = 'Network error while submitting registration.';
-            enrollErrEl.classList.remove('hidden');
-          }
-        } finally {
-          selfBusy = false;
-          if (selfSubBtn) {
-            selfSubBtn.disabled = false;
-            selfSubBtn.innerHTML = origHtml;
-          }
-        }
-      });
-    }
-
-    if (instRegForm) {
-      const instCourseSel = document.getElementById('inst-course-id');
-      const instSubBtn = document.getElementById('enroll-inst-submit');
-      let instBusy = false;
-
-      instCourseSel?.addEventListener('change', () => syncRightSummary(instCourseSel.value));
-
-      instRegForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (instBusy) return;
-        instRegForm.querySelectorAll('[id^="err-inst-"]').forEach((el) => {
-          el.textContent = '';
-          el.classList.add('hidden');
-        });
-        if (enrollErrEl) {
-          enrollErrEl.textContent = '';
-          enrollErrEl.classList.add('hidden');
-        }
-
-        const fd = new FormData(instRegForm);
-        const payload = {
-          course_id: Number(fd.get('course_id') || 0),
-          batch_name: String(fd.get('batch_name') || '').trim(),
-          full_name: String(fd.get('full_name') || '').trim(),
-          email: String(fd.get('email') || '').trim(),
-          mobile: String(fd.get('mobile') || '').trim(),
-          date_of_birth: String(fd.get('date_of_birth') || '').trim(),
-          gender: String(fd.get('gender') || '').trim(),
-          address: String(fd.get('address') || '').trim(),
-          city: String(fd.get('city') || '').trim(),
-          state: String(fd.get('state') || '').trim(),
-          pincode: String(fd.get('pincode') || '').trim(),
-          declaration_consent: Boolean(document.getElementById('inst-consent')?.checked),
-        };
-
-        instBusy = true;
-        const origHtml = instSubBtn ? instSubBtn.innerHTML : '';
-        if (instSubBtn) {
-          instSubBtn.disabled = true;
-          instSubBtn.textContent = 'Registering Student...';
-        }
-        try {
-          const { ok, body } = await partnerPost('institute_registration', payload);
-          if (!ok || !body?.success || !body?.data?.student_id) {
-            if (body?.errors && typeof body.errors === 'object') {
-              Object.entries(body.errors).forEach(([k, m]) => {
-                const errNode = document.getElementById(`err-inst-${k}`);
-                if (errNode) {
-                  errNode.textContent = String(m);
-                  errNode.classList.remove('hidden');
-                }
-              });
-            }
-            if (enrollErrEl) {
-              enrollErrEl.textContent = body?.message || 'Unable to register student.';
-              enrollErrEl.classList.remove('hidden');
-            }
-            return;
-          }
-          const selCourseText = (instCourseSel?.options[instCourseSel.selectedIndex]?.textContent || 'Authorized Course').trim();
-          const msgEl = document.getElementById('enroll-success-message');
-          const refLabel = document.getElementById('enroll-success-ref-label');
-          const refEl = document.getElementById('enroll-success-ref');
-          const cEl = document.getElementById('enroll-success-course');
-          if (refLabel) refLabel.textContent = 'Student ID / Enrollment No.';
-          if (refEl) refEl.textContent = `${body.data.student_id} (${body.data.enrollment_no})`;
-          if (cEl) cEl.textContent = selCourseText;
-          if (msgEl) msgEl.textContent = `${payload.full_name} has been registered by ${body.data.centre_name} (${body.data.centre_code}) under Institute Registration source.`;
-          instRegForm.reset();
-          enrollCardEl?.classList.add('hidden');
-          enrollSuccEl?.classList.remove('hidden');
-          showEnrollModal({
-            mode: 'institute',
-            kicker: 'Enrollment Completed',
-            title: 'Student Registered Successfully',
-            refLabel: 'Student ID / Enrollment No.',
-            refVal: `${body.data.student_id} (${body.data.enrollment_no})`,
-            courseTitle: selCourseText,
-            statusText: 'Officially Enrolled',
-            note: 'The student record and course enrollment are now active in both your Institute Portal and the central ACESD registry.',
-            msgNodes: [
-              strongText(payload.full_name),
-              document.createTextNode(' has been officially enrolled under '),
-              strongText(`${body.data.centre_name} (${body.data.centre_code})`),
-              document.createTextNode(' for '),
-              strongText(selCourseText),
-              document.createTextNode('.'),
-            ],
-          });
-        } catch {
-          if (enrollErrEl) {
-            enrollErrEl.textContent = 'Network error while registering student.';
-            enrollErrEl.classList.remove('hidden');
-          }
-        } finally {
-          instBusy = false;
-          if (instSubBtn) {
-            instSubBtn.disabled = false;
-            instSubBtn.innerHTML = origHtml;
-          }
-        }
-      });
-    }
   }
 });

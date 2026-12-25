@@ -8,11 +8,17 @@
 @source "../../../student-login.php";
 @source "../../../become-a-partner.php";
 @source "../../../verify-institute.php";
+@source "../../../verify-certificate.php";
+@source "../../../verify/index.php";
+@source "../../../track-application.php";
+@source "../../../application-acknowledgement.php";
 @source "../../../includes/**/*.php";
 @source "../js/public.js";
 
 @import "./toast.css";
 @import "./responsive-system.css";
+@import "./registration-system.css";
+@import "./tracking-portal.css";
 
 @theme inline {
   --color-background: var(--background);

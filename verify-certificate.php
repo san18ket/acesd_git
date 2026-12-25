@@ -21,14 +21,16 @@ ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/config/bootstrap.php';
+require_once INCLUDES_PATH . '/public_shell.php';
 
-$company      = function_exists('getCompanyDetails') ? getCompanyDetails() : [];
-$siteName     = !empty($company['name']) ? trim((string)$company['name']) : 'ACESD';
-$compLogo     = !empty($company['logo']) ? resolveUploadUrl('company', (string)$company['logo']) : '';
-$logoUrl      = $compLogo !== '' ? $compLogo : appUrl('assets/images/acesd-logo.jpg');
-$homeUrl      = appUrl('');
-$contactEmail = trim((string)($company['email'] ?? ''));
-$contactPhone = trim((string)($company['mobile'] ?? ''));
+$activePublicPage = 'verify-certificate';
+$publicShell      = getPublicShellState();
+$siteName         = $publicShell['siteName'];
+$logoUrl          = $publicShell['logoAssetUrl'];
+$homeUrl          = appUrl('');
+$compInfo         = (array)($publicShell['company'] ?? []);
+$contactEmail     = trim((string)($compInfo['email'] ?? ''));
+$contactPhone     = trim((string)($compInfo['mobile'] ?? ''));
 
 $isPost            = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST');
 $hasExplicitEnroll = !$isPost && array_key_exists('enrollment_no', $_GET);
@@ -278,7 +280,7 @@ header('Content-Type: text/html; charset=utf-8');
 $csrfToken = ensureCsrfToken();
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -292,7 +294,7 @@ $csrfToken = ensureCsrfToken();
   <link rel="canonical" href="<?= e(appFullUrl('verify-certificate.php')) ?>" />
   <?php endif; ?>
   <link rel="icon" href="<?= e($logoUrl) ?>" />
-  <?= renderViteAssets(['assets/src/css/frontend.css']) ?>
+  <?= renderViteAssets(['assets/src/css/public.css', 'assets/src/js/public.js']) ?>
   <style>
     @keyframes vcSpin { to { transform: rotate(360deg); } }
     .vc-spin { animation: vcSpin 0.75s linear infinite; }
@@ -301,7 +303,38 @@ $csrfToken = ensureCsrfToken();
     }
     html, body {
       overflow-x: hidden;
-      background-color: #F1F5F9;
+    }
+    html:not([data-theme='dark']),
+    html:not([data-theme='dark']) body {
+      background-color: #f4f7fb;
+    }
+    html[data-theme='dark'],
+    html[data-theme='dark'] body {
+      background-color: #0b1220;
+      color: #e2e8f0;
+    }
+    html[data-theme='dark'] .vc-form-col .bg-white {
+      background-color: #101a2b;
+      border-color: rgba(226, 232, 240, 0.14);
+    }
+    html[data-theme='dark'] .vc-brand-col h1,
+    html[data-theme='dark'] .vc-form-col label,
+    html[data-theme='dark'] .vc-form-col strong {
+      color: #f1f5f9;
+    }
+    html[data-theme='dark'] .vc-form-col input[type="text"] {
+      background-color: #0b1220;
+      border-color: rgba(226, 232, 240, 0.2);
+      color: #f1f5f9;
+    }
+    html[data-theme='dark'] .vc-form-col .bg-\[\#F8FAFC\] {
+      background-color: rgba(15, 27, 45, 0.75);
+      border-color: rgba(226, 232, 240, 0.12);
+    }
+    html[data-theme='dark'] .vc-brand-col .bg-white {
+      background-color: #101a2b;
+      border-color: rgba(226, 232, 240, 0.16);
+      color: #7dd3ec;
     }
     .vc-header-border {
       border-bottom: 3px solid #D4A843;
@@ -326,29 +359,8 @@ $csrfToken = ensureCsrfToken();
   </style>
 </head>
 <body class="min-h-screen min-h-dvh flex flex-col bg-[#F1F5F9] text-slate-900 antialiased">
-
-  <!-- Compact Branded Header -->
-  <header class="bg-[#0B1F3A] text-white vc-header-border">
-    <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
-      <a href="<?= e($homeUrl) ?>" class="flex items-center gap-2.5 sm:gap-3 min-w-0 focus-visible:outline-2 focus-visible:outline-[#D4A843] focus-visible:outline-offset-2 rounded-lg">
-        <span class="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 border border-white/20">
-          <img src="<?= e($logoUrl) ?>" alt="<?= e($siteName) ?> Logo" width="38" height="38" class="h-full w-full object-contain" />
-        </span>
-        <span class="min-w-0">
-          <span class="block font-display text-sm sm:text-base font-extrabold tracking-wide leading-tight text-white truncate"><?= e($siteName) ?></span>
-          <span class="block text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.06em] text-slate-300 leading-tight truncate">Certificate Verification</span>
-        </span>
-      </a>
-
-      <a href="<?= e($homeUrl) ?>" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs sm:text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-[#D4A843] min-h-[38px]">
-        <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m15 18-6-6 6-6"></path>
-        </svg>
-        <span class="sm:hidden">Home</span>
-        <span class="hidden sm:inline">Back to Website</span>
-      </a>
-    </div>
-  </header>
+  <div class="n3-root acesd-home-shell relative isolate flex min-h-screen w-full flex-col overflow-x-clip">
+  <?php require INCLUDES_PATH . '/public_header.php'; ?>
 
   <!-- Main Content -->
   <main id="main-content" class="flex-1 flex items-start lg:items-center justify-center px-4 py-6 sm:px-6 sm:py-10 lg:py-12">
@@ -585,13 +597,8 @@ $csrfToken = ensureCsrfToken();
     </div>
   </main>
 
-  <!-- Compact Verification Footer -->
-  <footer class="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
-    <div class="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-2">
-      <span>&copy; <?= date('Y') ?> <?= e($siteName) ?> &middot; Official Digital Credential Verification</span>
-      <a href="<?= e($homeUrl) ?>" class="font-semibold text-[#0B1F3A] hover:underline underline-offset-2">Visit Official Website</a>
-    </div>
-  </footer>
+  <?php require INCLUDES_PATH . '/public_footer.php'; ?>
+  </div>
 
   <script>
   (function () {

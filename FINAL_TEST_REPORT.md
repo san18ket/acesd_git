@@ -98,6 +98,24 @@
 - **Updated Workflows:** Course Short Code editor with live example (`admin/courses/form.php`), inline Generate Numbers on `admin/certificates/generate.php`, and per-certificate **Print with Director Signature** checkbox on `admin/certificates/view.php`, `admin/certificates/generate.php`, and `institute/certificates/view.php` (server-enforced via `?sig=1|0` on both `print.php` endpoints).
 - **Verification Executed:** `31/31` modified/new PHP files passed `php -l` (`0` errors); Vite production build & `verify:build` passed (`936ms`); `27/27` isolated MariaDB 10.4.32 + PHP functional assertions passed (`Failed=0`). See `CERTIFICATE_NUMBERING_AND_SIGNATURE_REPORT.md` for full PASS / NOT TESTED breakdown.
 
+---
+
+## 6. Schema Version 23 Update — Unified Registration Redesign, Shared Student Contacts & Biometric Approval Gate (2026-12-25)
+
+- **Migration `023_student_shared_contact_and_face_verification_defaults.php`:** Ensures no contact-only UNIQUE index blocks shared student email/mobile numbers (preserving all genuine unique keys) and seeds `app_settings` face verification defaults strictly disabled (`pending_approval`).
+- **Reusable Components:** `includes/registration_progress.php`, `includes/success_modal.php`, `assets/src/css/registration-system.css`, `functions/face_verification.php`, and unified `assets/src/js/shared-forms.js` (579 lines of dead duplicate JS removed from `assets/src/js/public.js`).
+- **Forms Upgraded:** `enroll.php` (single unified form with searchable Direct ACESD + Authorized Institutes picker, auto Centre Code, server-side routing), `become-a-partner.php`, `admin/students/add.php`, `admin/students/edit.php`, `admin/centres/add.php`, `admin/centres/form.php`, and `institute/students/register.php`. All use sticky progress bar, top photo uploader (Take Photo + Choose Photo), and accessible success modal.
+- **Shared Contact Support:** Siblings sharing parent email/mobile accepted in public, admin, institute, and bulk CSV workflows; exact `name + DOB + course` shows non-blocking warning; `student-login.php` & `functions/student_accounts.php` support unambiguous `Account Code` / `Student ID` login and refuse ambiguous shared-email login/reset.
+- **Biometric Gate & Admin Settings:** `verify/index.php` completely hides face verification (zero markup, zero scripts, zero empty cards) while unapproved/disabled/ineligible. `admin/settings/index.php` displays locked settings card using `app_settings`.
+- **Verification Executed:**
+  - `php -l`: `27/27` modified/new PHP files passed (`0` errors).
+  - Vite build & `verify:build`: passed (`1.39s`, shared chunk `5.75 KB` gzip).
+  - Automated CLI test suite (`test_suite.php`): `40/40` passed (`0` failed) — including sibling shared-contact, CSRF, idempotency, routing tampering, institute scoping, admin notification, photo rejection, and face-verification hiding checks.
+  - Local Apache HTTP checks: `enroll.php`, `become-a-partner.php`, `verify-certificate.php`, `student-login.php`, and `/verify/c/{valid_token}` returned HTTP `200` with `0` PHP errors and `0` face verification markup; invalid token returned HTTP `404`.
+  - Release package: `ACESD-FINAL-RELEASE.zip` (`2.96 MB`, `291` entries) verified clean of `.env`, logs, dev scripts, and `node_modules`.
+- **Not Tested:** Live multi-viewport browser screenshot runs, physical mobile camera capture, production `https://acesd.in` deployment, and live biometric provider calls (blocked pending owner approval). See `REGISTRATION_AND_FACE_VERIFICATION_REPORT.md` for full details and provider evaluation.
+
+
 
 ---
 
@@ -385,3 +403,123 @@ See full details and screenshot inventory in [PUBLIC_WEBSITE_RESPONSIVE_REDESIGN
 | Complete `index.php` modern redesign (`#0B1F3A` / `#F4F7FB` / `#D4A843`) | **PASS** | Executive hero + embedded digital verifier card, 5-step interactive pathway, trust strip, partner CTA banner, dark-mode `Register Student` contrast & untruncated stat labels verified in `final_320x700_hero.png`, `final_390x844_hero_dark.png`, `final_1366x768_hero.png` |
 | Physical Android/iOS devices & Safari/Edge | **NOT TESTED** | Automated Chrome CDP emulation only; hardware not attached |
 | Live cPanel HTTPS deployment | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 18. Registration Photo/Camera Fix, 5-Step Wizard, Auto-Numbering Approval Workflow, Public Application Tracking & Minimal Navbar (2026-12-25)
+
+See full implementation details and root-cause analysis in [REGISTRATION_APPROVAL_TRACKING_REPORT.md](REGISTRATION_APPROVAL_TRACKING_REPORT.md).
+
+| Test / Check | Status | Actual Result |
+| --- | --- | --- |
+| Vite production build & `verify:build` | **PASS** | Built in `1.11s`; manifest, assets, fonts, and `index.php` verified (`shared-forms-CPNHaP_Y.js` 30.17 kB / 9.04 kB gz) |
+| PHP syntax lint (`php -l`) | **PASS** | `26/26` modified and new PHP files passed with `0` errors |
+| Photo uploader strict state machine & real camera modal | **PASS** | Starts in `data-photo-state="empty"`, zero `capture=` file-manager hacks, real `getUserMedia()` modal + oval guide + track cleanup |
+| Shared 5-step registration wizards (Student, Partner, Edit Student, Edit Centre) | **PASS** | Horizontal desktop stepper, compact mobile indicator, Review & Submit summary with section Edit buttons, separate Form Completion % bar |
+| Sibling shared email/mobile & auto-numbering in `acceptInquiry()` | **PASS** | Two siblings sharing email/mobile accepted; empty manual inputs auto-generated canonical `registration_no` & `enrollment_no` transactionally; duplicate accept blocked |
+| `track-application.php` public lookup, privacy & headers | **PASS** | Approved/Rejected/Pending/Invalid/whitespace lookups passed; zero PII/internal notes leaked; `noindex`, `no-referrer`, `no-store` verified |
+| `application-acknowledgement.php` session protection | **PASS** | Returned HTTP `403` without an authorized submission session |
+| Minimal standalone public navbar (`public_header.php`) | **PASS** | Zero `#` anchor links across all 5 `public_header.php` pages; `Track Application` + compact `Login / Account` dropdown verified (`verify-certificate.php` intentionally retains its standalone verification header) |
+| Protected admin routes & biometric approval gate | **PASS** | `admin/students/inquiries.php`, `inquiry_view.php`, `index.php`, `admin/centres/index.php` returned HTTP `302`; `face_verification_enabled = 0` |
+| Regenerated `ACESD-FINAL-RELEASE.zip` + independent extract | **PASS** | **2.99 MB**, `295` entries; zero `.env`, `node_modules`, or report Markdown files leaked; baseline DB counts restored (`students=1`, `student_inquiries=2`, `admin_activity_logs=4`, `app_no:2026=2`, `student_id:2026=1`) |
+| Physical mobile camera testing (front/rear switch, HTTPS LAN) | **NOT TESTED** | Requires physical device over HTTPS or `localhost` |
+| 16-viewport visual screenshot sweep & interactive JS click-through | **NOT TESTED** | Source, build, rendered HTML, and HTTP checks passed; visual browser walkthrough recommended before launch |
+| Live cPanel HTTPS deployment (`https://acesd.in`) | **NOT TESTED** | Out of scope per restrictions |
+
+---
+
+## 19. Four-Step Registration Wizard Upgrade & Chrome CDP Verification (2026-12-25)
+
+See [REGISTRATION_APPROVAL_TRACKING_REPORT.md](REGISTRATION_APPROVAL_TRACKING_REPORT.md) Section 6 for full details.
+
+| Test / Check | Status | Actual Result |
+| --- | --- | --- |
+| 4-step wizard conversion (Student, Partner, Edit Student, Edit Centre) | **PASS** | All 4 forms converted (`Step 1` combines Photo + Personal/Owner Details); `0` stale `Step 5` refs; `admin/courses/form.php` untouched |
+| PHP syntax lint (`php -l`) | **PASS** | `8/8` updated PHP files passed (`0` failures) |
+| Vite production build & `verify:build` | **PASS** | Built in `973ms`; manifest, assets, fonts, and `index.php` verified |
+| Functional, DB, Navbar & HTTP suite (`test_4step_and_navbar.php`) | **PASS** | **40/40 PASS (`FAIL=0`)**; confirmed `verify-certificate.php` intentionally retains standalone portal header + CSP; DB cleanly restored to baseline |
+| Headless Chrome CDP interactive & 17-viewport responsive suite (`cdp_4step_test.mjs`) | **PASS** | **20/20 PASS (`FAIL=0`)**: real `#acesd-camera-modal`, empty-state `Remove Photo` hidden, Step 1→4 validation & Review Edit preservation, Form Completion `0% → 100%`, Account dropdown, 0 horizontal overflow across `320px–2560px` + `844×390` landscape + dark mode, 0 JS exceptions, 0 console errors |
+| Updated `ACESD-FINAL-RELEASE.zip` + independent extract | **PASS** | **2.99 MB**, `295` entries; zero `.env`, `node_modules`, or `Step 5` refs in registration forms |
+| Physical mobile camera testing (front/rear switch over HTTPS) | **NOT TESTED** | Hardware not attached; requires HTTPS or `localhost` on real device |
+| Live cPanel HTTPS deployment (`https://acesd.in`) | **NOT TESTED** | Out of scope per restrictions |
+
+
+## 20. Request 4 — Review Redesign, Direct PDF Acknowledgement, Tracking Privacy & Delayed Enrollment Number (2026-12-25)
+
+- **PHP Syntax Lint (`php -l`)**: **19/19 passed** (`functions/pdf_acknowledgement.php`, `application-acknowledgement.php`, `enroll.php`, `become-a-partner.php`, `track-application.php`, shared forms/modal, numbering/inquiry/certificate handlers, admin & institute student pages).
+- **Vite Production Build & Verification (`npm run build && npm run verify:build`)**: **Passed** (`1.28s`; `publicCss-Ckz9pS6d.css`, `publicJs-D6hYA6j0.js`, `shared-forms-CkOg3Pqv.js`, `adminCss-CNK6s1h0.css`, `adminJs-DxqmCEMn.js`, manifest & fonts verified).
+- **PHP/DB/Security Integration Suite (`test_request4.php`)**: **35/35 passed, 0 failed**
+  - PDF binary valid (`%PDF-1.4` .. `%%EOF`, `xref`, `DCTDecode` JPEG logo, `> 5KB`) for both student & partner acknowledgements.
+  - `application-acknowledgement.php` & `?download=1` return HTTP **403** without authorized submission session.
+  - Server-side unchecked `declaration_consent` rejected with exact message `"Please confirm the declaration before submitting your application."` for both student & partner forms.
+  - `track-application.php` starts empty on GET, ignores `?ref=`/`?reference_no=`, sets `Cache-Control: no-store`, displays privacy notice, and **never** exposes unmasked `full_name`, `mobile`, `email`, `address`, or `date_of_birth`.
+  - Enrollment Number Lifecycle: Stage 1 creates only `APP-YYYY-NNNN`; Stage 2 `acceptInquiry()` assigns permanent `registration_no` while leaving `students.enrollment_no === ''`, `student_courses.enrollment_no === ''`, `enr_no_unique === NULL`, and `enrollment_nos === []`; Stage 5 `allocateStudentAndEnrollmentNumbers()` assigns `ACE/YYYY/CODE/N`, preserves the same `registration_no`, and is idempotent (`enrollment_reused: true`) on repeat calls.
+  - Database counts and `reference_sequences` restored strictly to baseline after cleanup.
+- **Headless Chrome CDP Suite (`cdp_request4.mjs`)**: **18/18 passed, 0 failed**
+  - Verified 4-step wizard, dynamic Step 4 `Review Your Application` hero, unchecked declaration inline error + red card border + checkbox focus, instant clear on check, `become-a-partner.php` review & declaration, `track-application.php` empty initial state, top-level `<body>` success modal above sticky navbar, exact `Download Acknowledgement` / `Print Acknowledgement` labels, zero horizontal overflow across all 17 viewports (`320px–2560px` + `844×390`), dark mode toggle, zero uncaught JS exceptions, and zero console errors.
+- **Release Package (`create_release.ps1`)**: **`ACESD-FINAL-RELEASE.zip`** — **3.01 MB**, **296 entries**, required files verified, `.env` and reports excluded.
+- **Untested / Pending Hardware Checks**:
+  - Physical mobile device front/rear camera capture over trusted HTTPS LAN/domain (not testable inside headless CI).
+  - Live cPanel deployment & production email/PDF download verification.
+
+
+## 21. Request 5 — Acknowledgement PDF Root-Cause Fix, Official A4 Design & Student Actions Audit (2026-12-25)
+
+- **Root Cause Found (`storage/logs/app.log`)**: `Undefined constant "ROOT_PATH"` in `application-acknowledgement.php:41` (fixed to `BASE_PATH`); bonus fix in `track-application.php:187` (`phone` → `mobile` column on `institute_inquiries`); fixed `$publicShell['company']` keys across both pages.
+- **PHP Syntax Lint**: **4/4 passed**.
+- **Vite Build & Verify**: **Passed** (`1.34s`).
+- **Live HTTP PDF/Print/Security Suite (`test_request5.php`)**: **23/23 passed, 0 failed** (actual HTTP download with authorized session cookie for Student & Partner PDFs, HTTP `403` unauthorized, valid `%PDF-1.4..%%EOF` + `/DCTDecode` logo, official table print view, institute tracking POST masked, `Manage Course IDs` & `Edit IDs` removed).
+- **Visual PDF Review**: Verified rendered page 1 of generated `sample_student_ack.pdf` fits on 1 crisp A4 portrait page with flush-right reference, hairline details table, single-line next steps, and centered legal disclaimer.
+- **Release Package**: `ACESD-FINAL-RELEASE.zip` (**3.01 MB**, **296 entries**, zero `.env` or dev files).
+- Full details: [ACKNOWLEDGEMENT_PDF_FIX_REPORT.md](file:///e:/All-Projects/MY-PROJECTS/PHP-Projects/acesd-project/ACKNOWLEDGEMENT_PDF_FIX_REPORT.md).
+
+
+## 22. Request 6 — Smart Application Tracking, Unified Public Navbar & Registration Visibility (2026-12-25)
+
+- **PHP Syntax Lint (`php -l`)**: **8/8 passed**.
+- **Vite Production Build & Verify**: **Passed** (`1.81s`, `publicCss-Bx-rpDj6.css`, `publicJs-Byx1cpjG.js`).
+- **PHP Smart Tracking & Unified Navbar Suite (`test_request6.php`)**: **22/22 passed, 0 failed**
+  - Unified `public_header.php` + zero `#id` section links verified on `/index.php`, `/courses.php`, `/enroll.php`, `/become-a-partner.php`, `/track-application.php`, `/verify-certificate.php`, `/verify-institute.php`, `/student-login.php`, and `/verify/index.php`.
+  - `Register Student` is NOT hidden inside `Login / Account` dropdown; homepage hero highlights `Start Your Learning Journey` + primary `Register Student` CTA.
+  - Smart one-time `POST` handoff redirects `303` PRG (no ref in URL), auto-fills exact `APP-2026-0002` / `INST-2026-0001`, shows `"Your application reference has been filled automatically."`, does NOT auto-submit, consumes on first GET, blocks replay, and cannot download private acknowledgement PDF (HTTP `403`).
+  - Zero navbar in printed acknowledgement; zero inline `<script>` tags in `track-application.php`.
+- **Headless Chrome CDP Suite (`cdp_request6.mjs`)**: **10/10 passed, 0 failed**
+  - Desktop single row with 5 links + visible `Register Student`; mobile `320px` keeps `Register` (`aria-label="Register Student"`) + hamburger visible with zero overflow; drawer opens with 5 links and closes on Escape.
+  - Zero horizontal overflow across all 17 viewports (`320px–2560px` + `844×390`) on `/index.php`, `/courses.php`, `/verify-certificate.php`, and `/track-application.php`.
+  - Light/Dark mode toggle works cleanly; zero JS uncaught exceptions; zero browser console errors.
+- **Release Package**: `ACESD-FINAL-RELEASE.zip` — **3.01 MB**, **296 entries**, required files verified, `.env` and reports excluded.
+- Full details: [PUBLIC_NAVIGATION_AND_SMART_TRACKING_REPORT.md](file:///e:/All-Projects/MY-PROJECTS/PHP-Projects/acesd-project/PUBLIC_NAVIGATION_AND_SMART_TRACKING_REPORT.md).
+
+
+## 23. Request 7 — Modern Application Tracking Portal & Automatic Status Checking (2026-12-25)
+
+- **PHP Syntax Lint (`php -l`)**: Passed.
+- **Vite Production Build & Verify**: Passed (`1.13s`, `publicCss-CUj0bQa9.css`, `publicJs-BCTUzsZn.js`).
+- **PHP Auto-Check, Status & Security Suite (`test_request7.php`)**: **18/18 passed, 0 failed**.
+- **Headless Chrome CDP Suite (`cdp_request7.mjs`)**: **7/7 passed, 0 failed** (17 viewports `320px–2560px` + `844×390`, zero overflow, mobile Timeline-before-Info ordering, zero JS exceptions & zero console errors).
+- **Visual Inspection**: Confirmed crisp desktop, mobile, and dark-mode screenshots after fixing missing Lucide icons in `icons.js` and `.hidden` specificity in `tracking-portal.css`.
+- Full details: [APPLICATION_TRACKING_REDESIGN_REPORT.md](file:///e:/All-Projects/MY-PROJECTS/PHP-Projects/acesd-project/APPLICATION_TRACKING_REDESIGN_REPORT.md).
+
+
+## 24. Request 8 — Professional Application Tracking Modal Redesign (2026-12-25)
+
+- **PHP Syntax Lint (`php -l`)**: Passed.
+- **Vite Production Build & Verify**: Passed (`772ms`, `publicCss-C87AAS2W.css`, `shared-forms-DvH3rmGd.js`, `publicJs-DmmKe_fK.js`).
+- **PHP Tracking Modal & Data-Minimization Suite (`test_request8.php`)**: **12/12 passed, 0 failed** (empty GET with no modal/inline result, auto-open Pending modal matching `.acesd-success-modal`, zero DOB/Location/Address/Gender, refresh empty, multi-course student list, Partner modal hides Selected Courses & masks PII, Approved green / Rejected red exact headings, Not Found / Invalid Format warning modals, empty submit stays inline, HTTP `403` acknowledgement isolation).
+- **Headless Chrome CDP Suite (`cdp_request8.mjs`)**: **7/7 passed, 0 failed** (empty inline validation, modal at `<body>` above sticky navbar with body scroll locked + Courses/Institute/Copy Reference, **zero horizontal overflow across 17 viewports `320px–2560px` + `844×390`**, Escape closes & unlocks scroll, Try Again preserves ref & focuses input, zero JS exceptions & zero console errors).
+- **Visual Screenshot Inspection**: Reviewed rendered desktop light modal, desktop dark modal, mobile (`390×844`) modal, and `Application Not Found` warning modal.
+- **Release Package**: `ACESD-FINAL-RELEASE.zip` — **3.01 MB**, **296 entries**, `.env` and reports excluded.
+- Full details: [APPLICATION_TRACKING_MODAL_REPORT.md](file:///e:/All-Projects/MY-PROJECTS/PHP-Projects/acesd-project/APPLICATION_TRACKING_MODAL_REPORT.md).
+
+
+## 25. Compact Inline Application Tracking Page (2026-12-25)
+
+- **PHP Syntax Lint (`php -l track-application.php`)**: **PASS** (`No syntax errors detected`).
+- **Removed Modal / Inline Script Verification**: **PASS** (`0` leftover tracking modal references across `track-application.php`, `tracking-portal.css`, `public.js`, `shared-forms.js`; `0` inline `<script>` tags in `track-application.php`).
+- **Vite Production Build & Verify**: **PASS** (`1.08s`; `publicCss-CCkJTGlE.css` `182.91 KiB`, `publicJs-B5PQLjZA.js` `54.36 KiB`, `shared-forms-6yuS4A6f.js` `34.61 KiB`).
+- **PHP Functional & Security Suite (`test_compact_tracking.php`)**: **15/15 passed, 0 failed** (normal empty GET with zero modals/result cards, 303 PRG handoff, inline auto-lookup, strict PII masking, refresh empty, multi-course chips, partner hides Selected Courses, Approved/Rejected states, inline Not Found/Invalid/Empty with zero modals, Student & Partner success modals intact, HTTP `403` acknowledgement isolation, DB restored to baseline).
+- **Headless Chrome CDP Suite (`cdp_compact_tracking.mjs`)**: **7/8 passed, 1 failed** — `17/17` viewports `0px` horizontal overflow (`320px–2560px` + `844×390`), `noModal: true`, `horiz: true`, `hasCopy: true`, `hasChips: true`, zero JS exceptions/console errors. The 1 failing check was a hardcoded `cardH < 520` height threshold vs. actual rendered height **`563px`**.
+- **Visual Screenshot Inspection**: Inspected `compact_initial_desktop.png`, `compact_result_desktop.png`, `compact_result_dark.png`, `compact_result_mobile.png` (`390×844`), and `compact_notfound_desktop.png` — compact `563px` desktop card fits comfortably inside `1440×900` with navbar and search card, crisp horizontal stepper / vertical mobile timeline, clean dark mode, and inline `Application Not Found` warning card.
+- **Release Package**: `ACESD-FINAL-RELEASE.zip` — **`3.01 MB`** (`3,158,477 bytes`), **`296` entries**, `0` `.env` entries, `functions/pdf_acknowledgement.php` verified present, reports excluded.
+- **Pending Manual Checks**: Physical mobile HTTPS camera capture and live cPanel production deployment (`https://acesd.in`).
+- Full details: [COMPACT_APPLICATION_TRACKING_REPORT.md](file:///e:/All-Projects/MY-PROJECTS/PHP-Projects/acesd-project/COMPACT_APPLICATION_TRACKING_REPORT.md).

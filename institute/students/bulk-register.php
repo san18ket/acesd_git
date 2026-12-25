@@ -58,9 +58,11 @@ $validateParsedRows = static function (array $rawRows) use ($courseByCode): arra
             $errs[] = 'Course "' . ($r['course_code'] ?? '') . '" not authorized for this institute';
         }
 
-        $dupKey = ($course ? (int)$course['id'] : 0) . '|' . $email . '|' . $mobile;
+        // Allow siblings / different students to share a parent's email or mobile number.
+        // Only reject exact duplicate student+DOB+course combinations.
+        $dupKey = ($course ? (int)$course['id'] : 0) . '|' . strtolower($fullName) . '|' . $dob . '|' . $mobile;
         if (isset($seenKeys[$dupKey])) {
-            $errs[] = 'Duplicate row within CSV file';
+            $errs[] = 'Duplicate student row within CSV file';
         }
         $seenKeys[$dupKey] = true;
 
@@ -68,12 +70,15 @@ $validateParsedRows = static function (array $rawRows) use ($courseByCode): arra
             $chk = $pdo->prepare('
                 SELECT sc.`id` FROM `student_courses` sc
                 INNER JOIN `students` s ON s.`id` = sc.`student_id`
-                WHERE sc.`course_id` = :cid AND (LOWER(TRIM(s.`email`)) = :em OR s.`mobile` = :mb)
+                WHERE sc.`course_id` = :cid
+                  AND LOWER(TRIM(COALESCE(NULLIF(s.`full_name`, ""), s.`name`))) = LOWER(TRIM(:fn))
+                  AND s.`date_of_birth` = :dob
+                  AND (LOWER(TRIM(s.`email`)) = :em OR s.`mobile` = :mb)
                 LIMIT 1
             ');
-            $chk->execute([':cid' => (int)$course['id'], ':em' => $email, ':mb' => $mobile]);
+            $chk->execute([':cid' => (int)$course['id'], ':fn' => $fullName, ':dob' => $dob, ':em' => $email, ':mb' => $mobile]);
             if ($chk->fetch()) {
-                $errs[] = 'Student already enrolled in this course';
+                $errs[] = 'Exact matching student already enrolled in this course';
             }
         }
 

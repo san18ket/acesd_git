@@ -170,22 +170,22 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
             </div>
 
             <p class="mt-4 text-xs leading-relaxed text-[#74716c]">
-              Sign in with your registered email address and password to view your course enrollments and certificates.
+              Sign in with your unique Account Code (e.g. <code>ACC-2026-0001</code>), Student ID, or registered email address to view your course enrollments and certificates. If multiple student accounts share a parent email, use your Account Code or Student ID.
             </p>
 
             <!-- Login Form -->
             <form id="student-login-form" class="mt-5 space-y-4" novalidate>
               <div>
-                <label for="login-email" class="mb-1.5 block text-xs font-semibold text-[#171717]">Email Address</label>
+                <label for="login-email" class="mb-1.5 block text-xs font-semibold text-[#171717]">Account Code, Student ID, or Email</label>
                 <div class="relative">
                   <i data-lucide="mail" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#74716c]"></i>
                   <input
                     id="login-email"
                     name="email"
-                    type="email"
+                    type="text"
                     required
-                    autocomplete="email"
-                    placeholder="student@college.edu"
+                    autocomplete="username"
+                    placeholder="ACC-2026-0001 or student@example.com"
                     class="h-12 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] pr-3.5 pl-10 text-base text-[#171717] transition-colors focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -248,16 +248,16 @@ $isLoggedIn       = !empty($publicShell['publicConfig']['isAuthenticated']) && i
               </div>
 
               <form id="recovery-request-form" class="space-y-3" novalidate>
-                <p class="text-xs text-[#74716c]">Enter your registered email address to request a single-use password reset token.</p>
+                <p class="text-xs text-[#74716c]">Enter your unique Account Code, Student ID, or registered email address to request a single-use password reset token.</p>
                 <div>
-                  <label for="recovery-email" class="mb-1 block text-xs font-semibold text-[#171717]">Registered Email Address</label>
+                  <label for="recovery-email" class="mb-1 block text-xs font-semibold text-[#171717]">Account Code, Student ID, or Email</label>
                   <input
                     id="recovery-email"
                     name="email"
-                    type="email"
+                    type="text"
                     required
-                    autocomplete="email"
-                    placeholder="student@college.edu"
+                    autocomplete="username"
+                    placeholder="ACC-2026-0001 or student@example.com"
                     class="h-11 w-full rounded-xl border border-[#d9d6d0] bg-[#f8f7f3] px-3.5 text-base text-[#171717] focus:border-[#1C5973] focus:bg-white focus:outline-none"
                   />
                 </div>

@@ -1,6 +1,13 @@
 <?php
 $requiredPermission = 'students_view';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once INCLUDES_PATH . '/success_modal.php';
+
+$acceptedStudentFlash = null;
+if (isset($_SESSION['admin_stu_accepted_flash']) && is_array($_SESSION['admin_stu_accepted_flash'])) {
+    $acceptedStudentFlash = $_SESSION['admin_stu_accepted_flash'];
+    unset($_SESSION['admin_stu_accepted_flash']);
+}
 
 $canDeleteStudents = isMainAdminDeleteEnabled('students') && userCanAccess('students_manage');
 
@@ -736,10 +743,10 @@ foreach ($list['rows'] as $row) {
                                 <?php else:
                                     $firstCourse = $certData[0];
                                 ?>
-                                    <button type="button" class="course-dropdown-btn" onclick="openStudentCoursesModal(<?= $sid ?>, '<?= $escapedStuName ?>')" title="<?= htmlspecialchars(implode(', ', array_column($certData, 'course_name'))) ?>">
+                                    <a href="view.php?id=<?= $sid ?>" class="course-dropdown-btn" style="text-decoration:none;color:inherit;" title="<?= htmlspecialchars(implode(', ', array_column($certData, 'course_name'))) ?>">
                                         <span class="truncate max-w-[130px]"><?= htmlspecialchars($firstCourse['course_name']) ?></span>
                                         <span class="multi-count-pill">+<?= count($certData) - 1 ?></span>
-                                    </button>
+                                    </a>
                                 <?php endif; ?>
                             </td>
                             <td class="col-priority-3 text-xs text-slate-600"><?= htmlspecialchars($stu['registration_date'] ?? '—') ?></td>
@@ -755,7 +762,6 @@ foreach ($list['rows'] as $row) {
                                 <a href="view.php?id=<?= $sid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
                                 <?php if (userCanAccess('students_manage')): ?>
                                     <a href="edit.php?id=<?= $sid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Student</span></a>
-                                    <button type="button" class="action-dropdown-item view" onclick="openStudentCoursesModal(<?= $sid ?>, '<?= $escapedStuName ?>')"><i class="fas fa-id-card-clip"></i> <span>Manage Course IDs</span></button>
                                 <?php endif; ?>
                                 <?php if ($certify1): ?>
                                     <div class="action-dropdown-divider"></div>
@@ -900,7 +906,6 @@ foreach ($list['rows'] as $row) {
                                         <span class="course-pill-name truncate"><i class="fas fa-graduation-cap mr-1" style="color:#0284c7;"></i><?= htmlspecialchars($c['course_name']) ?></span>
                                         <div class="flex items-center gap-1">
                                             <span class="badge-cert-mini <?= $c['is_certified'] ? 'ok' : 'pending' ?>"><i class="fas <?= $c['is_certified'] ? 'fa-check-circle' : 'fa-clock' ?>"></i></span>
-                                            <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(<?= $sid ?>, <?= (int)$c['course_id'] ?>, '<?= $escapedStuName ?>', '<?= htmlspecialchars(addslashes($c['course_name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cReg), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cEnr), ENT_QUOTES) ?>')" title="Edit Reg & Enroll No"><i class="fas fa-pen"></i></button>
                                         </div>
                                     </div>
                                     <div class="course-num-stack">
@@ -910,7 +915,7 @@ foreach ($list['rows'] as $row) {
                                         </div>
                                         <div class="course-id-line">
                                             <span class="course-id-label">Enroll No:</span>
-                                            <span class="course-id-val font-mono <?= empty($cEnr) ? 'unassigned' : '' ?>"><?= htmlspecialchars($cEnr ?: 'Not set') ?></span>
+                                            <span class="course-id-val font-mono <?= empty($cEnr) ? 'unassigned' : '' ?>" title="Assigned when certificate is generated"><?= htmlspecialchars($cEnr ?: 'Not Assigned') ?></span>
                                         </div>
                                     </div>
                                 </div>
@@ -940,16 +945,15 @@ foreach ($list['rows'] as $row) {
                                             </select>
                                         </div>
                                         <span class="multi-count-pill"><?= count($certData) ?></span>
-                                        <button type="button" class="btn-edit-num" onclick="openEditActiveCourse(<?= $sid ?>, '<?= $escapedStuName ?>', 'mob')" title="Edit Reg & Enroll No"><i class="fas fa-pen"></i></button>
                                     </div>
                                     <div class="course-num-stack" id="course-num-stack-mob-<?= $sid ?>">
                                         <div class="course-id-line">
                                             <span class="course-id-label">Reg No:</span>
-                                            <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-mob-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not set') ?></span>
+                                            <span class="course-id-val <?= empty($fReg) ? 'unassigned' : '' ?>" id="active-reg-mob-<?= $sid ?>"><?= htmlspecialchars($fReg ?: 'Not Assigned') ?></span>
                                         </div>
                                         <div class="course-id-line">
                                             <span class="course-id-label">Enroll No:</span>
-                                            <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-mob-<?= $sid ?>"><?= htmlspecialchars($fEnr ?: 'Not set') ?></span>
+                                            <span class="course-id-val font-mono <?= empty($fEnr) ? 'unassigned' : '' ?>" id="active-enr-mob-<?= $sid ?>" title="Assigned when certificate is generated"><?= htmlspecialchars($fEnr ?: 'Not Assigned') ?></span>
                                         </div>
                                     </div>
                                 </div>
@@ -961,7 +965,6 @@ foreach ($list['rows'] as $row) {
                             <a href="view.php?id=<?= $sid ?>" class="action-dropdown-item view"><i class="fas fa-eye"></i> <span>View Profile</span></a>
                             <?php if (userCanAccess('students_manage')): ?>
                                 <a href="edit.php?id=<?= $sid ?>" class="action-dropdown-item edit"><i class="fas fa-pen"></i> <span>Edit Student</span></a>
-                                <button type="button" class="action-dropdown-item view" onclick="openStudentCoursesModal(<?= $sid ?>, '<?= $escapedStuName ?>')"><i class="fas fa-id-card-clip"></i> <span>Manage Course IDs</span></button>
                             <?php endif; ?>
                             <?php if ($certify1): ?>
                                 <div class="action-dropdown-divider"></div>
@@ -1161,10 +1164,7 @@ function openCoursePortal(btn) {
 
     document.getElementById('coursePortalTitle').innerHTML = `
         <div class="flex items-center justify-between">
-            <span class="truncate" style="max-width:210px;">${sname ? sname + ' — Courses' : 'Enrolled Courses'}</span>
-            <button type="button" class="btn-manage-all-num" onclick="openStudentCoursesModal(${sid}, '${esc(sname)}');closeAllPortals();">
-                <i class="fas fa-pen-to-square mr-1"></i>Edit IDs
-            </button>
+            <span class="truncate" style="max-width:240px;">${sname ? sname + ' — Courses' : 'Enrolled Courses'}</span>
         </div>`;
 
     const items = document.getElementById('coursePortalItems');
@@ -1185,8 +1185,8 @@ function openCoursePortal(btn) {
                     <span class="portal-num-badge" title="Course Registration No">
                         <strong>Reg:</strong> ${c.reg ? c.reg : '<span class="text-slate-400">Not set</span>'}
                     </span>
-                    <span class="portal-num-badge font-mono" title="Course Enrollment No">
-                        <strong>Enr:</strong> ${c.enr ? c.enr : '<span class="text-slate-400">Not set</span>'}
+                    <span class="portal-num-badge font-mono" title="Assigned when certificate is generated">
+                        <strong>Enr:</strong> ${c.enr ? c.enr : '<span class="text-slate-400">Not Assigned</span>'}
                     </span>
                 </div>
                 <div class="flex items-center gap-1">
@@ -1198,9 +1198,6 @@ function openCoursePortal(btn) {
                             <i class="fas fa-file-certificate"></i> View Cert
                         </a>`
                     }
-                    <button type="button" class="portal-action-link pal-edit" onclick="openEditNumbersModal(${sid}, ${c.id}, '${esc(sname)}', '${esc(c.name)}', '${esc(c.reg||'')}', '${esc(c.enr||'')}');closeAllPortals();">
-                        <i class="fas fa-pen"></i> Edit IDs
-                    </button>
                 </div>
             </div>
         `).join('');
@@ -1225,11 +1222,7 @@ function openActionPortal(btn) {
         </a>
         <a href="${a.editUrl}" class="ap-item">
             <span class="ap-icon ap-icon-edit"><i class="fas fa-pen"></i></span> Edit Student
-        </a>
-        <div class="ap-divider"></div>
-        <button type="button" class="ap-item" onclick="openStudentCoursesModal(${a.sid},'${esc(a.name)}');closeAllPortals();">
-            <span class="ap-icon" style="background:#e0f2fe;color:#0284c7;"><i class="fas fa-id-card-clip"></i></span> Manage Course IDs
-        </button>`;
+        </a>`;
 
     // Single-course certify
     if (a.certify1) {
@@ -1526,19 +1519,16 @@ function refreshStudentRowCell(studentId) {
                                 <span class="badge-cert-mini ${c.is_certified ? 'ok' : 'pending'}" title="${c.is_certified ? 'Certified' : 'Pending'}">
                                     <i class="fas ${c.is_certified ? 'fa-check-circle' : 'fa-clock'}"></i>
                                 </span>
-                                <button type="button" class="btn-edit-num" onclick="openEditNumbersModal(${studentId}, ${c.course_id}, '', '${esc(c.course_name)}', '${esc(cReg)}', '${esc(cEnr)}')" title="Edit Reg & Enroll No">
-                                    <i class="fas fa-pen"></i>
-                                </button>
                             </div>
                         </div>
                         <div class="course-num-stack">
                             <div class="course-id-line" title="Registration No.">
                                 <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
-                                <span class="course-id-val ${!cReg ? 'unassigned' : ''}">${esc(cReg || 'Not set')}</span>
+                                <span class="course-id-val ${!cReg ? 'unassigned' : ''}">${esc(cReg || 'Not Assigned')}</span>
                             </div>
-                            <div class="course-id-line" title="Enrollment No.">
+                            <div class="course-id-line" title="Assigned when certificate is generated">
                                 <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
-                                <span class="course-id-val font-mono ${!cEnr ? 'unassigned' : ''}">${esc(cEnr || 'Not set')}</span>
+                                <span class="course-id-val font-mono ${!cEnr ? 'unassigned' : ''}">${esc(cEnr || 'Not Assigned')}</span>
                             </div>
                         </div>
                     </div>`;
@@ -1580,21 +1570,16 @@ function refreshStudentRowCell(studentId) {
                                 <span id="course-cert-badge-${studentId}" class="badge-cert-mini ${active.is_certified ? 'ok' : 'pending'}" title="${active.is_certified ? 'Certified' : 'Pending'}">
                                     <i class="fas ${active.is_certified ? 'fa-check-circle' : 'fa-clock'}"></i>
                                 </span>
-                                <button type="button" class="btn-edit-num" id="btn-edit-selected-${studentId}"
-                                    onclick="openEditActiveCourse(${studentId}, '')"
-                                    title="Edit Reg & Enroll No for selected course">
-                                    <i class="fas fa-pen"></i>
-                                </button>
                             </div>
                         </div>
                         <div class="course-num-stack" id="course-num-stack-${studentId}">
                             <div class="course-id-line" title="Registration No.">
                                 <span class="course-id-label"><i class="fas fa-id-badge text-slate-400" style="font-size:.6rem;"></i> Reg No:</span>
-                                <span class="course-id-val ${!activeReg ? 'unassigned' : ''}" id="active-reg-${studentId}">${esc(activeReg || 'Not set')}</span>
+                                <span class="course-id-val ${!activeReg ? 'unassigned' : ''}" id="active-reg-${studentId}">${esc(activeReg || 'Not Assigned')}</span>
                             </div>
-                            <div class="course-id-line" title="Enrollment No.">
+                            <div class="course-id-line" title="Assigned when certificate is generated">
                                 <span class="course-id-label"><i class="fas fa-hashtag text-slate-400" style="font-size:.6rem;"></i> Enroll No:</span>
-                                <span class="course-id-val font-mono ${!activeEnr ? 'unassigned' : ''}" id="active-enr-${studentId}">${esc(activeEnr || 'Not set')}</span>
+                                <span class="course-id-val font-mono ${!activeEnr ? 'unassigned' : ''}" id="active-enr-${studentId}">${esc(activeEnr || 'Not Assigned')}</span>
                             </div>
                         </div>
                     </div>`;
@@ -1700,5 +1685,57 @@ window.addEventListener('scroll', closeAllPortals, true);
     }
 });
 </script>
+<?php
+if (is_array($acceptedStudentFlash)) {
+    $accEnrList = [];
+    foreach ((array)($acceptedStudentFlash['enrollment_nos'] ?? []) as $enrRow) {
+        $ev = trim((string)($enrRow['enrollment_no'] ?? ''));
+        if ($ev !== '') {
+            $accEnrList[] = $ev;
+        }
+    }
+    $accCourses = array_filter(array_map('strval', (array)($acceptedStudentFlash['courses'] ?? [])));
+    $accDetails = [
+        ['label' => 'Student Name', 'value' => (string)($acceptedStudentFlash['full_name'] ?? '')],
+        ['label' => 'Registration No.', 'value' => (string)($acceptedStudentFlash['registration_no'] ?? '—'), 'mono' => true],
+    ];
+    if (!empty($accEnrList)) {
+        $accDetails[] = ['label' => 'Enrollment No.', 'value' => implode(', ', $accEnrList), 'mono' => true, 'wide' => true];
+    }
+    $accDetails[] = ['label' => 'Course(s)', 'value' => !empty($accCourses) ? implode(', ', $accCourses) : '—', 'wide' => true];
+    $accDetails[] = ['label' => 'Institute', 'value' => (string)($acceptedStudentFlash['centre_label'] ?? 'Direct Registration — ACESD'), 'wide' => true];
+    $accActions = [
+        ['label' => 'Done — All Students', 'variant' => 'secondary', 'close' => true],
+    ];
+    if (!empty($acceptedStudentFlash['is_add'])) {
+        $accActions[] = ['label' => 'Add Another', 'url' => adminUrl('students/add.php'), 'variant' => 'secondary'];
+    }
+    $accStuDbId = (int)($acceptedStudentFlash['student_db_id'] ?? 0);
+    if ($accStuDbId > 0) {
+        $accActions[] = ['label' => 'View Student Profile', 'url' => adminUrl('students/view.php?id=' . $accStuDbId), 'variant' => 'primary'];
+    }
+    $accNote = !empty($accEnrList)
+        ? 'Registration and enrollment numbers have been linked permanently to this student profile.'
+        : 'The permanent Registration Number has been generated automatically. The Enrollment Number will be assigned when the certificate is generated.';
+    if (!empty($acceptedStudentFlash['duplicate_warning'])) {
+        $accNote .= ' ' . (string)$acceptedStudentFlash['duplicate_warning'];
+    }
+    echo renderRegistrationSuccessModal([
+        'id'          => 'admin-stu-accepted-modal',
+        'open'        => true,
+        'kicker'      => (string)($acceptedStudentFlash['kicker'] ?? 'Enrollment Confirmed'),
+        'title'       => (string)($acceptedStudentFlash['title'] ?? 'Student Accepted Successfully!'),
+        'message'     => 'Official student record created for ' . (string)($acceptedStudentFlash['full_name'] ?? 'student') . '.',
+        'ref_label'   => 'Student ID',
+        'ref_value'   => (string)($acceptedStudentFlash['student_id'] ?? ''),
+        'photo_url'   => (string)($acceptedStudentFlash['photo_url'] ?? ''),
+        'status_text' => (string)($acceptedStudentFlash['status_text'] ?? 'Active Student'),
+        'status_tone' => 'green',
+        'details'     => $accDetails,
+        'note'        => $accNote,
+        'actions'     => $accActions,
+    ]);
+}
+?>
 </body>
 </html>

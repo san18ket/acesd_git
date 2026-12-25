@@ -98,21 +98,28 @@ $courseViewItems = buildCourseCardItems($activeCourses);
                 <?= e($heroDesc !== '' ? $heroDesc : 'Live interactive Computer Science tuition, hands-on coding labs, structured syllabuses, and QR-verifiable certificates issued under official ACESD records.') ?>
               </p>
 
+              <p class="mt-4 text-xs font-bold tracking-[0.08em] text-[#1C5973] uppercase">
+                Start Your Learning Journey
+              </p>
+              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+                Register for your preferred course and take the next step towards professional certification.
+              </p>
+
               <!-- Primary & Secondary Actions -->
-              <div class="mt-5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-6 sm:gap-3">
+              <div class="mt-4 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-5 sm:gap-3">
+                <a
+                  href="<?= e(appUrl('enroll.php')) ?>"
+                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(11,31,58,0.52)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1C5973] min-[420px]:w-auto sm:text-[15px]"
+                >
+                  <i data-lucide="user-plus" class="size-4"></i>
+                  <span>Register Student</span>
+                </a>
                 <a
                   href="<?= e(appUrl('courses.php')) ?>"
-                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1C5973] to-[#2B82A4] px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(28,89,115,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 min-[420px]:w-auto sm:text-[15px]"
+                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0B1F3A] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1C5973] hover:text-[#1C5973] min-[420px]:w-auto sm:text-[15px]"
                 >
                   <span>Explore Courses</span>
                   <i data-lucide="arrow-right" class="size-4"></i>
-                </a>
-                <a
-                  href="<?= e(appUrl('enroll.php')) ?>"
-                  class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0B1F3A] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#ff7a2f] hover:text-[#ff7a2f] min-[420px]:w-auto sm:text-[15px]"
-                >
-                  <i data-lucide="graduation-cap" class="size-4 text-[#ff7a2f]"></i>
-                  <span>Register Student</span>
                 </a>
               </div>
 

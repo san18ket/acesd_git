@@ -174,11 +174,12 @@ if ($method === 'POST') {
             }
 
             $errors = [];
-            $centreId = (int)($body['centre_id'] ?? 0);
-            $courseId = (int)($body['course_id'] ?? 0);
-            $fullName = trim((string)($body['full_name'] ?? ''));
-            $email    = strtolower(trim((string)($body['email'] ?? '')));
-            $mobile   = (string)preg_replace('/[^0-9]/', '', (string)($body['mobile'] ?? ''));
+            $rawCentre = trim((string)($body['centre_id'] ?? ''));
+            $centreId  = ($rawCentre !== '' && ctype_digit($rawCentre)) ? (int)$rawCentre : -1;
+            $courseId  = (int)($body['course_id'] ?? 0);
+            $fullName  = trim((string)($body['full_name'] ?? ''));
+            $email     = strtolower(trim((string)($body['email'] ?? '')));
+            $mobile    = (string)preg_replace('/[^0-9]/', '', (string)($body['mobile'] ?? ''));
             if (strlen($mobile) === 12 && str_starts_with($mobile, '91')) {
                 $mobile = substr($mobile, 2);
             } elseif (strlen($mobile) === 11 && str_starts_with($mobile, '0')) {
@@ -192,15 +193,17 @@ if ($method === 'POST') {
             $pincode = trim((string)($body['pincode'] ?? ''));
             $consent = !empty($body['declaration_consent']);
 
-            if ($centreId <= 0) {
-                $errors['centre_id'] = 'Please select an Authorized Training Institute.';
+            $isDirectAcesd = false;
+            if ($rawCentre === '' || $centreId < 0) {
+                $errors['centre_id'] = 'Please select Direct Registration — ACESD or an Authorized Training Institute.';
+            } elseif ($centreId === 0) {
+                $isDirectAcesd = true;
             } else {
                 $centre = getCentreById($centreId);
                 if (
                     !$centre
                     || ($centre['centre_type'] ?? '') !== 'authorised_centre'
-                    || ($centre['ownership_type'] ?? '') !== 'external_partner'
-                    || ($centre['auth_status'] ?? '') !== 'active'
+                    || ($centre['auth_status'] ?? 'active') !== 'active'
                     || (int)($centre['status'] ?? 0) !== 1
                 ) {
                     $errors['centre_id'] = 'The selected training institute is not active or authorized.';
@@ -208,8 +211,8 @@ if ($method === 'POST') {
             }
 
             if ($courseId <= 0) {
-                $errors['course_id'] = 'Please select a valid authorized course.';
-            } elseif ($centreId > 0 && empty($errors['centre_id']) && !isCourseAuthorizedForInstitute($centreId, $courseId)) {
+                $errors['course_id'] = 'Please select a valid course.';
+            } elseif (!$isDirectAcesd && $centreId > 0 && empty($errors['centre_id']) && !isCourseAuthorizedForInstitute($centreId, $courseId)) {
                 $errors['course_id'] = 'This course is not authorized for the selected institute.';
             }
 
@@ -260,7 +263,7 @@ if ($method === 'POST') {
                 'city'                => $city,
                 'state'               => $state,
                 'pincode'             => $pincode,
-                'centre_id'           => $centreId,
+                'centre_id'           => $isDirectAcesd ? 0 : $centreId,
                 'registration_source' => 'self',
                 'course_ids'          => [$courseId],
                 'idempotency_key'     => (string)($body['idempotency_key'] ?? ''),
@@ -274,9 +277,11 @@ if ($method === 'POST') {
                 'application_no'      => (string)$res['application_no'],
                 'inquiry_id'          => (int)$res['inquiry_id'],
                 'registration_source' => 'self',
-                'centre_id'           => $centreId,
+                'centre_id'           => $isDirectAcesd ? 0 : $centreId,
+                'is_direct'           => $isDirectAcesd,
                 'idempotent'          => !empty($res['idempotent']),
-            ], 'Self-registration inquiry submitted to the selected institute.', 201);
+                'duplicate_warning'   => (string)($res['duplicate_warning'] ?? ''),
+            ], $isDirectAcesd ? 'Direct student registration inquiry submitted to ACESD Main Admin.' : 'Student registration inquiry submitted to the selected institute.', 201);
             break;
 
         case 'institute_registration':

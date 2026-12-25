@@ -158,6 +158,7 @@ $functionModules = [
     'certificate_requests.php',
     'institute_payments.php',
     'record_deletion.php',
+    'face_verification.php',
 ];
 
 foreach ($functionModules as $moduleFile) {

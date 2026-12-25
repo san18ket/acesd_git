@@ -1,6 +1,16 @@
 <?php
 $requiredPermission = 'centres_manage';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once INCLUDES_PATH . '/success_modal.php';
+
+$approvedCredsData = null;
+$rawApprovedCreds = flashGet('inst_approved_credentials');
+if (is_string($rawApprovedCreds) && $rawApprovedCreds !== '') {
+    $decCreds = json_decode($rawApprovedCreds, true);
+    if (is_array($decCreds)) {
+        $approvedCredsData = $decCreds;
+    }
+}
 
 $canDeleteInstitutes = isMainAdminDeleteEnabled('institutes') && userCanAccess('centres_manage');
 
@@ -324,6 +334,19 @@ $renderCentreDeleteAction = static function (int $lid, array $loc, bool $isAuthL
         ],
         'actions'     => '<a href="applications.php" class="btn btn-outline"><i class="fa-solid fa-file-signature"></i><span>Applications</span></a><a href="add.php" class="btn btn-primary"><i class="fa-solid fa-plus"></i><span>Add Institute</span></a>',
     ]) ?>
+
+    <?php if (is_array($approvedCredsData)): ?>
+        <div class="alert rounded-2xl mb-3" style="border:1px solid #86efac;background:#f0fdf4;color:#14532d;padding:14px 18px;">
+            <div class="font-bold text-sm mb-1"><i class="fas fa-key mr-1.5"></i>One-Time Institute Portal Login Credentials (Save Securely)</div>
+            <div class="text-xs flex flex-wrap gap-x-6 gap-y-1">
+                <span><strong>Institute:</strong> <?= e((string)($approvedCredsData['centre_name'] ?? '')) ?></span>
+                <span><strong>Centre Code:</strong> <code class="font-mono font-bold"><?= e((string)($approvedCredsData['centre_code'] ?? '')) ?></code></span>
+                <span><strong>Username:</strong> <code class="font-mono font-bold"><?= e((string)($approvedCredsData['username'] ?? '')) ?></code></span>
+                <span><strong>Temporary Password:</strong> <code class="font-mono font-bold"><?= e((string)($approvedCredsData['temp_password'] ?? '')) ?></code></span>
+            </div>
+            <div class="text-[11px] text-emerald-800 mt-1">This temporary password is shown only once to authorized Main Admin staff and is never displayed publicly.</div>
+        </div>
+    <?php endif; ?>
 
     <?php if ($flashSuccess): ?>
         <div class="alert alert-success alert-dismissible rounded-2xl mb-3"><?= e($flashSuccess) ?><button type="button" class="btn-close" data-alert-dismiss aria-label="Close"></button></div>
@@ -730,5 +753,31 @@ $renderCentreDeleteAction = static function (int $lid, array $loc, bool $isAuthL
         }
     });
     </script>
+<?php
+if (is_array($approvedCredsData)) {
+    $apprCentreId = (int)($approvedCredsData['centre_id'] ?? 0);
+    $apprActions  = [['label' => 'Done', 'variant' => 'secondary', 'close' => true]];
+    if ($apprCentreId > 0) {
+        $apprActions[] = ['label' => 'View Institute Profile', 'url' => adminUrl('centres/details.php?id=' . $apprCentreId), 'variant' => 'primary'];
+    }
+    echo renderRegistrationSuccessModal([
+        'id'          => 'admin-inst-approved-modal',
+        'open'        => true,
+        'kicker'      => 'Partner Authorized',
+        'title'       => 'Institute Approved Successfully!',
+        'message'     => (string)($approvedCredsData['centre_name'] ?? 'The institute') . ' is now an Authorized Training Institute.',
+        'ref_label'   => 'Centre Code',
+        'ref_value'   => (string)($approvedCredsData['centre_code'] ?? ''),
+        'status_text' => 'Authorized',
+        'status_tone' => 'green',
+        'details'     => [
+            ['label' => 'Institute Name', 'value' => (string)($approvedCredsData['centre_name'] ?? ''), 'wide' => true],
+            ['label' => 'Authorization Ref.', 'value' => (string)($approvedCredsData['authorization_ref'] ?? '—'), 'mono' => true, 'wide' => true],
+        ],
+        'note'        => 'Portal login credentials are shown securely in the one-time notice banner on this page for authorized delivery only.',
+        'actions'     => $apprActions,
+    ]);
+}
+?>
 </body>
 </html>

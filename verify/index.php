@@ -30,7 +30,7 @@ if (!headers_sent()) {
     header('Referrer-Policy: no-referrer');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
 }
 
 $state    = 'unavailable';
@@ -55,7 +55,7 @@ try {
         header('Referrer-Policy: no-referrer');
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
-        header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
     }
 
     $verifiedAtDisplay = date('d M Y, h:i A T');
@@ -97,6 +97,13 @@ try {
         $httpCode = (int)($result['http_code'] ?? 503);
         $cert     = is_array($result['certificate'] ?? null) ? $result['certificate'] : null;
     }
+
+    // Server-side face verification eligibility gate:
+    // Completely hidden (zero markup, zero scripts, zero empty cards) whenever ineligible or unapproved.
+    $faceVerEligibility = function_exists('getCertificateFaceVerificationEligibilityByToken')
+        ? getCertificateFaceVerificationEligibilityByToken($rawToken, $state)
+        : ['eligible' => false, 'reason' => 'disabled'];
+    $showFaceVerification = !empty($faceVerEligibility['eligible']);
 } catch (Throwable $ex) {
     if (function_exists('logAppError')) {
         logAppError('Digital verification portal error: ' . $ex->getMessage());
@@ -154,6 +161,7 @@ $officialWebsiteHref = (defined('APP_URL') && str_starts_with(APP_URL, 'https://
   <?php if ($orgLogo !== ''): ?>
   <link rel="icon" href="<?= $e($orgLogo) ?>" />
   <?php endif; ?>
+  <?= renderViteAssets(['assets/src/css/public.css', 'assets/src/js/public.js']) ?>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -723,19 +731,17 @@ $officialWebsiteHref = (defined('APP_URL') && str_starts_with(APP_URL, 'https://
   </style>
 </head>
 <body>
-  <header class="v-header">
-    <div class="v-header-inner">
-      <?php if ($orgLogo !== ''): ?>
-      <div class="v-logo-wrap">
-        <img src="<?= $e($orgLogo) ?>" alt="<?= $e($orgName) ?> Logo" width="38" height="38" />
-      </div>
-      <?php endif; ?>
-      <div class="v-brand-text">
-        <p class="v-brand-name"><?= $e($orgName) ?></p>
-        <p class="v-brand-sub"><?= $e($displayOrgFull) ?></p>
-      </div>
-    </div>
-  </header>
+  <?php
+    $activePublicPage = 'verify-certificate';
+    $publicShell = [
+        'siteName'     => $orgName,
+        'logoAssetUrl' => $orgLogo,
+        'enrollHref'   => appUrl('enroll.php'),
+        'company'      => ['name' => $orgName, 'email' => $contactEmail, 'mobile' => $contactPhone, 'address' => '', 'websites' => []],
+        'publicConfig' => ['isAuthenticated' => false, 'csrfToken' => ''],
+    ];
+    require INCLUDES_PATH . '/public_header.php';
+  ?>
 
   <main class="v-main" id="main-content">
     <?php if ($state === 'valid' && is_array($cert)): ?>
@@ -806,6 +812,13 @@ $officialWebsiteHref = (defined('APP_URL') && str_starts_with(APP_URL, 'https://
             </div>
           </dl>
         </section>
+
+        <?php
+          // Mandatory Biometric Gate & Conditional Hide:
+          // When $showFaceVerification is false (missing/invalid/placeholder photo, invalid/revoked cert,
+          // disabled by admin, missing consent, or provider not yet approved/configured), render NOTHING.
+          // No placeholder card, no "Photo unavailable" message, no disabled button, no camera scripts.
+        ?>
 
         <footer class="v-card-footer">
           <div class="v-meta-row">

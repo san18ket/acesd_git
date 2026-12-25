@@ -2,6 +2,13 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once INCLUDES_PATH . '/success_modal.php';
+
+$instAcceptedFlash = null;
+if (isset($_SESSION['inst_stu_accepted_flash']) && is_array($_SESSION['inst_stu_accepted_flash'])) {
+    $instAcceptedFlash = $_SESSION['inst_stu_accepted_flash'];
+    unset($_SESSION['inst_stu_accepted_flash']);
+}
 
 $canDeleteInstStudents = isInstituteDeleteEnabled(INSTITUTE_CENTRE_ID, 'students') && !instituteIsReadOnly();
 
@@ -536,5 +543,45 @@ $stuQueryParams = array_merge($ctxParam, ['status' => $status, 'source' => $sour
         }
     });
     </script>
+<?php
+if (is_array($instAcceptedFlash)) {
+    $enrVals = [];
+    foreach ((array)($instAcceptedFlash['enrollment_nos'] ?? []) as $er) {
+        if (!empty($er['enrollment_no'])) {
+            $enrVals[] = (string)$er['enrollment_no'];
+        }
+    }
+    $instStuCourses = array_filter(array_map('strval', (array)($instAcceptedFlash['courses'] ?? [])));
+    $instAccActions = [
+        ['label' => 'Done — All Students', 'variant' => 'secondary', 'close' => true],
+    ];
+    $instStuDbId = (int)($instAcceptedFlash['student_db_id'] ?? 0);
+    if ($instStuDbId > 0) {
+        $instAccActions[] = ['label' => 'View Student Profile', 'url' => instituteUrl('students/view.php?id=' . $instStuDbId), 'variant' => 'primary'];
+    }
+    echo renderRegistrationSuccessModal([
+        'id'          => 'inst-stu-accepted-modal',
+        'open'        => true,
+        'kicker'      => (string)($instAcceptedFlash['kicker'] ?? 'Enrollment Confirmed'),
+        'title'       => (string)($instAcceptedFlash['title'] ?? 'Student Accepted Successfully!'),
+        'message'     => 'Student enrolled successfully under ' . (string)($__instCentre['centre_name'] ?? 'your institute') . '.',
+        'ref_label'   => 'Student ID',
+        'ref_value'   => (string)($instAcceptedFlash['student_id'] ?? ''),
+        'photo_url'   => (string)($instAcceptedFlash['photo_url'] ?? ''),
+        'status_text' => (string)($instAcceptedFlash['status_text'] ?? 'Active Student'),
+        'status_tone' => 'green',
+        'details'     => array_values(array_filter([
+            ['label' => 'Student Name', 'value' => (string)($instAcceptedFlash['full_name'] ?? '')],
+            ['label' => 'Registration No.', 'value' => (string)($instAcceptedFlash['registration_no'] ?? '—'), 'mono' => true],
+            !empty($enrVals) ? ['label' => 'Enrollment No.', 'value' => implode(', ', $enrVals), 'mono' => true, 'wide' => true] : null,
+            ['label' => 'Course(s)', 'value' => !empty($instStuCourses) ? implode(', ', $instStuCourses) : '—', 'wide' => true],
+        ])),
+        'note'        => !empty($enrVals)
+            ? 'Registration and enrollment numbers are linked permanently to this student.'
+            : 'Registration number was generated automatically. Enrollment number will be assigned when the certificate is generated.',
+        'actions'     => $instAccActions,
+    ]);
+}
+?>
 </body>
 </html>

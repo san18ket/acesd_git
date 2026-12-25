@@ -20,9 +20,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $inqId > 0) {
                 INSTITUTE_CENTRE_ID
             );
             if (!empty($res['success'])) {
-                flashSet('inst_stu_ok', 'Inquiry accepted! Student moved to All Students (Student ID: ' . $res['student_id'] . ').');
-                $newStudentDbId = (int)($res['student_db_id'] ?? 0);
-                header('Location: ' . ($newStudentDbId > 0 ? instituteUrl('students/view.php?id=' . $newStudentDbId) : instituteUrl('students/index.php')));
+                $_SESSION['inst_stu_accepted_flash'] = [
+                    'title'           => 'Student Accepted Successfully!',
+                    'kicker'          => 'Enrollment Confirmed',
+                    'student_db_id'   => (int)($res['student_db_id'] ?? 0),
+                    'student_id'      => (string)($res['student_id'] ?? ''),
+                    'application_no'  => (string)($res['application_no'] ?? ''),
+                    'full_name'       => (string)($res['full_name'] ?? ''),
+                    'registration_no' => (string)($res['registration_no'] ?? ''),
+                    'enrollment_nos'  => (array)($res['enrollment_nos'] ?? []),
+                    'courses'         => (array)($res['courses'] ?? []),
+                    'centre_label'    => (string)($res['centre_label'] ?? ''),
+                    'photo_url'       => !empty($res['profile_photo']) ? instituteUrl('students/photo.php?student_id=' . (int)$res['student_db_id']) : '',
+                    'status_text'     => 'Active Student',
+                ];
+                header('Location: ' . instituteUrl('students/index.php'));
                 exit;
             }
             flashSet('inst_inq_view_err', (string)($res['message'] ?? 'Unable to accept inquiry.'));
@@ -365,6 +377,7 @@ $flashErr = flashGet('inst_inq_view_err');
                 <div class="modal-body space-y-3 text-xs">
                     <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
                         Approve admission inquiry <strong><?= e($inq['application_no'] ?: ('INQ-' . $inqId)) ?></strong> for <strong><?= e($inq['full_name']) ?></strong> and enroll under your institute.
+                        <div class="mt-1 text-sky-800 font-semibold">Registration number will be generated automatically. Enrollment number will be assigned when the certificate is generated.</div>
                     </div>
                     <div>
                         <label class="form-label text-xs font-semibold">Batch Name / Code (Optional)</label>

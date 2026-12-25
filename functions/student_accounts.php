@@ -217,11 +217,12 @@ function verifyStudentEmailToken(string $rawToken): array
     }
 }
 
-function requestStudentPasswordReset(string $email): array
+function requestStudentPasswordReset(string $emailOrIdentifier): array
 {
-    $norm    = normalizeStudentEmail($email);
-    $generic = 'If an active student account matches that email address, reset instructions have been issued.';
-    if ($norm === '' || !validateEmail($norm)) {
+    $raw     = trim($emailOrIdentifier);
+    $norm    = normalizeStudentEmail($raw);
+    $generic = 'If an active student account matches those details, reset instructions have been issued.';
+    if ($norm === '') {
         return ['success' => true, 'message' => $generic];
     }
 
@@ -231,14 +232,37 @@ function requestStudentPasswordReset(string $email): array
     }
     recordAuthFailure($attemptsKey, 'student_reset', 300);
 
-    $account = getStudentAccountByEmail($norm);
-    if (!$account || $account['status'] === 'suspended') {
+    $pdo     = getPdo();
+    $account = null;
+    if (str_contains($norm, '@')) {
+        // Guard against ambiguous shared email across multiple student accounts: never reset the wrong account
+        $stmt = $pdo->prepare('SELECT `id`, `email`, `status` FROM `student_accounts` WHERE `email` = :email LIMIT 2');
+        $stmt->execute([':email' => $norm]);
+        $matches = $stmt->fetchAll();
+        if (count($matches) === 1) {
+            $account = $matches[0];
+        }
+    } else {
+        // Unambiguous lookup by unique Account Code (ACC-...) or linked Student ID (STU-...)
+        $stmt = $pdo->prepare('
+            SELECT sa.`id`, sa.`email`, sa.`status`
+            FROM `student_accounts` sa
+            LEFT JOIN `students` s ON s.`id` = sa.`student_id`
+            WHERE UPPER(sa.`account_code`) = UPPER(:id1)
+               OR UPPER(COALESCE(s.`student_id`, "")) = UPPER(:id2)
+            LIMIT 1
+        ');
+        $stmt->execute([':id1' => $raw, ':id2' => $raw]);
+        $account = $stmt->fetch() ?: null;
+    }
+
+    if (!$account || ($account['status'] ?? '') === 'suspended' || empty($account['email'])) {
         return ['success' => true, 'message' => $generic];
     }
 
     $rawToken = issueStudentAccountToken((int)$account['id'], 'password_reset', 3600);
     $mailRes  = sendSystemMail(
-        $norm,
+        (string)$account['email'],
         'Password reset request — ' . APP_NAME,
         "A password reset was requested. Single-use token (valid 1 hour): token={$rawToken}\n"
     );
@@ -292,11 +316,12 @@ function completeStudentPasswordReset(string $rawToken, string $newPassword): ar
     }
 }
 
-function attemptStudentLogin(string $email, string $password): array
+function attemptStudentLogin(string $identifier, string $password): array
 {
-    $norm = normalizeStudentEmail($email);
+    $raw  = trim($identifier);
+    $norm = normalizeStudentEmail($raw);
     if ($norm === '' || $password === '') {
-        return ['success' => false, 'message' => 'Invalid email or password.'];
+        return ['success' => false, 'message' => 'Invalid sign-in credentials.'];
     }
 
     $attemptsKey = 'student_login_attempts';
@@ -309,15 +334,34 @@ function attemptStudentLogin(string $email, string $password): array
         return ['success' => false, 'limited' => true, 'retry_after' => (int)$acctRl['retry_after'], 'message' => 'Too many sign-in attempts. Please try again shortly.'];
     }
 
-    $pdo  = getPdo();
-    $stmt = $pdo->prepare('SELECT `id`, `account_code`, `student_id`, `full_name`, `email`, `password_hash`, `status` FROM `student_accounts` WHERE `email` = :email LIMIT 1');
-    $stmt->execute([':email' => $norm]);
-    $row = $stmt->fetch();
+    $pdo = getPdo();
+    if (str_contains($norm, '@')) {
+        // Guard against ambiguous shared email login: require unique Account Code / Student ID if >1 match
+        $stmt = $pdo->prepare('SELECT `id`, `account_code`, `student_id`, `full_name`, `email`, `password_hash`, `status` FROM `student_accounts` WHERE `email` = :email LIMIT 2');
+        $stmt->execute([':email' => $norm]);
+        $matches = $stmt->fetchAll();
+        if (count($matches) > 1) {
+            return ['success' => false, 'message' => 'Multiple student accounts share this email address. Please sign in using your unique Account Code or Student ID.'];
+        }
+        $row = $matches[0] ?? false;
+    } else {
+        // Unambiguous lookup using unique Account Code (ACC-...) or linked Student ID (STU-...)
+        $stmt = $pdo->prepare('
+            SELECT sa.`id`, sa.`account_code`, sa.`student_id`, sa.`full_name`, sa.`email`, sa.`password_hash`, sa.`status`
+            FROM `student_accounts` sa
+            LEFT JOIN `students` s ON s.`id` = sa.`student_id`
+            WHERE UPPER(sa.`account_code`) = UPPER(:id1)
+               OR UPPER(COALESCE(s.`student_id`, "")) = UPPER(:id2)
+            LIMIT 1
+        ');
+        $stmt->execute([':id1' => $raw, ':id2' => $raw]);
+        $row = $stmt->fetch();
+    }
 
     if (!$row || !password_verify($password, (string)$row['password_hash'])) {
         recordAuthFailure($attemptsKey, 'student_login', 300);
         consumeRateLimit('student_login_acct', 1000, 300, $norm, 8, true);
-        return ['success' => false, 'message' => 'Invalid email or password.'];
+        return ['success' => false, 'message' => 'Invalid sign-in credentials.'];
     }
 
     if ($row['status'] === 'pending_verification') {

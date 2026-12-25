@@ -517,7 +517,8 @@ function evaluateCertificateRequestEligibility(array|int $reqOrId, ?PDO $pdo = n
     $canReject            = in_array($st, ['pending', 'under_review', 'correction_required', 'approved'], true);
     $canVerifyStudent     = $openStageEligible && $paySettled && !$isStudentVerified;
     $canGenerateNumbers   = $openStageEligible && $paySettled && $isStudentVerified && !$hasNumbers;
-    $canIssue             = $openStageEligible && $paySettled && $isStudentVerified && $hasNumbers;
+    // Allow final confirmed certificate generation to atomically allocate Enrollment No. if unassigned
+    $canIssue             = $openStageEligible && $paySettled && $isStudentVerified;
 
     $submittedFullCover = ($pendingMinor > 0) && (($verifiedMinor + $waivedMinor + $pendingMinor) >= $feeMinor);
 
@@ -1698,14 +1699,37 @@ function reviewCertificateRequest(int $requestId, string $action, int $adminId, 
             if (empty($elig['student_verified'])) {
                 return ['success' => false, 'message' => 'Please complete Verify Student Details before generating the certificate.'];
             }
-            if (empty($elig['numbers_generated'])) {
-                return ['success' => false, 'message' => 'Please generate Registration & Enrollment Numbers before generating the certificate.'];
-            }
             return ['success' => false, 'message' => 'Student / institute eligibility check failed before issuance.'];
         }
 
         $regNo    = trim((string)($req['generated_registration_no'] ?: $req['sc_reg_no'] ?: ($req['stu_reg_no'] ?? '')));
         $enrollNo = trim((string)($req['generated_enrollment_no'] ?: $req['sc_enr_no'] ?: ($req['stu_enr_no'] ?? '')));
+
+        // Final confirmed certificate generation: atomically assign Enrollment Number (and Registration No. if missing)
+        if ($regNo === '' || $enrollNo === '') {
+            $alloc = allocateStudentAndEnrollmentNumbers($pdo, (int)$req['student_id'], (int)$req['course_id'], (int)$req['student_course_id']);
+            if (empty($alloc['success'])) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => (string)($alloc['message'] ?? 'Unable to allocate Enrollment Number during certificate generation.')];
+            }
+            $regNo    = (string)($alloc['registration_no'] ?? $regNo);
+            $enrollNo = (string)($alloc['enrollment_no'] ?? $enrollNo);
+            $pdo->prepare("
+                UPDATE `certificate_requests`
+                SET `numbers_generated` = 1,
+                    `numbers_generated_by` = COALESCE(`numbers_generated_by`, :aid),
+                    `numbers_generated_at` = COALESCE(`numbers_generated_at`, NOW()),
+                    `generated_registration_no` = :reg,
+                    `generated_enrollment_no` = :enr
+                WHERE `id` = :id
+            ")->execute([
+                ':aid' => $adminId > 0 ? $adminId : null,
+                ':reg' => $regNo,
+                ':enr' => $enrollNo,
+                ':id'  => $requestId,
+            ]);
+        }
+
         $grade    = trim((string)($payload['grade'] ?? ($req['grade'] ?? '')));
 
         $certRes = certifyStudentCourse(

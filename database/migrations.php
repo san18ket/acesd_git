@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and versioned (`version`, `name`, `applied_at`) `schema_migrations` schemas.
  */
 
-const LATEST_SCHEMA_VERSION = 22;
+const LATEST_SCHEMA_VERSION = 23;
 
 function getSchemaMigrationsColumns(PDO $pdo): array
 {
@@ -581,6 +581,10 @@ function getAvailableMigrations(): array
         22 => [
             'name' => '022_certificate_verification_tokens',
             'file' => __DIR__ . '/migrations/022_certificate_verification_tokens.php',
+        ],
+        23 => [
+            'name' => '023_student_shared_contact_and_face_verification_defaults',
+            'file' => __DIR__ . '/migrations/023_student_shared_contact_and_face_verification_defaults.php',
         ],
     ];
 }

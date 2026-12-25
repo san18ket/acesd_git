@@ -21,7 +21,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 INSTITUTE_CENTRE_ID
             );
             if (!empty($res['success'])) {
-                flashSet('inst_stu_ok', 'Inquiry accepted! Student moved to All Students (Student ID: ' . $res['student_id'] . ').');
+                $_SESSION['inst_stu_accepted_flash'] = [
+                    'title'           => 'Student Accepted Successfully!',
+                    'kicker'          => 'Enrollment Confirmed',
+                    'student_db_id'   => (int)($res['student_db_id'] ?? 0),
+                    'student_id'      => (string)($res['student_id'] ?? ''),
+                    'application_no'  => (string)($res['application_no'] ?? ''),
+                    'full_name'       => (string)($res['full_name'] ?? ''),
+                    'registration_no' => (string)($res['registration_no'] ?? ''),
+                    'enrollment_nos'  => (array)($res['enrollment_nos'] ?? []),
+                    'courses'         => (array)($res['courses'] ?? []),
+                    'centre_label'    => (string)($res['centre_label'] ?? ''),
+                    'photo_url'       => !empty($res['profile_photo']) ? instituteUrl('students/photo.php?student_id=' . (int)$res['student_db_id']) : '',
+                    'status_text'     => 'Active Student',
+                ];
                 header('Location: ' . instituteUrl('students/index.php'));
                 exit;
             }

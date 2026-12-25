@@ -104,48 +104,26 @@ function createInquiry(array $data, ?string $photoFile = null): array
                 }
             }
 
-            if ($email !== '') {
-                $dup = $pdo->prepare("
-                    SELECT si.`id`
+            // Allow siblings / multiple students to share a parent or guardian's email & mobile number.
+            // Detect likely accidental duplicate submission of the EXACT same student (name + DOB + course)
+            // as a non-blocking warning while relying on `idempotency_key` to prevent repeat POSTs.
+            $duplicateWarning = '';
+            if ($dob !== '') {
+                $dupExact = $pdo->prepare("
+                    SELECT si.`application_no`
                     FROM `student_inquiries` si
                     INNER JOIN `student_inquiry_courses` sic ON sic.`inquiry_id` = si.`id`
                     WHERE si.`status` = 'Pending'
-                      AND LOWER(TRIM(si.`email`)) = ?
+                      AND LOWER(TRIM(si.`full_name`)) = LOWER(TRIM(?))
+                      AND si.`date_of_birth` = ?
                       AND sic.`course_id` IN ({$placeholders})
                     LIMIT 1
-                    FOR UPDATE
                 ");
-                $dup->execute(array_merge([$email], $publishedCourseIds));
-                if ($dup->fetch()) {
-                    $pdo->rollBack();
-                    return [
-                        'success'   => false,
-                        'duplicate' => true,
-                        'code'      => 409,
-                        'message'   => 'A registration application with this email is already under review for this course.',
-                    ];
+                $dupExact->execute(array_merge([$fullName, $dob], $publishedCourseIds));
+                $matchedApp = $dupExact->fetchColumn();
+                if ($matchedApp) {
+                    $duplicateWarning = 'Note: A similar pending application (' . (string)$matchedApp . ') exists with the same name, date of birth, and course.';
                 }
-            }
-
-            $dupM = $pdo->prepare("
-                SELECT si.`id`
-                FROM `student_inquiries` si
-                INNER JOIN `student_inquiry_courses` sic ON sic.`inquiry_id` = si.`id`
-                WHERE si.`status` = 'Pending'
-                  AND si.`mobile` = ?
-                  AND sic.`course_id` IN ({$placeholders})
-                LIMIT 1
-                FOR UPDATE
-            ");
-            $dupM->execute(array_merge([$mobile], $publishedCourseIds));
-            if ($dupM->fetch()) {
-                $pdo->rollBack();
-                return [
-                    'success'   => false,
-                    'duplicate' => true,
-                    'code'      => 409,
-                    'message'   => 'A registration application with this mobile number is already under review for this course.',
-                ];
             }
 
             $appNo = generateApplicationNo(null, $pdo);
@@ -193,6 +171,17 @@ function createInquiry(array $data, ?string $photoFile = null): array
                     'student_inquiry',
                     $inquiryId
                 );
+            } elseif ($centreId <= 0 && function_exists('createNotification')) {
+                createNotification(
+                    'admin',
+                    null,
+                    'student_inquiry_received',
+                    'New Direct Student Inquiry',
+                    "Direct ACESD registration inquiry {$appNo} submitted by {$fullName} (" . implode(', ', $courseNames) . ").",
+                    adminUrl('students/inquiries.php?search=' . urlencode($appNo)),
+                    'student_inquiry',
+                    $inquiryId
+                );
             }
 
             if ($email !== '' && function_exists('sendSystemMail') && defined('MAIL_DRIVER') && MAIL_DRIVER !== 'disabled') {
@@ -210,7 +199,13 @@ function createInquiry(array $data, ?string $photoFile = null): array
                 }
             }
 
-            return ['success' => true, 'application_no' => $appNo, 'inquiry_id' => $inquiryId, 'full_name' => $fullName];
+            return [
+                'success'           => true,
+                'application_no'    => $appNo,
+                'inquiry_id'        => $inquiryId,
+                'full_name'         => $fullName,
+                'duplicate_warning' => $duplicateWarning,
+            ];
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -466,6 +461,7 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = [], ?int
             VALUES
             (:sid, :cid, :centre_id, :reg_no, :enr_no, :batch_code, "active", "inquiry", :reg_source, :reg_by_inst, :cert_charge)
         ');
+        $enrolledScMap = [];
         foreach ($courses as $course) {
             $cid = (int)$course['id'];
             $chkEnr->execute([':sid' => $studentDbId, ':cid' => $cid]);
@@ -484,6 +480,37 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = [], ?int
                 ':reg_by_inst' => !empty($inquiry['submitted_by_institute_id']) ? (int)$inquiry['submitted_by_institute_id'] : $instituteAccountId,
                 ':cert_charge' => $assignedCharge,
             ]);
+            $enrolledScMap[] = [
+                'course_id'         => $cid,
+                'course_name'       => (string)$course['name'],
+                'student_course_id' => (int)$pdo->lastInsertId(),
+            ];
+        }
+
+        // Automatically generate canonical permanent Registration No. ONLY inside the same transaction.
+        // Enrollment Numbers are generated strictly during final confirmed certificate generation.
+        $finalRegNo = $registrationNo;
+        $allocatedEnrollments = [];
+        if ($finalRegNo === '' && function_exists('allocateStudentRegistrationNumber')) {
+            $regRes = allocateStudentRegistrationNumber($pdo, $studentDbId);
+            if (empty($regRes['success'])) {
+                $pdo->rollBack();
+                return [
+                    'success' => false,
+                    'message' => (string)($regRes['message'] ?? 'Unable to generate registration number automatically.'),
+                ];
+            }
+            $finalRegNo = (string)($regRes['registration_no'] ?? '');
+        }
+        // Only carry enrollment numbers forward if explicitly supplied by a legacy manual workflow
+        if ($enrollmentNo !== '') {
+            foreach ($enrolledScMap as $ec) {
+                $allocatedEnrollments[] = [
+                    'course_id'     => $ec['course_id'],
+                    'course_name'   => $ec['course_name'],
+                    'enrollment_no' => $enrollmentNo,
+                ];
+            }
         }
 
         $upd = $pdo->prepare('
@@ -525,7 +552,22 @@ function acceptInquiry(int $inquiryId, int $adminId, array $extraData = [], ?int
                 $studentDbId
             );
         }
-        return ['success' => true, 'student_id' => $studentCode, 'student_db_id' => $studentDbId];
+        $centreLabel = ($inqCentreId > 0 && !empty($centre))
+            ? ((string)($centre['centre_name'] ?? 'Institute') . (!empty($centre['centre_code']) ? ' (' . (string)$centre['centre_code'] . ')' : ''))
+            : 'Direct Registration — ACESD';
+
+        return [
+            'success'         => true,
+            'student_id'      => $studentCode,
+            'student_db_id'   => $studentDbId,
+            'application_no'  => (string)($inquiry['application_no'] ?? ''),
+            'full_name'       => (string)($inquiry['full_name'] ?? ''),
+            'registration_no' => $finalRegNo,
+            'enrollment_nos'  => $allocatedEnrollments,
+            'courses'         => array_map(static fn(array $c): string => (string)$c['name'], $courses),
+            'centre_label'    => $centreLabel,
+            'profile_photo'   => (string)($inquiry['profile_photo'] ?? ''),
+        ];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

@@ -131,10 +131,18 @@ $initials = strtoupper(mb_substr($student['full_name'] ?? 'S', 0, 1));
                         $pf[] = ['fa-solid fa-calendar-check', 'Date of Joining', (string)$student['date_of_joining']];
                     }
                     foreach ($pf as [$icon, $label, $val]):
+                        $isUnassignedEnr = ($label === 'Enrollment No.' && trim((string)$val) === '');
                     ?>
                     <div class="info-item-modern">
                         <span class="info-label-modern"><i class="<?= e($icon) ?>"></i><?= e($label) ?></span>
-                        <span class="info-value-modern"><?= $val !== '' ? e((string)$val) : '—' ?></span>
+                        <span class="info-value-modern">
+                            <?php if ($isUnassignedEnr): ?>
+                                <span style="color:#64748b;font-weight:500;">Not Assigned</span>
+                                <span style="display:block;font-size:0.71rem;font-weight:400;color:#94a3b8;">Assigned when certificate is generated.</span>
+                            <?php else: ?>
+                                <?= $val !== '' ? e((string)$val) : '—' ?>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <?php endforeach; ?>
                 </div>

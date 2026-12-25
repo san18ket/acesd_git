@@ -483,7 +483,14 @@ function handleCentreFormRequest(int $centreId, array $initialForm): array
 
     $res  = $centreId > 0 ? updateCentre($centreId, $form) : addCentre($form);
     if (!empty($res['success'])) {
-        flashSet('centres_success', $centreId > 0 ? 'Location updated successfully.' : 'Office / Centre added successfully.');
+        if ($centreId > 0) {
+            $_SESSION['admin_centre_edit_flash'] = [
+                'centre_name' => (string)($form['centre_name'] ?? ''),
+                'centre_code' => strtoupper(trim((string)($form['centre_code'] ?? ''))),
+            ];
+            redirect('edit.php?id=' . $centreId);
+        }
+        flashSet('centres_success', 'Office / Centre added successfully.');
         redirect('index.php?type=' . urlencode($form['centre_type']));
     }
 

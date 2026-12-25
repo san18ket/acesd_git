@@ -631,7 +631,98 @@ function saveEnrollmentNumberSettings(string $rawPrefix, array $courseStarts, in
 }
 
 /**
- * Concurrency-safe permanent Registration Number generator (default: ACE16, ACE17, ...)
+ * Allocates ONLY the permanent Student Registration Number (does NOT generate Enrollment Number).
+ * Enrollment Numbers are assigned strictly during final confirmed certificate generation.
+ */
+function allocateStudentRegistrationNumber(PDO $pdo, int $studentId): array
+{
+    if ($studentId <= 0) {
+        return ['success' => false, 'message' => 'Invalid student reference.'];
+    }
+
+    $startedTxn = !$pdo->inTransaction();
+    if ($startedTxn) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $stuStmt = $pdo->prepare("SELECT `id`, `student_id`, `registration_no` FROM `students` WHERE `id` = :sid LIMIT 1 FOR UPDATE");
+        $stuStmt->execute([':sid' => $studentId]);
+        $student = $stuStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$student) {
+            if ($startedTxn && $pdo->inTransaction()) $pdo->rollBack();
+            return ['success' => false, 'message' => 'Student record not found.'];
+        }
+
+        // Reuse any existing permanent registration number (including legacy formats)
+        $regNo = trim((string)($student['registration_no'] ?? ''));
+        if ($regNo === '') {
+            $altRegStmt = $pdo->prepare("SELECT `registration_no` FROM `student_courses` WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) != '' ORDER BY `id` ASC LIMIT 1");
+            $altRegStmt->execute([':sid' => $studentId]);
+            $regNo = trim((string)($altRegStmt->fetchColumn() ?: ''));
+        }
+        if ($regNo === '') {
+            $altCertReg = $pdo->prepare("SELECT `registration_no` FROM `certificates` WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) != '' ORDER BY `id` ASC LIMIT 1");
+            $altCertReg->execute([':sid' => $studentId]);
+            $regNo = trim((string)($altCertReg->fetchColumn() ?: ''));
+        }
+        $regReused = ($regNo !== '');
+
+        if ($regNo === '') {
+            $regPrefix = getGlobalRegPrefix($pdo);
+            $dupStuReg = $pdo->prepare("SELECT `id` FROM `students` WHERE `registration_no` = :r AND `id` != :sid LIMIT 1");
+            $dupScReg  = $pdo->prepare("SELECT `id` FROM `student_courses` WHERE `registration_no` = :r AND `student_id` != :sid LIMIT 1");
+            $dupCtReg  = $pdo->prepare("SELECT `id` FROM `certificates` WHERE `registration_no` = :r AND `student_id` != :sid LIMIT 1");
+            $dupRqReg  = $pdo->prepare("SELECT `id` FROM `certificate_requests` WHERE `generated_registration_no` = :r AND `student_id` != :sid LIMIT 1");
+            do {
+                $regSeq = nextAtomicSequence(
+                    $pdo,
+                    'student_reg_no:global',
+                    static fn(PDO $db): int => getRegNumberSafeLastUsed($db, $regPrefix)
+                );
+                $cand = formatRegistrationNumber($regPrefix, $regSeq);
+                $dupStuReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupScReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupCtReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $dupRqReg->execute([':r' => $cand, ':sid' => $studentId]);
+                $collision = (bool)($dupStuReg->fetchColumn() || $dupScReg->fetchColumn() || $dupCtReg->fetchColumn() || $dupRqReg->fetchColumn());
+            } while ($collision);
+            $regNo = $cand;
+        }
+
+        // Persist Registration No. only — NEVER touch enrollment_no or enr_no_unique
+        $stuUpdSql = "UPDATE `students` SET `registration_no` = :reg";
+        $stuParams = [':reg' => $regNo, ':sid' => $studentId];
+        $dupRegUniq = $pdo->prepare("SELECT `id` FROM `students` WHERE (`registration_no` = :r1 OR `reg_no_unique` = :r2) AND `id` != :sid LIMIT 1");
+        $dupRegUniq->execute([':r1' => $regNo, ':r2' => $regNo, ':sid' => $studentId]);
+        if (!$dupRegUniq->fetchColumn()) {
+            $stuUpdSql .= ", `reg_no_unique` = :reg_u";
+            $stuParams[':reg_u'] = $regNo;
+        }
+        $stuUpdSql .= " WHERE `id` = :sid";
+        $pdo->prepare($stuUpdSql)->execute($stuParams);
+
+        $pdo->prepare("UPDATE `student_courses` SET `registration_no` = :reg WHERE `student_id` = :sid AND TRIM(COALESCE(`registration_no`, '')) = ''")
+            ->execute([':reg' => $regNo, ':sid' => $studentId]);
+
+        if ($startedTxn) {
+            $pdo->commit();
+        }
+        return [
+            'success'         => true,
+            'registration_no' => $regNo,
+            'reg_reused'      => $regReused,
+        ];
+    } catch (Throwable $e) {
+        if ($startedTxn && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logAppError('allocateStudentRegistrationNumber failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Unable to generate student registration number automatically.'];
+    }
+}
+
+/**
+ * Atomic, race-safe canonical Student Registration Number (default: ACE300)
  * and independent per-course Enrollment Number generator (default: ACE/2026/PY/300).
  * One permanent registration number per student across multiple courses.
  * Preserves all existing legacy numbers untouched.

@@ -196,6 +196,11 @@ $footerSites   = is_array($compInfo['websites'] ?? null) ? $compInfo['websites']
                 </a>
               </li>
               <li>
+                <a href="<?= e(appUrl('track-application.php')) ?>" class="inline-flex min-h-9.5 items-center text-[13px] font-medium text-slate-600 transition-colors hover:text-[#1C5973] md:min-h-0 md:text-sm">
+                  Track Application
+                </a>
+              </li>
+              <li>
                 <a href="<?= e(appUrl('studentverification.php')) ?>" class="inline-flex min-h-9.5 items-center text-[13px] font-medium text-slate-600 transition-colors hover:text-[#1C5973] md:min-h-0 md:text-sm">
                   Student Verify
                 </a>

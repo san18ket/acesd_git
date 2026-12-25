@@ -4,9 +4,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/bootstrap.php';
 require_once INCLUDES_PATH . '/public_shell.php';
 require_once INCLUDES_PATH . '/student_registration_form.php';
+require_once INCLUDES_PATH . '/success_modal.php';
 
-$preselectCentreId = isset($_GET['centre_id']) && ctype_digit((string)$_GET['centre_id']) ? (int)$_GET['centre_id'] : 0;
-$preselectCourseId = isset($_GET['id']) && ctype_digit((string)$_GET['id']) ? (int)$_GET['id'] : 0;
+$preselectCentreParam = isset($_GET['centre_id']) && ctype_digit((string)$_GET['centre_id']) ? (string)(int)$_GET['centre_id'] : '';
+$preselectCourseId    = isset($_GET['id']) && ctype_digit((string)$_GET['id']) ? (int)$_GET['id'] : 0;
 
 $selectedCourse = $preselectCourseId > 0 ? getActiveCourseBySlugOrId('', $preselectCourseId) : null;
 $courseNotFound = ($preselectCourseId > 0 && !$selectedCourse);
@@ -14,7 +15,7 @@ if ($courseNotFound) {
     http_response_code(404);
 }
 
-$formValues       = defaultStudentRegValues($preselectCentreId, $selectedCourse ? (int)$selectedCourse['id'] : 0);
+$formValues       = defaultStudentRegValues($preselectCentreParam, $selectedCourse ? (int)$selectedCourse['id'] : 0);
 $fieldErrors      = [];
 $formError        = '';
 $submissionResult = null;
@@ -27,18 +28,35 @@ if (isset($_SESSION['enroll_submission_flash']) && is_array($_SESSION['enroll_su
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$courseNotFound) {
     $res = handleStudentRegistrationSubmit($_POST, $_FILES, 'public', 0, 0);
     if (!empty($res['success'])) {
+        $appNo = (string)$res['application_no'];
+        $handoffToken = bin2hex(random_bytes(16));
         $_SESSION['enroll_submission_flash'] = [
-            'application_no' => (string)$res['application_no'],
-            'full_name'      => (string)$res['full_name'],
+            'application_no'    => $appNo,
+            'handoff_token'     => $handoffToken,
+            'full_name'         => (string)$res['full_name'],
+            'course_title'      => (string)$res['course_title'],
+            'centre_label'      => (string)$res['centre_label'],
+            'is_direct'         => !empty($res['is_direct']),
+            'duplicate_warning' => (string)($res['duplicate_warning'] ?? ''),
+        ];
+        $_SESSION['track_handoff_token'] = $handoffToken;
+        $_SESSION['track_handoff_ref']   = $appNo;
+        $_SESSION['last_app_ack'] = [
+            'reference_no'   => $appNo,
+            'app_type'       => 'student',
+            'type_label'     => 'Student Registration Application',
+            'applicant_name' => (string)$res['full_name'],
             'course_title'   => (string)$res['course_title'],
-            'centre_label'   => (string)$res['centre_label'],
+            'submitted_to'   => (string)$res['centre_label'],
+            'submitted_at'   => date('d M Y, h:i A'),
+            'status_text'    => 'Pending Review',
         ];
         $redirectParams = [];
         if ($preselectCourseId > 0) {
             $redirectParams['id'] = $preselectCourseId;
         }
-        if ($preselectCentreId > 0) {
-            $redirectParams['centre_id'] = $preselectCentreId;
+        if ($preselectCentreParam !== '') {
+            $redirectParams['centre_id'] = $preselectCentreParam;
         }
         $redirectUrl = appUrl('enroll.php' . (!empty($redirectParams) ? '?' . http_build_query($redirectParams) : ''));
         header('Location: ' . $redirectUrl, true, 303);
@@ -61,7 +79,7 @@ $siteName         = $publicShell['siteName'];
 $publicConfig     = $publicShell['publicConfig'];
 
 $pageTitle       = $courseNotFound ? ('Course Unavailable — ' . $siteName) : ('Student Registration — ' . $siteName);
-$metaDescription = 'Register for ACESD certification training through an Authorized Training Institute.';
+$metaDescription = 'Register directly with ACESD or through an Authorized Training Institute using one simple registration form.';
 ?>
 <!doctype html>
 <html lang="en"<?= function_exists('getPublicThemeAttr') ? getPublicThemeAttr() : '' ?>>
@@ -81,7 +99,7 @@ $metaDescription = 'Register for ACESD certification training through an Authori
     <div class="n3-root acesd-home-shell acesd-partner-shell relative isolate flex min-h-screen w-full flex-col overflow-x-clip">
       <?php require INCLUDES_PATH . '/public_header.php'; ?>
 
-      <main class="relative flex-1 py-4 sm:py-6 lg:py-7">
+      <main class="relative flex-1 py-4 sm:py-6 lg:py-8">
         <div aria-hidden="true" class="acesd-partner-mesh pointer-events-none absolute inset-0 -z-10"></div>
 
         <?php if ($courseNotFound): ?>
@@ -94,7 +112,7 @@ $metaDescription = 'Register for ACESD certification training through an Authori
                 </div>
                 <h1 class="mt-5 text-2xl font-bold tracking-[-0.02em] text-[#0B1F3A] sm:text-3xl">Course Unavailable</h1>
                 <p class="mt-3 text-sm leading-relaxed text-slate-600">
-                  This course could not be found or is not currently open for registration. Please select an active authorized course.
+                  This course could not be found or is not currently open for registration. Please select an active course.
                 </p>
                 <div class="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row sm:flex-wrap sm:gap-3">
                   <a href="<?= e(appUrl('enroll.php')) ?>" class="acesd-partner-pill-primary inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#1C5973] px-6 text-sm font-semibold text-white shadow-xs transition hover:opacity-95">Open Student Registration</a>
@@ -104,13 +122,13 @@ $metaDescription = 'Register for ACESD certification training through an Authori
             </div>
           </section>
         <?php else: ?>
-          <section id="enroll-apply-section" class="mx-auto w-full max-w-360 px-3 sm:px-5 lg:px-7">
+          <section id="enroll-apply-section" class="mx-auto w-full max-w-6xl px-3 sm:px-5 lg:px-7">
             <!-- Compact Breadcrumb Row -->
             <div class="mb-3.5 flex items-center justify-between gap-2 sm:mb-4">
               <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500 sm:text-[13px]">
                 <a href="<?= e(appUrl('')) ?>" class="shrink-0 transition-colors hover:text-[#1C5973]">Home</a>
                 <span aria-hidden="true">/</span>
-                <span class="truncate font-semibold text-[#0B1F3A]" aria-current="page">Register Student</span>
+                <span class="truncate font-semibold text-[#0B1F3A]" aria-current="page">Student Registration</span>
               </nav>
 
               <a
@@ -122,14 +140,12 @@ $metaDescription = 'Register for ACESD certification training through an Authori
               </a>
             </div>
 
-            <!-- Clean Full-Width Form Card (NO Sidebar — Light Theme-Matching Header + Balanced Wide Grid) -->
-            <div id="enroll-form-card" class="acesd-partner-card scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_-28px_rgba(11,31,58,0.28)] sm:rounded-3xl">
-
-              <!-- Slim Top Brand Accent Bar -->
+            <!-- Full-Width Registration Card (NO informational sidebar) -->
+            <div id="enroll-form-card" class="acesd-partner-card scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_-28px_rgba(11,31,58,0.24)] sm:rounded-3xl">
               <div aria-hidden="true" class="h-1 w-full bg-gradient-to-r from-[#0B1F3A] via-[#1C5973] to-[#2B82A4]"></div>
 
-              <!-- Light Theme-Matching Header Band -->
-              <div class="acesd-partner-header flex flex-col gap-4 border-b border-slate-200/90 px-4 py-4.5 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-5 lg:px-8">
+              <!-- Page Heading Header -->
+              <div class="acesd-partner-header flex flex-col gap-4 border-b border-slate-200/90 px-4 py-4.5 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-5">
                 <div class="flex items-start gap-3.5 sm:items-center">
                   <div class="acesd-logo-badge flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1 shadow-xs sm:size-12">
                     <img src="<?= e($publicShell['logoAssetUrl']) ?>" alt="<?= e($publicShell['siteName']) ?> Logo" class="size-full object-contain mix-blend-multiply" />
@@ -140,60 +156,32 @@ $metaDescription = 'Register for ACESD certification training through an Authori
                       Official Student Registration
                     </p>
                     <h1 class="mt-1 text-xl leading-tight font-bold tracking-[-0.025em] text-[#0B1F3A] sm:text-2xl">
-                      Register for <?= e($siteName) ?> Training
+                      Student Registration
                     </h1>
                     <p class="mt-0.5 text-xs text-slate-600 sm:text-[13px]">
-                      Select an Authorized Training Institute and course below. Your inquiry is verified before enrollment.
+                      Apply directly with <?= e($siteName) ?> or through an Authorized Training Institute using the form below.
                     </p>
                   </div>
                 </div>
 
-                <!-- Compact Action Pills (Desktop/Tablet Right Side) -->
                 <div class="hidden shrink-0 items-center gap-2 sm:flex">
                   <a
-                    href="<?= e(appUrl('courses.php')) ?>"
+                    href="<?= e(appUrl('track-application.php')) ?>"
                     class="acesd-partner-pill-secondary inline-flex min-h-9.5 items-center gap-1.5 rounded-xl border border-slate-300/90 bg-white px-3.5 text-xs font-semibold whitespace-nowrap text-[#0B1F3A] shadow-2xs transition hover:border-[#1C5973] hover:text-[#1C5973]"
                   >
-                    <i data-lucide="book-open" class="size-3.5 text-[#1C5973]"></i>
-                    <span>All Courses</span>
-                  </a>
-                  <a
-                    href="<?= e(instituteUrl('login.php')) ?>"
-                    class="acesd-partner-pill-primary inline-flex min-h-9.5 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#1C5973] px-3.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:opacity-95"
-                  >
-                    <i data-lucide="building-2" class="size-3.5"></i>
-                    <span>Institute Login</span>
+                    <i data-lucide="radar" class="size-3.5 text-[#1C5973]"></i>
+                    <span>Already registered? Track Application</span>
                   </a>
                 </div>
               </div>
 
-              <!-- Thin Horizontal 4-Section Indicator Strip (Laptop & Tablet Only) -->
-              <div class="acesd-partner-steps hidden grid-cols-4 border-b border-slate-200/80 bg-slate-50/80 px-7 py-3 md:grid lg:px-8" aria-hidden="true">
-                <div class="flex items-center gap-2 text-xs font-semibold text-[#0B1F3A]">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-[#0B1F3A] font-mono text-[10.5px] font-bold text-white">01</span>
-                  <span class="truncate">Institute &amp; Course</span>
-                </div>
-                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-[#1C5973]/12 font-mono text-[10.5px] font-bold text-[#1C5973]">02</span>
-                  <span class="truncate">Personal &amp; Photo</span>
-                </div>
-                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-[#1C5973]/12 font-mono text-[10.5px] font-bold text-[#1C5973]">03</span>
-                  <span class="truncate">Address Details</span>
-                </div>
-                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-[#1C5973]/12 font-mono text-[10.5px] font-bold text-[#1C5973]">04</span>
-                  <span class="truncate">Declaration &amp; Submit</span>
-                </div>
-              </div>
-
-              <!-- Full-Width Spacious Form Workspace -->
-              <div class="enroll-wide-form p-3.5 sm:p-6 lg:p-7 xl:p-8">
+              <!-- Unified Full-Width Form Workspace -->
+              <div class="p-3.5 sm:p-6 lg:p-7">
                 <?php
                   $enrollActionQs = array_filter([
                       'id'        => $preselectCourseId > 0 ? $preselectCourseId : null,
-                      'centre_id' => $preselectCentreId > 0 ? $preselectCentreId : null,
-                  ]);
+                      'centre_id' => $preselectCentreParam !== '' ? $preselectCentreParam : null,
+                  ], static fn($v) => $v !== null && $v !== '');
                   $enrollActionUrl = appUrl('enroll.php' . (!empty($enrollActionQs) ? '?' . http_build_query($enrollActionQs) : ''));
                 ?>
                 <?= renderStudentRegistrationForm([
@@ -203,16 +191,16 @@ $metaDescription = 'Register for ACESD certification training through an Authori
                     'values'       => $formValues,
                     'errors'       => $fieldErrors,
                     'form_error'   => $formError,
-                    'submit_label' => 'Submit Registration Inquiry',
+                    'submit_label' => 'Submit Registration',
                 ]) ?>
               </div>
             </div>
 
-            <!-- Compact Secondary Links Below Form (Mobile Only — moved to Header Band on sm+) -->
+            <!-- Compact Mobile Secondary Links -->
             <div class="mt-4 flex flex-col items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-center text-xs text-slate-600 backdrop-blur-xs sm:hidden">
               <p class="m-0">
-                Authorized Training Partner?
-                <a href="<?= e(instituteUrl('login.php')) ?>" class="font-bold text-[#1C5973] hover:underline">Institute Login &rarr;</a>
+                Already registered?
+                <a href="<?= e(appUrl('track-application.php')) ?>" class="font-bold text-[#1C5973] hover:underline">Track Application &rarr;</a>
               </p>
               <a
                 href="<?= e(appUrl('courses.php')) ?>"
@@ -224,106 +212,57 @@ $metaDescription = 'Register for ACESD certification training through an Authori
             </div>
           </section>
         <?php endif; ?>
-
-        <!-- Centered Professional Student Registration Success Modal -->
-        <div
-          id="enroll-success-modal"
-          class="<?= $submissionResult ? 'flex ' : 'hidden ' ?>fixed inset-0 z-50 items-center justify-center bg-[#0B1F3A]/65 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="enroll-modal-title"
-        >
-          <div class="relative w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_28px_64px_-20px_rgba(11,31,58,0.5)]">
-            <div class="relative border-b-[3px] border-[#D4A843] bg-[#0B1F3A] px-5 py-5 text-white sm:px-7 sm:py-6">
-              <button
-                type="button"
-                data-close-enroll-modal
-                aria-label="Close confirmation dialog"
-                class="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-              >
-                <i data-lucide="x" class="size-4"></i>
-              </button>
-              <div class="flex items-center gap-3.5 pr-10">
-                <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/12 text-[#86efac] ring-1 ring-white/20 sm:size-12">
-                  <i data-lucide="check-circle-2" class="size-6"></i>
-                </div>
-                <div>
-                  <p id="enroll-modal-kicker" class="text-[10.5px] font-semibold tracking-[0.14em] text-slate-300 uppercase">Registration Recorded</p>
-                  <h2 id="enroll-modal-title" class="mt-0.5 text-lg font-bold tracking-[-0.015em] text-white sm:text-xl">
-                    Student Registration Submitted
-                  </h2>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-4 p-5 sm:space-y-5 sm:p-7">
-              <p id="enroll-modal-message" class="text-sm leading-relaxed text-slate-600">
-                <?php if ($submissionResult): ?>
-                  Thank you, <strong class="text-[#0B1F3A]"><?= e($submissionResult['full_name']) ?></strong>. Your registration inquiry for <strong class="text-[#0B1F3A]"><?= e($submissionResult['course_title']) ?></strong> has been sent to <strong class="text-[#0B1F3A]"><?= e($submissionResult['centre_label']) ?></strong>.
-                <?php endif; ?>
-              </p>
-
-              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p id="enroll-modal-ref-label" class="text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase">Application Reference No.</p>
-                    <p id="enroll-modal-ref" class="mt-1 font-mono text-lg font-bold tracking-wide text-[#0B1F3A]">
-                      <?= e($submissionResult['application_no'] ?? 'APP-XXXX') ?>
-                    </p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span id="enroll-modal-status-badge" class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                      <span class="size-1.5 rounded-full bg-amber-600"></span>
-                      <span>Pending Verification</span>
-                    </span>
-                    <button
-                      type="button"
-                      id="enroll-modal-copy-btn"
-                      class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0B1F3A] transition hover:border-[#1C5973] hover:text-[#1C5973]"
-                    >
-                      <i data-lucide="copy" class="size-3.5"></i>
-                      <span>Copy Ref</span>
-                    </button>
-                  </div>
-                </div>
-                <div class="mt-3 border-t border-slate-200/80 pt-3">
-                  <p class="text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase">Selected Course</p>
-                  <p id="enroll-modal-course" class="mt-0.5 text-sm font-semibold text-[#0B1F3A]">
-                    <?= e($submissionResult['course_title'] ?? '') ?>
-                  </p>
-                </div>
-              </div>
-
-              <div class="flex items-start gap-2.5 rounded-xl border border-[#1C5973]/18 bg-[#1C5973]/6 px-4 py-3 text-xs leading-relaxed text-slate-600">
-                <i data-lucide="shield-check" class="mt-0.5 size-4 shrink-0 text-[#1C5973]"></i>
-                <span id="enroll-modal-note">
-                  Please save your Reference No. The Authorized Training Institute will review your details and issue your official ACESD Student ID.
-                </span>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200/80 pt-4">
-                <a
-                  href="<?= e(appUrl('')) ?>"
-                  class="inline-flex min-h-10.5 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-[#0B1F3A] transition hover:border-[#1C5973] hover:text-[#1C5973]"
-                >
-                  Homepage
-                </a>
-                <button
-                  type="button"
-                  data-close-enroll-modal
-                  class="inline-flex min-h-10.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#1C5973] px-6 text-sm font-semibold text-white transition hover:opacity-95"
-                >
-                  <span>Done</span>
-                  <i data-lucide="check" class="size-4"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       </main>
 
       <?php require INCLUDES_PATH . '/public_footer.php'; ?>
     </div>
+
+    <?php
+      $isDirectSucc = !empty($submissionResult['is_direct']);
+      $succNote = 'Save your Application Reference Number to check your application status anytime. ' . ($isDirectSucc
+          ? 'The ACESD Main Admin team will review your application and guide you on the next step.'
+          : 'Your selected Authorized Training Institute will review your details and confirm your enrollment.');
+      if (!empty($submissionResult['duplicate_warning'])) {
+          $succNote .= ' ' . (string)$submissionResult['duplicate_warning'];
+      }
+      $ackRefSafe = preg_replace('/[^A-Za-z0-9\-]/', '', (string)($submissionResult['application_no'] ?? '')) ?: 'Application';
+      echo renderRegistrationSuccessModal([
+          'id'               => 'enroll-success-modal',
+          'open'             => is_array($submissionResult),
+          'wide'             => true,
+          'kicker'           => 'Application Received',
+          'title'            => 'Registration Successful!',
+          'message'          => $submissionResult
+              ? ('Thank you, ' . (string)$submissionResult['full_name'] . '. Your application has been submitted successfully.')
+              : '',
+          'ref_label'        => 'Application Reference No.',
+          'ref_value'        => (string)($submissionResult['application_no'] ?? ''),
+          'status_text'      => 'Pending Review',
+          'status_tone'      => 'amber',
+          'details'          => $submissionResult ? [
+              ['label' => 'Student Name', 'value' => (string)($submissionResult['full_name'] ?? '')],
+              ['label' => 'Selected Course', 'value' => (string)($submissionResult['course_title'] ?? '')],
+              ['label' => 'Submitted To', 'value' => (string)($submissionResult['centre_label'] ?? ''), 'wide' => true],
+          ] : [],
+          'note'             => $succNote,
+          'ack_download_url' => appUrl('application-acknowledgement.php?download=1'),
+          'ack_print_url'    => appUrl('application-acknowledgement.php?print=1'),
+          'ack_filename'     => 'ACESD-Acknowledgement-' . $ackRefSafe . '.pdf',
+          'actions'          => [
+              [
+                  'label'         => 'Track Application',
+                  'post_url'      => appUrl('track-application.php'),
+                  'variant'       => 'secondary',
+                  'hidden_fields' => [
+                      'action'        => 'prefill_from_modal',
+                      'csrf_token'    => $publicConfig['csrfToken'],
+                      'handoff_token' => (string)($submissionResult['handoff_token'] ?? ''),
+                  ],
+              ],
+              ['label' => 'Done', 'variant' => 'primary', 'close' => true],
+          ],
+      ]);
+    ?>
     <script id="acesd-public-config" type="application/json"><?= json_encode($publicConfig, JSON_UNESCAPED_SLASHES) ?></script>
   </body>
 </html>
